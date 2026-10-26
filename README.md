@@ -160,6 +160,10 @@ links to it.
   checkout above rather than from here, why two runs of one input folder corrupt each other,
   how to tell a run worth trusting from one that merely finished, and what the parent
   checkout's skills and scripts already cover.
+- [Simplifying the model for speed](docs/mod-simplifying-NEBB.md) — `mod-simplify-NEBB/`,
+  a Backbone mod that simplifies the problem for speed: what each of its four
+  simplifications does, what it moves in the results, and when to keep every balance
+  dummy.
 - [Migration guide](docs/Migration%20guide.md) — what to change in a workbook or a
   config when an input format changes, newest entry last.
 
@@ -592,3 +596,15 @@ machine-specific belongs in a tracked file — not this README, not `environment
 **Tools.** `tools/` holds standalone scripts that answer a question about a build rather
 than taking part in one; they are listed under [Documentation](#documentation). Look
 there before writing a throwaway script.
+
+**Running faster.** `mod-simplify-NEBB/` is a Backbone mod that takes 15-20 % off a run's
+time, with results close to a run without it. Load it after the bare `--`:
+
+```
+python run_model.py input_ObservedTrends_2030 --year 1998 --days 3 -- --mod1_dir=north_european_model/mod-simplify-NEBB
+```
+
+By hand, add `--mod1_dir="./north_european_model/mod-simplify-NEBB"` to the `backbone.gms`
+options in [Examples](#examples). [Simplifying the model for
+speed](docs/mod-simplifying-NEBB.md) says what it changes in the results and when to run
+it with `--msn_keepDummies=yes`.

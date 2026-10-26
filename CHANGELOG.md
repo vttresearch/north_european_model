@@ -314,6 +314,9 @@ not build and why, and has a documentation page of its own.
   instead of a scenario name, and `--input-dir` is gone. `--list` lists built folders
   and which config wrote each; the default tag is `<folder>-<year>-<days>d`.
 - `docs/running-the-model.md`: how a built folder becomes a solved model.
+- `mod-simplify-NEBB/`: a mod that takes 15-20 % less time, with results close to a
+  run without it.
+  [docs/mod-simplifying-NEBB.md](docs/mod-simplifying-NEBB.md)
 - `1_options.gms`: `threads = 1`, was -1, for schedule runs. CPLEX raced LP
   algorithms on seven threads and dual simplex, which uses one, won every solve;
   one thread does the same work faster and leaves the other cores to parallel
