@@ -7,7 +7,11 @@ import numpy as np
 import pandas as pd
 
 from src.timeseries.processors.base_processor import BaseProcessor, SourceDataError
-from src.timeseries.timeseries_helpers import nodes_needing_flow
+from src.timeseries.timeseries_helpers import (
+    fold_zone_series,
+    nodes_needing_flow,
+    read_zone_folding,
+)
 from src.utils import summarise
 
 
@@ -45,7 +49,7 @@ REPORTED_FIELDS = (
 )
 
 #: PECD technology code -> the `flow` this project writes it as.
-TECHNOLOGY_FLOWS = {"WON": "onshore", "WOF": "offshore", "SPV": "PV"}
+TECHNOLOGY_FLOWS = {"WON": "onshore", "WOF": "offshore", "SPV": "PV", "CSP": "CSP"}
 
 #: The 12 digits after `S` and `E` in a file name: YYYYMMDDHHMM.
 FILENAME_STAMP_FORMAT = "%Y%m%d%H%M"
@@ -127,6 +131,11 @@ class VRE_PECD(BaseProcessor):
         Default 1, no scaling.
     custom_column_value : dict, optional
         Written into the output columns it names; `flow` is the one used here.
+    zone_folding : dict, optional
+        Country code -> {PECD zone: capacity}. Such a code gets the mean of its
+        zones' capacity factors, weighted by the capacity each holds, in place of
+        the best single zone. See "A node made of several zones" in
+        docs/vre-timeseries.md.
     """
 
     #: A capacity factor is a fraction of installed capacity, so it cannot leave
@@ -204,8 +213,25 @@ class VRE_PECD(BaseProcessor):
         #: (code, reason) for every country that needs this flow and got no series.
         self.unbuilt_codes = []
 
+        #: country code -> {PECD zone: weight}, for the codes made of several
+        #: zones by statement rather than by the best-of-several rule.
+        self.zone_folding = read_zone_folding(kwargs.get('zone_folding'))
+
+        #: A second folder, read for the codes this one leaves without a series.
+        #: Pre-joined by ProcessorRunner from the spec's `fill_sub_folder`.
+        self.fill_folder = kwargs.get('fill_folder')
+        self._kwargs = kwargs
+
         self.df_unitdata = kwargs.get('df_unitdata')
         self.needed_codes = self._needed_codes()
+
+        #: The codes a PECD column is looked up for: a folded country code is
+        #: replaced by the zones it is made of. Order kept, each code once.
+        self.source_codes = list(dict.fromkeys(
+            source
+            for code in self.needed_codes
+            for source in self.zone_folding.get(str(code).upper(), (code,))
+        ))
 
     def _needed_codes(self):
         """The configured country codes that have a unit of this flow.
@@ -528,12 +554,22 @@ class VRE_PECD(BaseProcessor):
             code -> (tier, candidate column names). Codes matching nothing are
             absent, and `_report_coverage` names them.
         """
+        # A zone named in zone_folding is that zone and no other: it matches its
+        # own column, or the one that carries its code with a suffix (ITS1_OFF).
+        # Borrowing a neighbour on a shorter prefix, as a country code may, would
+        # give that neighbour the weight of two zones without a word.
+        named_zones = {
+            zone for code in self.needed_codes
+            for zone in self.zone_folding.get(str(code).upper(), ())
+        } - set(self.needed_codes)
+
         resolved = {}
-        for code in self.needed_codes:
+        for code in self.source_codes:
             if code in columns:
                 resolved[code] = ("exact", [code])
                 continue
-            for length, tier in ((4, "prefix4"), (3, "prefix3"), (2, "prefix2")):
+            tiers = ((4, "prefix4"), (3, "prefix3"), (2, "prefix2"))
+            for length, tier in tiers[:1] if code in named_zones else tiers:
                 matched = [c for c in columns if c.startswith(code[:length])]
                 if matched:
                     resolved[code] = (tier, matched)
@@ -558,7 +594,7 @@ class VRE_PECD(BaseProcessor):
         mapping = {}
         reports = []
 
-        for code in self.needed_codes:
+        for code in self.source_codes:
             if code not in resolved:
                 self.unbuilt_codes.append((code, "no matching PECD column"))
                 continue
@@ -614,6 +650,66 @@ class VRE_PECD(BaseProcessor):
                 f"only: {detail}. That can be a different zone of the same country.",
                 level="warn",
             )
+
+    def _assemble(self, df_candidates, mapping):
+        """One series per country code that needs this flow.
+
+        An ordinary code takes the column chosen for it. A code in `zone_folding`
+        is made of several PECD zones by statement, and takes the mean of their
+        columns weighted by the capacity each zone holds: the capacity is known
+        per zone there, so the mean is the fleet's own capacity factor and
+        nothing has to be assumed about where the plants stand.
+
+        `_choose_columns` has recorded the codes it found no column for. Those
+        are zone names where a code is folded, so the record is rewritten here
+        in country codes, which is what `_report_coverage` counts.
+        """
+        without_column = dict(self.unbuilt_codes)
+        self.unbuilt_codes = []
+        series, folded, partial = {}, [], []
+
+        for code in self.needed_codes:
+            weights = self.zone_folding.get(str(code).upper())
+            if weights is None:
+                if code in mapping:
+                    series[code] = df_candidates[mapping[code]]
+                else:
+                    self.unbuilt_codes.append(
+                        (code, without_column.get(code, "no matching PECD column"))
+                    )
+                continue
+
+            # Keyed by column: two zones resolving to one column pool their weight.
+            found = {}
+            for zone, weight in weights.items():
+                if zone in mapping:
+                    found[mapping[zone]] = found.get(mapping[zone], 0.0) + weight
+            missing = [zone for zone in weights if zone not in mapping]
+            if not found:
+                self.unbuilt_codes.append((code, (
+                    f"none of the zones folded into it has a usable PECD column "
+                    f"({', '.join(weights)})"
+                )))
+                continue
+            if missing:
+                partial.append(f"{code} (no {', '.join(missing)})")
+            series[code] = fold_zone_series(df_candidates, found, how='mean')
+            folded.append(code)
+
+        if folded:
+            self.logger.log_status(
+                f"{len(folded)} node(s) take the capacity-weighted mean of the PECD zones "
+                f"folded into them.",
+                level="info",
+            )
+        if partial:
+            self.logger.log_status(
+                f"{len(partial)} folded node(s) have no PECD column for some of their "
+                f"zones: {summarise(partial)}. Their capacity factor is the weighted mean "
+                f"of the zones that have one.",
+                level="warn",
+            )
+        return pd.DataFrame(series, index=df_candidates.index)
 
     # ------------------------------------------------------------------
     # Saying what happened
@@ -751,8 +847,92 @@ class VRE_PECD(BaseProcessor):
         pd.DataFrame
             Long format ['flow', 'node', 'time', 'value'], hourly.
         """
-        self.csv_folder = self.input_folder
         empty = pd.DataFrame(columns=['flow', 'node', 'time', 'value'])
+
+        summary_df = self._build_wide()
+        if summary_df is None:
+            return empty
+
+        summary_df = self._fill_from_second_folder(summary_df)
+        self._report_coverage(list(summary_df.columns))
+
+        if self.scaling_factor != 1:
+            self.logger.log_status(f"Applying logit scaling with factor {self.scaling_factor}...")
+            for col in summary_df.columns:
+                summary_df[col] = self._apply_logit_scaling(summary_df[col], self.scaling_factor)
+
+        self._report_isolated_dropouts(summary_df)
+
+        # A country code becomes a node only here, by taking the spec's grid.
+        summary_df.rename(
+            columns={code: f"{code}_{self.attached_grid}" for code in summary_df.columns},
+            inplace=True,
+        )
+
+        # Long format, with the spec's flow written into every row.
+        result = summary_df.reset_index(names='time')
+        result = result.melt(id_vars=['time'], var_name='node', value_name='value')
+        result['flow'] = self.flow
+        return result[['flow', 'node', 'time', 'value']]
+
+    def _fill_from_second_folder(self, summary_df):
+        """Give the codes the folder left without a series one from `fill_folder`.
+
+        A PECD download can be empty where its technology does not stand: the
+        existing offshore fleet has values only in zones that had a park when the
+        fleet was counted. A spec that names a `fill_sub_folder` reads it for the
+        codes that came out empty here, and for those only -- a code this folder
+        serves is never touched. A series that never leaves zero counts as empty:
+        a unit on it could not generate either.
+
+        The second folder goes through the same reading, the same zone choice and
+        the same folding, as an instance of this class pointed at it. What is
+        still unbuilt after both is what `_report_coverage` warns about.
+        """
+        if not self.fill_folder:
+            return summary_df
+
+        flat = [code for code in summary_df.columns if not (summary_df[code] > 0).any()]
+        summary_df = summary_df.drop(columns=flat)
+        wanted = [code for code in self.needed_codes if code not in summary_df.columns]
+        if not wanted:
+            return summary_df
+
+        second = VRE_PECD(**{
+            **self._kwargs,
+            'input_folder': self.fill_folder,
+            'fill_folder': None,
+            'country_codes': wanted,
+        })
+        filled = second._build_wide()
+        if filled is None or filled.empty:
+            filled = pd.DataFrame(index=summary_df.index)
+        else:
+            filled = filled[[code for code in filled.columns if (filled[code] > 0).any()]]
+
+        taken = list(filled.columns)
+        summary_df = pd.concat([summary_df, filled.reindex(summary_df.index)], axis=1)
+        self.unbuilt_codes = [
+            (code, f"no values in {os.path.basename(os.path.normpath(self.csv_folder))} or in "
+                   f"{os.path.basename(os.path.normpath(self.fill_folder))}")
+            for code in wanted if code not in taken
+        ]
+        if taken:
+            self.logger.log_status(
+                f"{len(taken)} node(s) have no values in "
+                f"{os.path.basename(os.path.normpath(self.csv_folder))} and take "
+                f"{os.path.basename(os.path.normpath(self.fill_folder))}.",
+                level="info",
+            )
+        return summary_df
+
+    def _build_wide(self):
+        """One column per country code this folder can serve, on the hourly index.
+
+        None when the folder gives nothing at all, with the reason logged. The
+        codes it could not serve are in `unbuilt_codes`.
+        """
+        self.csv_folder = self.input_folder
 
         nothing_built = (
             f"No '{self.flow or self.attached_grid}' capacity factors will be built, so "
@@ -769,7 +949,7 @@ class VRE_PECD(BaseProcessor):
                 level="info",
             )
             self.nothing_to_build = True
-            return empty
+            return None
 
         if not os.path.isdir(self.csv_folder):
             self.logger.log_status(
@@ -777,7 +957,7 @@ class VRE_PECD(BaseProcessor):
                 f"Check input_sub_folder, and see the README for where to download the files.",
                 level="warn",
             )
-            return empty
+            return None
 
         csv_files = sorted(glob.glob(os.path.join(self.csv_folder, "*.csv")))
         if not csv_files:
@@ -786,7 +966,7 @@ class VRE_PECD(BaseProcessor):
                 f"See the README for where to download them.",
                 level="warn",
             )
-            return empty
+            return None
 
         self.logger.log_status(f"Processing input data in {self.csv_folder}...")
 
@@ -797,7 +977,7 @@ class VRE_PECD(BaseProcessor):
                 f"identified as PECD data. {nothing_built}",
                 level="warn",
             )
-            return empty
+            return None
 
         self._report_selection(described)
         self._warn_technology_mismatch(described)
@@ -818,7 +998,7 @@ class VRE_PECD(BaseProcessor):
                 f"the years the folder holds.",
                 level="warn",
             )
-            return empty
+            return None
 
         # Raises SourceDataError, which ProcessorRunner turns into "no GDX for
         # this processor". Deliberately before anything is read.
@@ -826,33 +1006,10 @@ class VRE_PECD(BaseProcessor):
 
         df_candidates, resolved, _columns = self._read_and_compile_input_CSVs(selected)
         if df_candidates is None:
-            return empty
+            return None
 
         mapping = self._choose_columns(df_candidates, resolved)
-        self._report_coverage(mapping)
-
-        summary_df = pd.DataFrame(index=df_candidates.index)
-        for code, column in mapping.items():
-            summary_df[code] = df_candidates[column]
-
-        if self.scaling_factor != 1:
-            self.logger.log_status(f"Applying logit scaling with factor {self.scaling_factor}...")
-            for col in summary_df.columns:
-                summary_df[col] = self._apply_logit_scaling(summary_df[col], self.scaling_factor)
-
-        self._report_isolated_dropouts(summary_df)
-
-        # A country code becomes a node only here, by taking the spec's grid.
-        summary_df.rename(
-            columns={code: f"{code}_{self.attached_grid}" for code in mapping},
-            inplace=True,
-        )
-
-        # Long format, with the spec's flow written into every row.
-        result = summary_df.reset_index(names='time')
-        result = result.melt(id_vars=['time'], var_name='node', value_name='value')
-        result['flow'] = self.flow
-        return result[['flow', 'node', 'time', 'value']]
+        return self._assemble(df_candidates, mapping)
 
     def _apply_logit_scaling(self, series, target_scaling, epsilon=1e-6):
         """

@@ -431,8 +431,16 @@ class ProcessorRunner:
             "scenario_year": self.scenario_year,
             "exclude_nodes": self.config["exclude_nodes"],
             "logger": self.logger,
-            **{k: v for k, v in spec.items() if k != "input_sub_folder"},
+            **{k: v for k, v in spec.items()
+               if k not in ("input_sub_folder", "fill_sub_folder")},
         }
+        # A second folder for what the first leaves empty, joined the same way.
+        # Handed over only when the spec names one, so the record of every other
+        # spec stays what it was.
+        fill_folder = None
+        if spec.get("fill_sub_folder"):
+            fill_folder = os.path.join(ts_base, spec["fill_sub_folder"])
+            processor_kwargs["fill_folder"] = fill_folder
 
         demand_grid = spec.get("demand_grid")
         if demand_grid:
@@ -488,6 +496,7 @@ class ProcessorRunner:
             files=processor_input_record.file_manifest(
                 processor_kwargs["input_folder"],
                 getattr(ProcessorClass, "reads_input_files", ()),
+                more_folders=(fill_folder,) if fill_folder else (),
             ),
         )
         return _Prepared(ProcessorClass, processor_kwargs, record), None

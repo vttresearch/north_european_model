@@ -72,8 +72,10 @@ def frame_record(frame: pd.DataFrame) -> dict:
     return {"columns": [str(c) for c in columns], "rows": rows}
 
 
-def file_manifest(folder, patterns) -> dict | None:
+def file_manifest(folder, patterns, more_folders=()) -> dict | None:
     """Size and mtime of the files a processor said it reads, or None.
+
+    ``more_folders`` are further folders the same patterns are read from.
 
     ``None`` means the processor declared nothing, and the caller must treat
     that as "cannot tell" and rerun -- there is no comparing files nobody named,
@@ -89,11 +91,20 @@ def file_manifest(folder, patterns) -> dict | None:
     if not patterns:
         return None
 
-    return {
+    manifest = {
         "folder": str(folder),
         "patterns": sorted(str(pattern) for pattern in patterns),
         "entries": _entries(folder, patterns),
     }
+    # A spec may read a second folder beside its own (fill_sub_folder). The key
+    # is left out when there is none, so a record made before it existed still
+    # compares equal.
+    if more_folders:
+        manifest["more"] = [
+            {"folder": str(extra), "entries": _entries(extra, patterns)}
+            for extra in more_folders
+        ]
+    return manifest
 
 
 def _entries(folder, patterns) -> dict:
@@ -122,7 +133,13 @@ def files_still_match(files: dict | None) -> bool:
     """
     if not files:
         return False
-    return _entries(files.get("folder", ""), files.get("patterns", ())) == files.get("entries")
+    patterns = files.get("patterns", ())
+    if _entries(files.get("folder", ""), patterns) != files.get("entries"):
+        return False
+    return all(
+        _entries(extra.get("folder", ""), patterns) == extra.get("entries")
+        for extra in files.get("more", ())
+    )
 
 
 def build_record(frames: dict, scalars: dict, files: dict | None) -> dict:

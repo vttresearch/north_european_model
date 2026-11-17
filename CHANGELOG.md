@@ -74,9 +74,12 @@ not build and why, and has a documentation page of its own.
 - `zone_folding` spec key: a model zone made of several zones of the source file.
   Demand and inflow are summed, capacity factors take the capacity-weighted mean.
   [docs/timeseries.md](docs/timeseries.md#a-model-zone-made-of-several-source-zones)
+- `VRE_PECD` reads solar thermal power, flow `CSP`.
 - Weather folders are named `<PECD version>-<main technology>-<sub technology>`.
   Rename `PECD-PV`, `PECD-onshore` and `PECD-offshore` in `src_files/timeseries/` to
   `PECD41-PV-single`, `PECD41-onshore-current` and `PECD41-offshore-future21`.
+- `fill_sub_folder` spec key: a second PECD folder for the nodes the first leaves
+  empty. [docs/vre-timeseries.md](docs/vre-timeseries.md#a-second-folder-for-empty-zones)
 - `copernicusAPI/` and `entsoeAPI/`: scripts that fetch PECD 4.2 and ENTSO-E
   transparency data, each with a personal key that stays out of git.
 

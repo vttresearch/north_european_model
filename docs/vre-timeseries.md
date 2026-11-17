@@ -35,6 +35,9 @@ parts shared by every source.
 | mean shift, optional | `scaling_factor` | multiplier, default 1 |
 
 Output is `ts_cf` on flows `PV`, `onshore` and `offshore`, one series per node.
+The same processor reads solar thermal power for the TYNDP 2026 scenario, flow
+`CSP`, from a `PECD41-CSP-noStorage` folder: PECD names it `CSP`, technology 41, a
+plant without storage.
 
 A folder holds one download and is named for it,
 `<PECD version>-<main technology>-<sub technology>`. The shipped configs read
@@ -48,6 +51,8 @@ the same way.
 
 - [What a download decides](#what-a-download-decides)
 - [Which zone a node gets](#which-zone-a-node-gets)
+- [A node made of several zones](#a-node-made-of-several-zones)
+- [A second folder for empty zones](#a-second-folder-for-empty-zones)
 - [Which countries can be built](#which-countries-can-be-built)
 - [Zeros and holes](#zeros-and-holes)
 - [What this does not model](#what-this-does-not-model)
@@ -156,6 +161,52 @@ An all-NaN column is excluded before the comparison rather than losing it. The
 sum of an empty column is 0.0, which is indistinguishable from a zone that is
 genuinely calm — onshore ships 24 such columns in every file, and ES07 sits
 inside ES00's candidate pool.
+
+## A node made of several zones
+
+Where the capacity is known per PECD zone, a node does not need the best zone: it
+can take the fleet's own capacity factor. `zone_folding` in the spec says so, with
+the capacity each zone holds:
+
+```
+'zone_folding': {'ITS0': {'ITCA': 2474.6, 'ITCS': 5293.4, 'ITS1': 10327.4,
+                          'ITSA': 2515.1, 'ITSI': 4696.4}},
+```
+
+`ITS0` then gets the mean of the five zones' capacity factors, weighted by those
+capacities. Three things follow:
+
+- **A zone named this way is that zone and no other.** It matches its own column,
+  or the column that carries its code with a suffix, as `ITS1_OFF` does offshore.
+  It never borrows a neighbour on a shorter prefix, which would give that neighbour
+  the weight of two zones.
+- **A zone with no column is named in a warning**, and the mean is taken over the
+  rest. A zone with a weight of zero is not looked for.
+- **An hour missing in one zone is missing in the node.** Filling it from the other
+  zones would hide the hole.
+
+## A second folder for empty zones
+
+A download can be empty where its technology does not stand. PECD 4.2's existing
+offshore fleet has values only in zones that had a park when the fleet was
+counted, so a country that builds its first park in the scenario has an empty
+column there. `fill_sub_folder` in the spec names a second folder for those nodes:
+
+```
+'input_sub_folder': 'PECD42-offshore-current/',
+'fill_sub_folder': 'PECD42-offshore-future21/',
+```
+
+- **A node the first folder serves is never touched.** Only a node with no values
+  there, or with a series that never leaves zero, is read from the second.
+- **The second folder is read like the first**: the same zone choice, the same
+  folding. A folded node takes the second folder only when none of its zones has
+  values in the first.
+- **The build counts the nodes that took the second folder.** A node empty in
+  both is warned about, with both folders named.
+- **The model's fleet is then a mix**: today's turbines where a country has them,
+  the second folder's turbine where it has none.
+- **A change in either folder reruns the processor.**
 
 ## Which countries can be built
 

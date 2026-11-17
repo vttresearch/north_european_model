@@ -137,3 +137,29 @@ class TestInputFiles:
         assuming "no files" would serve the old GDX after a new download."""
         assert file_manifest(tmp_path, ()) is None
         assert not files_still_match(None)
+
+
+class TestASecondFolderInTheManifest:
+    """A spec can read a second folder beside its own (`fill_sub_folder`). A file
+    replaced there has to rerun the processor like one replaced in the first."""
+
+    def test_no_extra_folder_leaves_the_manifest_as_it_was(self, tmp_path):
+        (tmp_path / "a.csv").write_text("1", encoding="utf-8")
+        assert "more" not in file_manifest(tmp_path, ("*.csv",))
+
+    def test_an_unchanged_extra_folder_still_matches(self, tmp_path):
+        first, second = tmp_path / "first", tmp_path / "second"
+        for folder in (first, second):
+            folder.mkdir()
+            (folder / "a.csv").write_text("1", encoding="utf-8")
+        manifest = file_manifest(first, ("*.csv",), more_folders=(second,))
+        assert files_still_match(manifest)
+
+    def test_a_file_added_to_the_extra_folder_no_longer_matches(self, tmp_path):
+        first, second = tmp_path / "first", tmp_path / "second"
+        for folder in (first, second):
+            folder.mkdir()
+            (folder / "a.csv").write_text("1", encoding="utf-8")
+        manifest = file_manifest(first, ("*.csv",), more_folders=(second,))
+        (second / "b.csv").write_text("2", encoding="utf-8")
+        assert not files_still_match(manifest)

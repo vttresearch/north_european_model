@@ -144,7 +144,8 @@ def unitdata(*pairs: tuple[str, str]) -> pd.DataFrame:
 
 
 def build(folder: Path, *, codes=("FI00",), start=2013, end=2013,
-          flow="onshore", cutoff=0.01, precision=5, df_unitdata=None):
+          flow="onshore", cutoff=0.01, precision=5, df_unitdata=None, zone_folding=None,
+          fill_folder=None):
     """Run the processor over a folder and return (result, logger).
 
     ``df_unitdata`` left out means "cannot tell", and every configured code is
@@ -162,6 +163,8 @@ def build(folder: Path, *, codes=("FI00",), start=2013, end=2013,
         cutoff_below=cutoff,
         scaling_factor=1,
         df_unitdata=df_unitdata,
+        zone_folding=zone_folding,
+        fill_folder=str(fill_folder) if fill_folder else None,
         logger=logger,
     )
     return processor.process(), logger
@@ -422,6 +425,81 @@ class TestChoosingAZone:
         logger.assert_not_logged("FR10")
 
 
+class TestANodeMadeOfSeveralZones:
+    """`zone_folding`: the capacity-weighted mean of the zones a node is made of.
+
+    Where the capacity is known per PECD zone, the node's capacity factor is the
+    fleet's own: each zone weighted by what stands in it. That is a statement in
+    the config, and it replaces the best-of-several rule for the node it names.
+    """
+
+    FOLDING = {"ITS0": {"ITCS": 3000, "ITS1": 1000}}
+
+    def test_the_mean_is_weighted_by_capacity(self, tmp_path):
+        write_pecd(tmp_path, 2013, {"ITCS": 0.20, "ITS1": 0.40})
+        result, logger = build(tmp_path, codes=["ITS0"], zone_folding=self.FOLDING)
+
+        assert set(result["node"]) == {"ITS0_elec"}
+        assert result["value"].mean() == pytest.approx(0.25, abs=1e-6)
+        logger.assert_logged("1 node(s) take the capacity-weighted mean", level="info")
+
+    def test_it_is_not_the_best_zone(self, tmp_path):
+        """ITS would match ITS1 by prefix and take it whole without the folding."""
+        write_pecd(tmp_path, 2013, {"ITCS": 0.20, "ITS1": 0.40})
+        unfolded, _ = build(tmp_path, codes=["ITS0"])
+        folded, _ = build(tmp_path, codes=["ITS0"], zone_folding=self.FOLDING)
+
+        assert unfolded["value"].mean() == pytest.approx(0.40, abs=1e-6)
+        assert folded["value"].mean() < unfolded["value"].mean()
+
+    def test_an_ordinary_node_beside_it_is_untouched(self, tmp_path):
+        write_pecd(tmp_path, 2013, {"ITCS": 0.20, "ITS1": 0.40, "FI00": 0.30})
+        result, _ = build(tmp_path, codes=["FI00", "ITS0"], zone_folding=self.FOLDING)
+
+        means = result.groupby("node")["value"].mean()
+        assert means["FI00_elec"] == pytest.approx(0.30, abs=1e-6)
+        assert means["ITS0_elec"] == pytest.approx(0.25, abs=1e-6)
+
+    def test_a_zone_is_found_by_prefix_like_any_code(self, tmp_path):
+        """Offshore columns carry an _OFF suffix, so nothing matches exactly."""
+        write_pecd(tmp_path, 2013, {"ITCS_OFF": 0.20, "ITS1_OFF": 0.40})
+        result, _ = build(tmp_path, codes=["ITS0"], flow="offshore",
+                          zone_folding=self.FOLDING)
+        assert result["value"].mean() == pytest.approx(0.25, abs=1e-6)
+
+    def test_a_zone_with_no_column_is_named_and_the_rest_carry_the_mean(self, tmp_path):
+        write_pecd(tmp_path, 2013, {"ITCS": 0.20})
+        result, logger = build(tmp_path, codes=["ITS0"], zone_folding=self.FOLDING)
+
+        assert result["value"].mean() == pytest.approx(0.20, abs=1e-6)
+        logger.assert_logged("ITS0 (no ITS1)", level="warn")
+
+    def test_no_zone_with_a_column_means_no_series(self, tmp_path):
+        write_pecd(tmp_path, 2013, {"FI00": 0.30})
+        result, logger = build(tmp_path, codes=["FI00", "ITS0"], zone_folding=self.FOLDING)
+
+        assert set(result["node"]) == {"FI00_elec"}
+        logger.assert_logged("No 'onshore' capacity factors for 1 code(s)", level="warn")
+        logger.assert_logged("ITS0", level="warn")
+
+    def test_a_gap_in_one_zone_is_a_gap_in_the_node(self, tmp_path):
+        """Filling it from the other zone would hide the hole from everything after."""
+        gappy = np.full(8760, 0.40)
+        gappy[100] = np.nan
+        write_pecd(tmp_path, 2013, {"ITCS": 0.20, "ITS1": gappy})
+        result, _ = build(tmp_path, codes=["ITS0"], zone_folding=self.FOLDING)
+
+        assert int(result["value"].isna().sum()) == 1
+
+    def test_a_zone_with_no_weight_is_not_looked_for(self, tmp_path):
+        write_pecd(tmp_path, 2013, {"ITCS": 0.20, "ITS1": 0.40})
+        folding = {"ITS0": {"ITCS": 3000, "ITS1": 1000, "ITCA": 0}}
+        result, logger = build(tmp_path, codes=["ITS0"], zone_folding=folding)
+
+        assert result["value"].mean() == pytest.approx(0.25, abs=1e-6)
+        assert not logger.warnings
+
+
 class TestSayingWhatWasNotBuilt:
     def test_a_code_with_no_column_is_named(self, tmp_path):
         """The zero that matters here is a whole series, not an hour.
@@ -644,3 +722,66 @@ class TestTheOutputContract:
 
         logger.assert_logged("does not exist", level="warn")
         assert result.empty
+
+
+class TestASecondFolderForWhatTheFirstLeavesEmpty:
+    """`fill_sub_folder`: a node with no values in the spec's folder takes its
+    series from a second one.
+
+    PECD's existing offshore fleet has values only in zones that had a park when
+    the fleet was counted, so a country that builds its first park in the
+    scenario has an empty column there. The second folder holds a future turbine
+    and serves exactly those nodes: one the first folder serves is never touched.
+    """
+
+    @staticmethod
+    def mean(result, node):
+        return result.loc[result["node"] == node, "value"].mean()
+
+    def test_an_empty_node_takes_the_second_folder_and_a_served_one_keeps_the_first(self, tmp_path):
+        write_pecd(tmp_path / "first", 2013, {"EE01": None, "DE01": 0.4})
+        write_pecd(tmp_path / "second", 2013, {"EE01": 0.5, "DE01": 0.9}, hub_height="31")
+        result, logger = build(tmp_path / "first", codes=["EE00", "DE00"], fill_folder=tmp_path / "second")
+
+        assert self.mean(result, "EE00_elec") == pytest.approx(0.5)
+        assert self.mean(result, "DE00_elec") == pytest.approx(0.4)
+        logger.assert_logged("1 node(s) have no values in first and take second", level="info")
+        logger.assert_not_logged("cannot generate")
+
+    def test_a_series_that_never_leaves_zero_counts_as_empty(self, tmp_path):
+        write_pecd(tmp_path / "first", 2013, {"EE01": 0.0})
+        write_pecd(tmp_path / "second", 2013, {"EE01": 0.3}, hub_height="31")
+        result, _ = build(tmp_path / "first", codes=["EE00"], fill_folder=tmp_path / "second")
+
+        assert self.mean(result, "EE00_elec") == pytest.approx(0.3)
+
+    def test_empty_in_both_is_warned_about_with_both_folders_named(self, tmp_path):
+        write_pecd(tmp_path / "first", 2013, {"EE01": None, "DE01": 0.4})
+        write_pecd(tmp_path / "second", 2013, {"EE01": None, "DE01": 0.9}, hub_height="31")
+        result, logger = build(tmp_path / "first", codes=["EE00", "DE00"], fill_folder=tmp_path / "second")
+
+        assert set(result["node"]) == {"DE00_elec"}
+        logger.assert_logged("no values in first or in second", level="warn")
+
+    def test_a_folded_node_is_folded_from_the_second_folder(self, tmp_path):
+        folding = {"ITS0": {"ITS1": 1.0, "ITSA": 3.0}}
+        write_pecd(tmp_path / "first", 2013, {"ITS1": None, "ITSA": None})
+        write_pecd(tmp_path / "second", 2013, {"ITS1": 0.2, "ITSA": 0.6}, hub_height="31")
+        result, _ = build(tmp_path / "first", codes=["ITS0"], zone_folding=folding,
+                          fill_folder=tmp_path / "second")
+
+        assert self.mean(result, "ITS0_elec") == pytest.approx(0.5)
+
+    def test_nothing_to_fill_reads_nothing_and_says_nothing(self, tmp_path):
+        write_pecd(tmp_path / "first", 2013, {"DE01": 0.4})
+        result, logger = build(tmp_path / "first", codes=["DE00"], fill_folder=tmp_path / "absent")
+
+        assert self.mean(result, "DE00_elec") == pytest.approx(0.4)
+        logger.assert_not_logged("absent")
+
+    def test_without_a_second_folder_an_empty_node_is_still_reported(self, tmp_path):
+        write_pecd(tmp_path, 2013, {"EE01": None, "DE01": 0.4})
+        result, logger = build(tmp_path, codes=["EE00", "DE00"])
+
+        assert set(result["node"]) == {"DE00_elec"}
+        logger.assert_logged("hold no values", level="warn")
