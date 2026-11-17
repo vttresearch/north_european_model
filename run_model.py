@@ -338,13 +338,33 @@ def write_threads_layer(layer: Path, threads: int) -> Path:
     return layer
 
 
+#: The runner's switch for a run's output folder, newest spelling first. The parent
+#: spells it as Backbone's own --output_dir; an older checkout has --output-dir.
+OUTPUT_DIR_FLAGS = ("--output_dir", "--output-dir")
+
+
+def output_dir_flag(runner) -> str:
+    """How this parent checkout's runner spells its output folder switch.
+
+    Read from the runner's own source, so this file starts a run on either side of
+    the rename. A runner that cannot be read gets the newest spelling, and says
+    what it accepts if that is wrong.
+    """
+    try:
+        source = Path(runner.__file__).read_text(encoding="utf-8")
+    except (AttributeError, OSError, TypeError):
+        return OUTPUT_DIR_FLAGS[0]
+    return next((flag for flag in OUTPUT_DIR_FLAGS if f'"{flag}"' in source),
+                OUTPUT_DIR_FLAGS[0])
+
+
 def build_argv(args, bb_root: Path, input_folder: Path, output_dir: Path,
-               threads_layer: Path = None):
+               threads_layer: Path = None, output_flag: str = OUTPUT_DIR_FLAGS[0]):
     """The run_backbone.py command line this run becomes."""
     def rel(path: Path) -> str:
         return path.relative_to(bb_root).as_posix()
 
-    argv = ["--output-dir", rel(output_dir)]
+    argv = [output_flag, rel(output_dir)]
     if args.gams:
         argv += ["--gams", args.gams]
     if args.solver:
@@ -483,7 +503,8 @@ def main(argv=None) -> int:
     output_dir = HERE / "results" / tag
 
     layer = output_dir / THREADS_LAYER if args.threads is not None else None
-    runner_argv = build_argv(args, bb_root, input_folder, output_dir, layer)
+    runner_argv = build_argv(args, bb_root, input_folder, output_dir, layer,
+                             output_dir_flag(runner))
     note = threads_note(args)
     if note:
         print(note, file=sys.stderr)

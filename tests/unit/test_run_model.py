@@ -95,7 +95,19 @@ class TestTheRun:
                                days=7, debug="1", backbone_args=[])
         argv = run_model.build_argv(args, bb_root, folder, bb_root / "model" / "results" / "t")
         assert "--input_dir=model/input_ObservedTrends_2030_sens1" in argv
-        assert "--output-dir" in argv and "model/results/t" in argv
+        assert "--output_dir" in argv and "model/results/t" in argv
+
+    def test_the_output_switch_is_spelled_as_the_runner_spells_it(self, tmp_path):
+        # The parent's runner renamed --output-dir to Backbone's own --output_dir.
+        # Read from its source, so a checkout from either side of that starts a run.
+        new, old, silent = (tmp_path / name for name in ("new.py", "old.py", "silent.py"))
+        new.write_text('parser.add_argument("--output_dir", default=None)\n', encoding="utf-8")
+        old.write_text('parser.add_argument("--output-dir", required=True)\n', encoding="utf-8")
+        silent.write_text("pass\n", encoding="utf-8")
+        assert run_model.output_dir_flag(SimpleNamespace(__file__=str(new))) == "--output_dir"
+        assert run_model.output_dir_flag(SimpleNamespace(__file__=str(old))) == "--output-dir"
+        assert run_model.output_dir_flag(SimpleNamespace(__file__=str(silent))) == "--output_dir"
+        assert run_model.output_dir_flag(SimpleNamespace()) == "--output_dir"
 
     def test_the_input_dir_option_is_gone(self):
         # The positional argument is the folder; there is no second way to name it.

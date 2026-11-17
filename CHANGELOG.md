@@ -297,6 +297,8 @@ not build and why, and has a documentation page of its own.
 - scheduleInit.gms: the `interpolateStepChange` circulation rules are removed.
 - `config_OT2030-continuous5y.ini`, an example of `bb_timeseries_length`
   expressions (365*5).
+- `run_model.py` spells the runner's output switch as the Backbone checkout has it,
+  `--output_dir` or the older `--output-dir`.
 - environment.yml: added matplotlib.
 - environment.yml: conda-forge instead of Anaconda's `defaults`, and OpenBLAS pinned
   (`libblas=*=*openblas`). With MKL, an interpreter started by path died in numpy or
