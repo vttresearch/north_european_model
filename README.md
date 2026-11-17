@@ -188,6 +188,9 @@ taking part in one, each documenting itself in its module docstring:
   `python build_input_summary.py <built_folder>` from the model folder; that wrapper is
   the same tool under a name that sits beside `build_input_data.py`.
 - `check_unittype_columns.py` — a folder of workbooks checked against the unittype rule.
+- `check_marginal_costs.py` — the unit types of a built folder that share a marginal
+  cost, with the fuel and CO2 prices that build carries. Two types at one cost give the
+  solver a choice that changes nothing.
 - `compare_input_excels.py` and `compare_workbook_parts.py` — two `inputData.xlsx` files
   compared on values, and as zip archives part by part.
 - `profile_build.py` — a build run under a profiler, reported by phase.

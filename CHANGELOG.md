@@ -288,6 +288,8 @@ not build and why, and has a documentation page of its own.
 - `tools/forecast_branch_energy.py`: each forecast branch's energy over its own
   length against the climate years, and the per-hour quantile that gives a stated
   energy.
+- `tools/check_marginal_costs.py`: the unit types of a built folder that share a
+  marginal cost.
 
 ### Running the model
 
