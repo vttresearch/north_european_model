@@ -334,11 +334,12 @@ The North European model has some time series source files that are too large to
 			* Temporal period - historical
 			* Origin - ERA5 reanalysis
 			* Variable - Energy - Wind Energy - Wind power offshore capacity factor
-			* Technological specification - offshore wind turbine - 20 (Existing technologies)
+			* Technological specification - offshore wind turbine - 21, a future turbine. Technology 20, the existing fleet, has values only in zones that had a park in 2020.
 			* Spatial resolution - Region aggregated timeseries - PEOF (Pan-European Offshore Zones)
 		* Note: max 20 years can be downloaded at once. The full dataset (PV, onshore, offshore from 1982 to 2016) needs 6 downloads. Other time series limit the years to 1982-2016.
-	* Create the following three folders: `c:/backbone/north_european_model/src_files/timeseries/PECD-PV`, `timeseries/PECD-onshore`, and `timeseries/PECD-offshore` 
+	* A folder holds one download and is named for it, `<PECD version>-<main technology>-<sub technology>`. The shipped configs read PECD version - Deprecated (PECD4.1) from three folders in `c:/backbone/north_european_model/src_files/timeseries/`: `PECD41-PV-single` (PECD 4.1 has one solar type), `PECD41-onshore-current` (technology 30) and `PECD41-offshore-future21` (technology 21).
 	* Copy the timeseries csv files to these folders.
+	* The scripts in `copernicusAPI/` fetch PECD 4.2 with one command instead, into folders named the same way; see `copernicusAPI/README.md`. A config reads the folder its `input_sub_folder` names.
 
 See [Choosing VRE processor](#Choosing-VRE-processor) for how you can choose which VRE datasets to use.
 
@@ -440,7 +441,7 @@ Timeseries processors are selected and configured in the `timeseries_specs = {}`
 		'custom_column_value': {'flow': 'onshore'},
 		'gdx_name_suffix': 'wind_onshore',
 		'rounding_precision': 5,
-		'input_sub_folder': 'PECD-onshore/',   # folder, not file
+		'input_sub_folder': 'PECD41-onshore-current/',   # folder, not file
 		'attached_grid': 'elec',
 	},
 

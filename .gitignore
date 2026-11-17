@@ -44,7 +44,7 @@ __pycache__/
 
 # Large time series sources are downloaded separately (see README) and the parquet
 # caches are generated. Ignore everything here and allowlist the small sources that
-# this repository shares. Note: subfolders (PECD-PV, PECD-onshore, PECD-offshore) are
+# this repository shares. Note: subfolders (PECD41-PV-single, PECD42-onshore-current, ...) are
 # ignored wholesale, so a future shared subfolder needs its own '!' line for the folder.
 /src_files/timeseries/*
 !/src_files/timeseries/PECD-hydro-*.csv

@@ -35,8 +35,14 @@ parts shared by every source.
 | mean shift, optional | `scaling_factor` | multiplier, default 1 |
 
 Output is `ts_cf` on flows `PV`, `onshore` and `offshore`, one series per node.
-`src_files/timeseries/PECD-PV`, `PECD-onshore` and `PECD-offshore` each hold 40
-files, one per climate year 1980–2019.
+
+A folder holds one download and is named for it,
+`<PECD version>-<main technology>-<sub technology>`. The shipped configs read
+`src_files/timeseries/PECD41-PV-single`, `PECD41-onshore-current` and
+`PECD41-offshore-future21`: PECD 4.1's one solar type, its existing onshore fleet
+(technology 30) and a future offshore turbine (technology 21), 40 files each, one
+per climate year 1980–2019. `copernicusAPI/` fetches PECD 4.2 into folders named
+the same way.
 
 ## Contents
 
@@ -249,8 +255,8 @@ defend. Any of them would be worth revisiting given better data or a reason.
 
 ## Where the VRE timeseries is defined
 
-- `src_files/timeseries/PECD-PV/`, `PECD-onshore/`, `PECD-offshore/` — the
-  downloaded files, used unmodified.
+- `src_files/timeseries/PECD41-PV-single/`, `PECD41-onshore-current/`,
+  `PECD41-offshore-future21/` — the downloaded files, used unmodified.
 - `src/timeseries/processors/VRE_PECD.py` — the processor, shared by all three
   specs, and the home of the filename field map.
 - `src_files/config_*.ini` — the `PV`, `wind_onshore` and `wind_offshore`

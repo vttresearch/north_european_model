@@ -71,6 +71,9 @@ not build and why, and has a documentation page of its own.
   copies it and notes so in warnings.log.
 - The timeseries GDX files go into a `timeseries/` subfolder of the built folder,
   which `import_timeseries.inc` loads them from.
+- Weather folders are named `<PECD version>-<main technology>-<sub technology>`.
+  Rename `PECD-PV`, `PECD-onshore` and `PECD-offshore` in `src_files/timeseries/` to
+  `PECD41-PV-single`, `PECD41-onshore-current` and `PECD41-offshore-future21`.
 - `copernicusAPI/` and `entsoeAPI/`: scripts that fetch PECD 4.2 and ENTSO-E
   transparency data, each with a personal key that stays out of git.
 
