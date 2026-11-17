@@ -199,6 +199,26 @@ FUEL_GRID_LABELS = {
     "lignite": "coal & lignite",
     "oilHeavy": "oil", "oilLight": "oil", "oilShale": "oil",
     "biomass": "bio & waste", "blackLiquor": "bio & waste", "waste": "bio & waste",
+    # A carbon capture class draws from a fuel grid of its own, which carries the
+    # captured CO2 factor. The fuel is the same.
+    "gasCC": "gas", "coalCC": "coal & lignite", "ligniteCC": "coal & lignite",
+    # Small biomass, geothermal and waste plants with a yearly output and no fuel
+    # data of their own.
+    "otherRES": "bio & waste",
+    # The biofuel share of a fossil class, on a fuel grid of its own: the scenario
+    # prices that biofuel as the class's own fuel.
+    "bioCoal": "bio & waste", "bioLignite": "bio & waste", "bioGas": "bio & waste",
+    "bioOilHeavy": "bio & waste", "bioOilShale": "bio & waste",
+}
+
+#: Grids that hold a yearly energy budget: a node with a steady inflow of the energy
+#: its units may use in a year. It has a state, and it is neither a storage nor
+#: hydro; the label is what the units on it are.
+ENERGY_BUDGET_GRID_LABELS = {
+    "nonRES": "other thermal",
+    # A demand response band that may run only some hours a day: the node holds
+    # the day's energy.
+    "DRdaily": "demand response",
 }
 
 #: Grids whose nodes receive natural inflow. Derived from the data at run time;
@@ -236,6 +256,7 @@ VRE_FAMILIES = {
     "onshore": ("ts_cf_wind_onshore", "wind onshore"),
     "offshore": ("ts_cf_wind_offshore", "wind offshore"),
     "PV": ("ts_cf_PV", "solar"),
+    "CSP": ("ts_cf_CSP", "solar thermal"),
 }
 
 #: Explicit per-label colours, not a colormap: a colormap reassigns every colour
@@ -246,19 +267,23 @@ TECH_STYLE = {
     "wind onshore":   ("#4878a8", ""),
     "wind offshore":  ("#2a4d6e", "//"),
     "solar":          ("#e8b84b", ""),
+    "solar thermal":  ("#d98a2b", ".."),
     "hydro":          ("#5fa8d3", "\\\\"),
     "nuclear":        ("#8e6fb0", ""),
     "gas":            ("#d98050", ""),
     "coal & lignite": ("#5a5a5a", "xx"),
     "oil":            ("#8c6d4f", ".."),
     "bio & waste":    ("#6aa84f", "//"),
+    "other thermal":  ("#a3927f", "++"),
     "hydrogen":       ("#c45b8c", "\\\\"),
     "battery":        ("#b0b0b0", ""),
     "pumped storage": ("#7fb3a8", "xx"),
     "heat storage":   ("#c8a882", ""),
+    "hydrogen storage": ("#e3bdd3", "xx"),
     "electric heat":  ("#9ec5e8", ".."),
     "electrolyser":   ("#d8a0c0", ".."),
     "demand response": ("#cfcfcf", "++"),
+    "import":         ("#b9a7d0", "//"),
     "other":          ("#e0e0e0", ""),
 }
 OTHER_LABEL = "other"
@@ -266,15 +291,18 @@ OTHER_LABEL = "other"
 #: Weather-driven output, and capacity that moves energy in time rather than
 #: adding any. Both are subtracted from the headline to leave firm capacity.
 #: Names, not positions, so a scenario missing one of them still splits right.
-VRE_LABELS = frozenset({"wind onshore", "wind offshore", "solar"})
+VRE_LABELS = frozenset({"wind onshore", "wind offshore", "solar", "solar thermal"})
 SHIFTING_LABELS = frozenset({"battery", "pumped storage", "demand response"})
 
 #: Output capacity that generates nothing: storage gives back what was put in,
 #: and demand response is demand left unserved. Each has its own subsection, so
 #: a generation table leaves them out and no megawatt is counted twice in one
 #: chapter.
-STORAGE_LABELS = frozenset({"battery", "pumped storage", "heat storage"})
+STORAGE_LABELS = frozenset({"battery", "pumped storage", "heat storage", "hydrogen storage"})
 DEMAND_RESPONSE = "demand response"
+
+#: A source unit on a carrier other than electricity: energy from outside the model.
+IMPORT = "import"
 
 HOURS_PER_YEAR = 8760
 
@@ -711,6 +739,8 @@ def storage_label(grid: str) -> str:
         return "battery"
     if g.startswith("heatstor"):
         return "heat storage"
+    if g.startswith("h2stor"):
+        return "hydrogen storage"
     if g.startswith("ps"):
         return "pumped storage"
     if g in ("reservoir", "ror"):
@@ -770,9 +800,10 @@ def classify_capacity(
         flow_of = dict(zip(workbook.flow_unit["unit"], workbook.flow_unit["flow"]))
 
     # A unit that produces without consuming any modelled commodity is flagged
-    # in the data itself, by p_unit.isSource. In the shipped scenarios those are
-    # exactly the demand-response tiers, and keying on the flag rather than on
-    # the unittype name is what keeps a renamed tier in the group.
+    # in the data itself, by p_unit.isSource. On electricity those are the
+    # demand-response tiers, and keying on the flag rather than on the unittype
+    # name is what keeps a renamed tier in the group. On any other carrier such a
+    # unit is a supply from outside the model: a hydrogen import route.
     sources = set()
     if not workbook.p_unit.empty and "isSource" in workbook.p_unit.columns:
         is_source = pd.to_numeric(workbook.p_unit["isSource"], errors="coerce").fillna(0) == 1
@@ -784,7 +815,7 @@ def classify_capacity(
         flow = str(flow_of.get(unit, "")) if unit in flow_of else ""
         label, reason = _label_for(str(out_grid), in_grids, flow, inflow, storage, states)
         if label == OTHER_LABEL and unit in sources:
-            label, reason = "demand response", ""
+            label, reason = (DEMAND_RESPONSE if str(out_grid) == "elec" else IMPORT), ""
         labels.append(label)
         reasons.append(reason)
 
@@ -843,6 +874,8 @@ def _label_for(
 
     in_grid = next(iter(in_grids))
 
+    if in_grid in ENERGY_BUDGET_GRID_LABELS:
+        return ENERGY_BUDGET_GRID_LABELS[in_grid], ""
     if in_grid in inflow_grids:
         return "hydro", ""
     if in_grid in storage_grids:

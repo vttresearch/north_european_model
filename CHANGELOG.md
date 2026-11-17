@@ -290,6 +290,8 @@ not build and why, and has a documentation page of its own.
   energy.
 - `tools/check_marginal_costs.py`: the unit types of a built folder that share a
   marginal cost.
+- `tools/input_data_summary.py` knows carbon capture fuel grids, hydrogen storage,
+  import units and solar thermal power.
 
 ### Running the model
 
