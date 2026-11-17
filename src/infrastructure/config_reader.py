@@ -110,6 +110,7 @@ _TIMESERIES_SPEC_DEFAULTS = {
     'scaling_factor': 1,
     'cutoff_below': None,
     'energy_quantiles': None,
+    'zone_folding': None,
 }
 
 _ENERGY_QUANTILES_DEFAULT  = {'f01': 0.5, 'f02': 0.1, 'f03': 0.9}
@@ -477,6 +478,56 @@ def _validate_spec_energy_quantiles(specs: Dict[str, Any], energy_quantiles: dic
                 )
 
 
+def _validate_spec_zone_folding(specs: Dict[str, Any]) -> None:
+    """
+    Check every timeseries_specs entry's zone_folding.
+
+    A spec may say that a model zone is made of several zones of its source
+    file: {'ITS0': ['ITCS', 'ITS1']} for a sum, or {'ITS0': {'ITCS': 5293,
+    'ITS1': 10327}} where the processor needs weights.
+
+    Raises:
+        ValueError: if an entry is not a dict of zone -> list of zone names or
+                    dict of zone name -> non-negative weight, or a zone names
+                    no source at all.
+    """
+    for name, entry in specs.items():
+        folding = entry.get('zone_folding')
+        if folding is None:
+            continue
+        where = f"timeseries_specs entry '{name}': zone_folding"
+        if not isinstance(folding, dict):
+            raise ValueError(
+                f"{where} must be a dict mapping a model zone to the source zones "
+                f"folded into it; got {type(folding).__name__}."
+            )
+        for zone, sources in folding.items():
+            if not isinstance(zone, str) or not zone.strip():
+                raise ValueError(f"{where} has the key {zone!r}, which is not a zone name.")
+            if isinstance(sources, dict):
+                names, weights = list(sources), list(sources.values())
+            elif isinstance(sources, (list, tuple)):
+                names, weights = list(sources), []
+            else:
+                raise ValueError(
+                    f"{where}['{zone}'] must be a list of source zones or a dict of "
+                    f"source zone -> weight; got {type(sources).__name__}."
+                )
+            if not names:
+                raise ValueError(f"{where}['{zone}'] names no source zone.")
+            bad_names = [n for n in names if not isinstance(n, str) or not n.strip()]
+            if bad_names:
+                raise ValueError(f"{where}['{zone}'] has source(s) {bad_names} that are "
+                                 f"not zone names.")
+            bad_weights = [w for w in weights
+                           if isinstance(w, bool) or not isinstance(w, (int, float)) or w < 0]
+            if bad_weights:
+                raise ValueError(f"{where}['{zone}'] has weight(s) {bad_weights}; a weight "
+                                 f"is a number, zero or above.")
+            if weights and not any(w > 0 for w in weights):
+                raise ValueError(f"{where}['{zone}'] has no weight above zero.")
+
+
 def spec_energy_quantiles(config: Dict[str, Any], spec: Dict[str, Any]) -> Dict[str, float]:
     """The energy quantile of every forecast branch for one timeseries spec.
 
@@ -707,6 +758,7 @@ def load_config(config_file: Path) -> Dict[str, Any]:
         ast.literal_eval(inputdata.get('timeseries_specs', '{}'))
     )
     _validate_spec_energy_quantiles(timeseries_specs, energy_quantiles)
+    _validate_spec_zone_folding(timeseries_specs)
 
     # Named builds. Refused even when empty: every shipped config wrote
     # scenario_alternatives = [], and a stale config is told where it went.

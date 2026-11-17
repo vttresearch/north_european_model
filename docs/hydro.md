@@ -340,6 +340,7 @@ What is in it today:
 | `SE01_reservoir` | winter weeks in 10 years, longest 5 | ~744 GWh over 35 years, ~0.1% of a 20.2 TWh year |
 | `NOS0_psOpen` | 5 weeks in 1995 | [neighbouring zones contradict the zeros](#the-norwegian-pump-storage-zeros); ~100 GWh |
 | `NON1_psOpen` | 4 weeks, 1984 and 1987 | as above; ~100 GWh |
+| `ITS0_psOpen` | 2 weeks, four times | zero weeks between weeks of 1-7 GWh; ~35 GWh over 35 years, 0.15 % |
 | `SE04_reservoir downwardLimit` | 2 weeks | the only multi-week zero run in the level data |
 
 A build says only how many nodes needed a repair of either kind — the same
@@ -444,6 +445,27 @@ weeks of 9.3 and 20.3, then a smooth ramp of 21.4, 32.1, 42.9 into the melt at
 53.6 — and adds roughly 100 GWh to each affected year. Far too little to move any
 conclusion about those years; they remain dry and remain difficult. What it
 removes is a discontinuity the solver has no reason to be handed.
+
+## A zone made of several
+
+A model zone the inflow files do not know can be made of several that they do.
+`zone_folding` in the `hydro inflow` spec names them, and the processor sums their
+rows into rows of the model zone before anything else happens:
+
+```
+'zone_folding': {'ITS0': ['ITCS', 'ITS1', 'ITCA', 'ITSI', 'ITSA']},
+```
+
+- **A week or day is summed over the zones that report it.** These files write "no
+  plant of this kind here" as an empty or all-zero zone, and one such zone must not
+  blank the sum. A gap in one zone therefore counts as zero in the sum; it is
+  small wherever the zone is.
+- **The repair rules then apply to the sum**: a zero or empty step of the folded
+  zone is a gap like any other.
+- **A zone the files have no rows for is said once.** The old files have no
+  Calabria, `ITCA`, so `ITS0` is the sum of four zones.
+
+The seasonal level limits are not folded: the level files have nothing for Italy.
 
 ## Minimum generation
 

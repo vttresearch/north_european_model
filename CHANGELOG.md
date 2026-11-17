@@ -71,6 +71,9 @@ not build and why, and has a documentation page of its own.
   copies it and notes so in warnings.log.
 - The timeseries GDX files go into a `timeseries/` subfolder of the built folder,
   which `import_timeseries.inc` loads them from.
+- `zone_folding` spec key: a model zone made of several zones of the source file.
+  Demand and inflow are summed, capacity factors take the capacity-weighted mean.
+  [docs/timeseries.md](docs/timeseries.md#a-model-zone-made-of-several-source-zones)
 - Weather folders are named `<PECD version>-<main technology>-<sub technology>`.
   Rename `PECD-PV`, `PECD-onshore` and `PECD-offshore` in `src_files/timeseries/` to
   `PECD41-PV-single`, `PECD41-onshore-current` and `PECD41-offshore-future21`.

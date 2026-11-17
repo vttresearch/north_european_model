@@ -41,6 +41,7 @@ has its own page, and those pages come and go as the data sources do.
 - [What a build produces](#what-a-build-produces)
 - [The shape of the pipeline](#the-shape-of-the-pipeline)
 - [Climate years and the window](#climate-years-and-the-window)
+- [A model zone made of several source zones](#a-model-zone-made-of-several-source-zones)
 - [Forecast branches](#forecast-branches)
 - [Why zero is the hard case](#why-zero-is-the-hard-case)
 - [What the runner checks before it writes](#what-the-runner-checks-before-it-writes)
@@ -172,6 +173,36 @@ default. It is not a timeseries setting, but it decides how far each solve's
 look-ahead reaches past the window, and the build sizes the model's `t` set to
 the window plus one horizon. [Running the model](running-the-model.md#horizon-and-horizon-discount)
 covers what it does to a solve.
+
+## A model zone made of several source zones
+
+A source file may know a country in finer zones than the model does. Southern
+Italy is five zones in the weather and demand files and one zone, `ITS0`, in the
+model. `zone_folding` in a source's `timeseries_specs` entry names the source
+zones a model zone is made of:
+
+```
+'zone_folding': {'ITS0': ['ITCS', 'ITS1', 'ITCA', 'ITSI', 'ITSA']}
+'zone_folding': {'ITS0': {'ITCS': 5293, 'ITS1': 10327, 'ITCA': 2475}}
+```
+
+How the zones are combined depends on what the series is, so each processor does
+it its own way:
+
+| Series | Combined as | The spec gives |
+|---|---|---|
+| electricity demand | the sum of the zones' profiles | a list |
+| hydro inflow | the sum of the zones' inflow | a list |
+| wind and solar | the mean of the zones' capacity factors, weighted by capacity | a weight per zone |
+
+- **A weight is the capacity in that source zone**, in any unit: only the ratios
+  count. The weights belong to a scenario year, because the fleet moves.
+- **A zone the source lacks is named once**, and the rest are combined. A model
+  zone none of whose source zones exist gets no series, like any other.
+- **Only a model zone the spec names is folded.** Every other code is looked up as
+  before.
+
+A processor that does not fold ignores the key.
 
 ## Forecast branches
 

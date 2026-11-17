@@ -5,8 +5,11 @@ import numpy as np
 from src.timeseries.processors.base_processor import BaseProcessor
 from src.timeseries.timeseries_helpers import (
     complete_native_grid,
+    fold_zone_rows,
     nodes_present_in_nodedata,
+    read_zone_folding,
 )
+from src.utils import summarise
 
 
 class hydro_inflow_MAF2019(BaseProcessor):
@@ -29,6 +32,8 @@ class hydro_inflow_MAF2019(BaseProcessor):
         start_year (int): First climate year to include (e.g., 1982).
         end_year (int): Last climate year to include (e.g., 2016).
         df_nodedata (pd.DataFrame): merged nodedata, via requires_source_data.
+        zone_folding (dict, optional): country code -> the source zones whose
+            inflow is summed into it. See "A zone made of several" in docs/hydro.md.
     """
 
     #: Inflow is water arriving, which cannot be negative. No value_range: the
@@ -88,6 +93,13 @@ class hydro_inflow_MAF2019(BaseProcessor):
             "four zero weeks across 1984 and 1987 that the neighbouring Norwegian "
             "zones contradict; interpolating adds ~100 GWh to a 23 TWh year"
         ),
+        # Folded from ITCS and ITSI, and ITCS carries all of it. The zeros sit
+        # in dry spells, each between weeks of 1-7 GWh against a 10.7 GWh median.
+        'ITS0_psOpen': (
+            "ten zero weeks in 1987, 1988 and 1999-2001, four of them two-week runs, "
+            "each between weeks of 1-7 GWh; interpolating adds ~35 GWh over 35 years "
+            "to a 0.64 TWh year"
+        ),
     }
 
     def __init__(self, **kwargs_processor):
@@ -110,6 +122,10 @@ class hydro_inflow_MAF2019(BaseProcessor):
         self.start_year = kwargs_processor['start_year']
         self.end_year = kwargs_processor['end_year']
         self.df_nodedata = kwargs_processor['df_nodedata']
+
+        #: country code -> {source zone: 1.0}, for the zones whose inflow is the
+        #: sum of several zones of the source files.
+        self.zone_folding = read_zone_folding(kwargs_processor.get('zone_folding'))
 
         self.start_date = pd.Timestamp(f"{self.start_year}-01-01")
         self.end_date   = pd.Timestamp(f"{self.end_year}-12-31 23:00")
@@ -572,6 +588,27 @@ class hydro_inflow_MAF2019(BaseProcessor):
 
         daily_df = self.read_input_csv(self.file_daily)
         daily_df = daily_df[(daily_df["year"] >= self.start_year) & (daily_df["year"] <= self.end_year)]
+
+        # A zone made of several source zones gets rows of its own here, so that
+        # everything below meets one zone like any other.
+        weekly_df, absent_weekly = fold_zone_rows(
+            weekly_df, self.zone_folding, zone_column="zone", key_columns=["year", "week"],
+            value_columns=[self.inflow1_header, self.inflow2_header],
+        )
+        daily_df, absent_daily = fold_zone_rows(
+            daily_df, self.zone_folding, zone_column="zone", key_columns=["year", "Day"],
+            value_columns=[self.inflow3_header],
+        )
+        absent = {zone: sorted(set(absent_weekly.get(zone, [])) | set(absent_daily.get(zone, [])))
+                  for zone in set(absent_weekly) | set(absent_daily)}
+        if absent:
+            detail = summarise(f"{zone} (no {', '.join(sources)})"
+                               for zone, sources in sorted(absent.items()))
+            self.logger.log_status(
+                f"{len(absent)} folded zone(s) lack inflow rows for some of their zones: "
+                f"{detail}.",
+                level="info",
+            )
 
         self.logger.log_status("Processing reservoir inflows for all countries...")
         reservoir_all = self._process_reservoir_inflows(weekly_df)

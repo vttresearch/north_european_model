@@ -8,6 +8,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from src.timeseries.processors.base_processor import BaseProcessor, SourceDataError
+from src.timeseries.timeseries_helpers import fold_zone_series, read_zone_folding
+from src.utils import summarise
 
 
 class elec_demand_TYNDP2024(BaseProcessor):
@@ -42,6 +44,10 @@ class elec_demand_TYNDP2024(BaseProcessor):
         Demand rows already filtered to this processor's `demand_grid`.
     demand_grid : str
         The grid written into the output, e.g. `elec`.
+    zone_folding : dict, optional
+        Country code -> the workbook zones it is made of. Such a country takes the
+        sum of its zones' profiles as its shape. See "A country made of several
+        zones" in docs/elec-demand-timeseries.md.
 
     `scenario_year` and `exclude_nodes` also arrive in the kwargs and are
     deliberately not read. `scenario_year` has had nothing to choose since
@@ -113,7 +119,7 @@ class elec_demand_TYNDP2024(BaseProcessor):
         'AT00', 'BE00', 'CH00', 'DE00', 'DKW1', 'DKE1', 'EE00', 'ES00',
         'FI00', 'FR00', 'LT00', 'LV00', 'NL00', 'NOS0', 'NOM1',
         'NON1', 'PL00', 'SE01', 'SE02', 'SE03', 'SE04', 'UK00',
-        'ITN1', 'ITCN', 'ITCS', 'PT00',
+        'ITN1', 'ITCN', 'ITCS', 'ITS1', 'ITCA', 'ITSI', 'ITSA', 'PT00',
     )
 
     #: Bumped when what the cache holds, or what is proved before it is written,
@@ -148,6 +154,10 @@ class elec_demand_TYNDP2024(BaseProcessor):
         self.end_year          = kwargs_processor['end_year']
         self.df_annual_demands = kwargs_processor['df_annual_demands']
         self.demand_grid       = kwargs_processor['demand_grid']
+
+        #: country code -> {workbook zone: 1.0}, for the countries whose shape is
+        #: the sum of several zones' profiles.
+        self.zone_folding = read_zone_folding(kwargs_processor.get('zone_folding'))
 
         # ProcessorRunner rounds the output to this many decimals after the
         # processor returns, so it decides whether a small value survives as a
@@ -738,23 +748,18 @@ class elec_demand_TYNDP2024(BaseProcessor):
         rejected = {str(k).strip().upper(): v
                     for k, v in (receipt.get('sheets_rejected') or {}).items()}
 
-        for country in countries:
-            code = str(country).strip().upper()
+        def zone_problem(code):
+            """(cache column, None) for a zone that can be used, else (None, why)."""
             if code not in allowed_by_code:
-                problems[country] = (
+                return None, (
                     f"it is not in elec_demand_TYNDP2024.ALLOWED_COUNTRIES, so the "
                     f"cache was never built for it. Add it there to include it"
                 )
-                continue
             if code in rejected:
-                problems[country] = (
-                    f"the workbook could not be read for it -- {rejected[code]}"
-                )
-                continue
+                return None, f"the workbook could not be read for it -- {rejected[code]}"
             column = columns_by_code.get(code)
             if column is None:
-                problems[country] = "the parquet cache has no column for it"
-                continue
+                return None, "the parquet cache has no column for it"
 
             present = df_wide.groupby('year')[column].count()
             short = [
@@ -762,11 +767,10 @@ class elec_demand_TYNDP2024(BaseProcessor):
                 if int(present.get(year, 0)) != self.STANDARD_YEAR_HOURS
             ]
             if short:
-                problems[country] = (
+                return None, (
                     f"the workbook has no complete profile for climate year(s) "
                     f"{', '.join(str(y) for y in short)}, which this run asks for"
                 )
-                continue
 
             # A year of zeros passes the count above and is still not data:
             # electricity demand is never zero, so it is a gap the workbook
@@ -774,14 +778,54 @@ class elec_demand_TYNDP2024(BaseProcessor):
             nonzero = (df_wide[column].fillna(0) != 0).groupby(df_wide['year']).sum()
             flat = [year for year in wanted if int(nonzero.get(year, 0)) == 0]
             if flat:
-                problems[country] = (
+                return None, (
                     f"every hour of climate year(s) "
                     f"{', '.join(str(y) for y in flat)} is zero in the workbook, which "
                     f"is a gap rather than a demand"
                 )
+            return column, None
+
+        partial = []
+        for country in countries:
+            code = str(country).strip().upper()
+            sources = self.zone_folding.get(code)
+            if sources is None:
+                column, problem = zone_problem(code)
+                if problem is not None:
+                    problems[country] = problem
+                else:
+                    self.country_columns[country] = column
                 continue
 
-            self.country_columns[country] = column
+            # A country made of several workbook zones: its shape is the sum of
+            # theirs, which weighs each zone by its own demand. The sum joins the
+            # frame as a column of its own, so everything after this sees one
+            # country like any other.
+            usable, unusable = {}, {}
+            for zone in sources:
+                column, problem = zone_problem(zone)
+                if problem is None:
+                    usable[column] = 1.0
+                else:
+                    unusable[zone] = problem
+            if not usable:
+                problems[country] = (
+                    "none of the zones folded into it can be used -- "
+                    + "; ".join(f"{zone}: {why}" for zone, why in unusable.items())
+                )
+                continue
+            if unusable:
+                partial.append(f"{country} (no {', '.join(unusable)})")
+            df_wide[code] = fold_zone_series(df_wide, usable, how='sum')
+            self.country_columns[country] = code
+
+        if partial:
+            self.logger.log_status(
+                f"{len(partial)} folded country code(s) have no usable profile for some "
+                f"of their zones: {summarise(partial)}. Their demand takes the shape of "
+                f"the zones that have one.",
+                level="warn",
+            )
 
         return problems
 

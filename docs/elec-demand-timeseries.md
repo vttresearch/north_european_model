@@ -288,6 +288,21 @@ to defend. Any of them would be worth revisiting given a better source.
 - `src_files/config_*.ini` — the `electricity demand` entry in `timeseries_specs`,
   plus `country_codes` and `climate_data`.
 
+## A country made of several zones
+
+A country code the workbook has no sheet for can be made of several that it has.
+`zone_folding` in the spec names them:
+
+```
+'zone_folding': {'ITS0': ['ITCS', 'ITS1', 'ITCA', 'ITSI', 'ITSA']},
+```
+
+`ITS0` then takes the sum of the five zones' profiles as its shape, so each zone
+weighs in by its own demand. The energy is still the demand table's `twh/year`.
+Every zone named has to be in `ALLOWED_COUNTRIES`, like any country the cache is
+built for. A zone without a usable profile is named in a warning and the rest
+carry the shape; with none usable, the country has no demand series.
+
 ## See also
 
 - [Timeseries](timeseries.md) — the shared pipeline: climate years, windows,

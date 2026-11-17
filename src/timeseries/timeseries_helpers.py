@@ -116,6 +116,98 @@ def nodes_needing_flow(df_unitdata, flow: str) -> set | None:
     }
 
 
+def read_zone_folding(zone_folding) -> dict[str, dict[str, float]]:
+    """A spec's ``zone_folding`` as {model zone: {source zone: weight}}.
+
+    A source file may know a country in finer zones than the model does: southern
+    Italy is five zones in the weather files and one zone, ``ITS0``, in the model.
+    ``zone_folding`` names, for such a model zone, the source zones it is made of.
+    The config writes the sources either as a list, where every weight is 1, or as
+    a dict of weights:
+
+        'zone_folding': {'ITS0': ['ITCS', 'ITS1', 'ITCA', 'ITSI', 'ITSA']}
+        'zone_folding': {'ITS0': {'ITCS': 5293, 'ITS1': 10327, 'ITCA': 2475}}
+
+    What the weights mean is the processor's: a sum ignores them, a capacity
+    factor takes their weighted mean. A source with a weight of zero is left out,
+    since it adds nothing to a mean and its file column may not exist. Zone codes
+    are upper-cased, as every processor matches them.
+
+    ``config_reader`` has checked the shape before a processor sees it, so this
+    only normalises. ``None`` and an empty dict both give ``{}``: no folding.
+    """
+    folding = {}
+    for zone, sources in (zone_folding or {}).items():
+        if isinstance(sources, dict):
+            weights = {str(s).strip().upper(): float(w) for s, w in sources.items()}
+        else:
+            weights = {str(s).strip().upper(): 1.0 for s in sources}
+        weights = {source: weight for source, weight in weights.items() if weight > 0}
+        if weights:
+            folding[str(zone).strip().upper()] = weights
+    return folding
+
+
+def fold_zone_series(frame: pd.DataFrame, weights: dict[str, float], *, how: str) -> pd.Series:
+    """One folded zone's series from the columns of its source zones.
+
+    ``how='sum'`` adds the columns: energy, such as demand or inflow. ``how='mean'``
+    takes their weighted mean, the weights scaled to sum to one over the columns
+    given: a capacity factor weighted by the capacity each source zone holds.
+
+    A step where any source has no value has no value in the result. A gap in one
+    zone is a gap in the fold, and filling it from the others would hide it from
+    the repair rules downstream.
+    """
+    columns = list(weights)
+    if how == 'sum':
+        return frame[columns].sum(axis=1, skipna=False)
+    if how == 'mean':
+        total = sum(weights.values())
+        scaled = frame[columns].mul(pd.Series({c: weights[c] / total for c in columns}), axis=1)
+        return scaled.sum(axis=1, skipna=False)
+    raise ValueError(f"how must be 'sum' or 'mean', not {how!r}")
+
+
+def fold_zone_rows(
+    frame: pd.DataFrame,
+    folding: dict[str, dict[str, float]],
+    *,
+    zone_column: str,
+    key_columns: Sequence[str],
+    value_columns: Sequence[str],
+) -> Tuple[pd.DataFrame, Dict[str, List[str]]]:
+    """Sum the rows of each folded zone's sources into rows of the zone itself.
+
+    The long-format counterpart of `fold_zone_series`, for a source that holds one
+    row per zone and period: the weekly and daily hydro files. Energy only, so it
+    always sums.
+
+    A period is summed over the zones that report it, and stays empty only where
+    none does. That differs from `fold_zone_series` on purpose: these files write
+    "no plant of this kind here" as an empty or all-zero zone, and one such zone
+    must not blank the fold. The price is that a gap in one zone counts as zero in
+    the sum instead of being repaired, which is small wherever the zone is.
+
+    Returns the frame with the folded rows added, in place of any rows the folded
+    zone already had, and {folded zone: source zones the frame has no rows for}.
+    """
+    if not folding:
+        return frame, {}
+    parts, missing = [frame[~frame[zone_column].isin(folding)]], {}
+    for zone, weights in folding.items():
+        rows = frame[frame[zone_column].isin(weights)]
+        absent = [source for source in weights if source not in set(rows[zone_column])]
+        if absent:
+            missing[zone] = absent
+        if rows.empty:
+            continue
+        folded = rows.groupby(list(key_columns), as_index=False)[list(value_columns)].sum(min_count=1)
+        folded[zone_column] = zone
+        parts.append(folded)
+    return pd.concat(parts, ignore_index=True), missing
+
+
 #: The subfolder of a built folder that holds its timeseries GDX files. A build
 #: writes one per parameter and climate year, a few hundred in all, and the root
 #: keeps the files a person opens or edits.
