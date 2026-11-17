@@ -7,6 +7,28 @@
 !/tools/
 !/.spinetoolbox/
 !/mod-simplify-NEBB/
+!/copernicusAPI/
+!/entsoeAPI/
+
+# API clients. Each holds a personal key in API-key/API-key.txt, which must never be
+# committed. So these two folders work by allowlist: git sees the scripts, the READMEs and
+# requirements.txt, and nothing else. A key under any name, a backup of it, a download,
+# a fetch log or a lock file is ignored without needing a rule of its own. Do not add a
+# broader '!' line here; tests/unit/test_api_keys.py checks these rules.
+/copernicusAPI/*
+!/copernicusAPI/*.py
+!/copernicusAPI/README.md
+!/copernicusAPI/requirements.txt
+!/copernicusAPI/API-key/
+/copernicusAPI/API-key/*
+!/copernicusAPI/API-key/README.md
+/entsoeAPI/*
+!/entsoeAPI/*.py
+!/entsoeAPI/README.md
+!/entsoeAPI/requirements.txt
+!/entsoeAPI/API-key/
+/entsoeAPI/API-key/*
+!/entsoeAPI/API-key/README.md
 
 # Documentation pages are shared. Name a page here to keep it local instead --
 # a draft, or something that has not earned a link from README.md yet.
