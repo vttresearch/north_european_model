@@ -49,6 +49,12 @@ REQUIRED_KWARGS = {
     "VRE_PECD": (
         "input_folder", "country_codes", "start_year", "end_year", "attached_grid",
     ),
+    # scenario_year: a table row may hold for one target year only. limit says which
+    # of its two series a spec writes.
+    "unit_limits_monthly": (
+        "input_folder", "country_codes", "start_year", "end_year", "scenario_year",
+        "df_unitdata", "limit",
+    ),
 }
 
 #: Values that satisfy the checks without touching disk -- constructors only
@@ -64,6 +70,11 @@ SAMPLE_VALUES = {
         "upwardlimit": pd.array([1000.0], dtype="Float64"),
     }),
     "scenario_year": 2030,
+    "df_unitdata": pd.DataFrame({
+        "unit": ["FI_nuclear"], "country": ["FI"], "unittype": ["nuclear"],
+        "capacity_output1": pd.array([1000.0], dtype="Float64"),
+    }),
+    "limit": "availability",
     "attached_grid": "elec",
     "demand_grid": "dheat",
 }

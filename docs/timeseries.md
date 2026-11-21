@@ -64,6 +64,7 @@ Today:
 - [District heating demand timeseries](dh-demand-timeseries.md)
 - [Electricity demand timeseries](elec-demand-timeseries.md)
 - [Wind and solar timeseries](vre-timeseries.md)
+- [Unit availability and minimum by month](unit-limits-timeseries.md)
 
 If a page you expected is missing, its source has probably been retired.
 `timeseries_specs` in your config is the list that actually decides what runs,

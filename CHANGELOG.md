@@ -80,6 +80,8 @@ not build and why, and has a documentation page of its own.
   `PECD41-PV-single`, `PECD41-onshore-current` and `PECD41-offshore-future21`.
 - `fill_sub_folder` spec key: a second PECD folder for the nodes the first leaves
   empty. [docs/vre-timeseries.md](docs/vre-timeseries.md#a-second-folder-for-empty-zones)
+- `unit_limits_monthly` processor: unit availability and minimum generation by month,
+  from a table of shares. [docs/unit-limits-timeseries.md](docs/unit-limits-timeseries.md)
 - `copernicusAPI/` and `entsoeAPI/`: scripts that fetch PECD 4.2 and ENTSO-E
   transparency data, each with a personal key that stays out of git.
 

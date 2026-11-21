@@ -1618,6 +1618,9 @@ def model_permissions(workbook: Workbook) -> Dict:
     else:
         facts["units"] = int(len(unit))
         facts["derated_units"] = 0
+    # A unit with this flag reads its availability from ts_unit; its constant is not used.
+    flag = pd.to_numeric(col_or(unit, "useTimeseriesAvailability", 0.0), errors="coerce").fillna(0.0)
+    facts["series_availability_units"] = int((flag == 1).sum()) if not unit.empty else 0
 
     # A storage node starts at a level (boundStart) or at a share of its band
     # (boundStartRelative), never both; either column is absent when no node set it.
@@ -5578,6 +5581,9 @@ def _permissions_section(report, facts: Dict) -> None:
         ["Units whose availability is below 1",
          f"{facts['derated_units']} of {facts['units']}",
          "`p_unit` `availability`"],
+        ["Units whose availability is a time series",
+         f"{facts.get('series_availability_units', 0)} of {facts['units']}",
+         "`p_unit` `useTimeseriesAvailability`, `ts_unit`"],
         ["Unit rows with a ramp limit",
          (f"{facts['ramp_limited_rows']} of {facts['rows']}" if facts["ramp_columns_present"]
           else f"0 of {facts['rows']} -- the columns are not written"),
