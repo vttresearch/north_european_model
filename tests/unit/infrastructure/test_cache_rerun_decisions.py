@@ -19,12 +19,16 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
+import pandas as pd
 import pytest
 
 import src.hash_utils as hash_utils
 import src.json_exchange as json_exchange
+import src.timeseries.timeseries_pipeline as timeseries_pipeline
 from src.infrastructure.cache_manager import CacheManager
+from src.timeseries.timeseries_inputs import TimeseriesPipelineInputs
 from tests._common.fixtures import FakeLogger, make_config
 
 SPEC = {
@@ -612,3 +616,61 @@ class TestAChangedVariantChoiceRebuilds:
         )
         manager.run()
         assert not manager.full_rerun
+
+
+class TestAnEditedProcessorIsNeverSpared:
+    """The pipeline spares a spec whose input record did not move: a cost cell in
+    unitdata that a processor is not given must not rebuild its output. The record
+    holds no code, though, so an edited processor fed the same input has to run:
+    the same input gives another output. It used to be spared, and its old GDX
+    kept, with the build saying both that its code changed and that it kept its
+    previous output."""
+
+    class Ran(Exception):
+        pass
+
+    def pipeline(self, tmp_path, manager, monkeypatch):
+        ran = self.Ran
+
+        class Runner:
+            def __init__(self, processor_spec, **_):
+                self.name = processor_spec["human_name"]
+
+            def run(self):
+                raise ran(self.name)
+
+        monkeypatch.setattr(timeseries_pipeline, "ProcessorRunner", Runner)
+        # The input record is the same as last time's.
+        monkeypatch.setattr(timeseries_pipeline.TimeseriesPipeline, "_input_difference",
+                            lambda self, proc: None)
+        return timeseries_pipeline.TimeseriesPipeline(TimeseriesPipelineInputs(
+            config=manager.config,
+            input_folder=tmp_path / "input",
+            output_folder=tmp_path / "output",
+            cache_manager=manager,
+            source_data_pipeline=SimpleNamespace(df_demanddata=pd.DataFrame()),
+            logger=FakeLogger(),
+        ))
+
+    def test_the_manager_names_the_specs_whose_processor_changed(self, tmp_path):
+        specs = {"PV": dict(VRE_SPEC), "DH": dict(DH_SPEC)}
+        settle_cache(make_manager(tmp_path, timeseries_specs=specs),
+                     stale_processors=("VRE_PECD",))
+        manager = make_manager(tmp_path, timeseries_specs=specs)
+        manager.run()
+        assert manager.processor_code_changed == {"PV"}
+
+    def test_an_edited_processor_runs_although_its_input_is_the_same(self, tmp_path, monkeypatch):
+        manager = make_manager(tmp_path, timeseries_specs={"PV": dict(VRE_SPEC)})
+        manager.timeseries_changed = {"PV": True}
+        manager.processor_code_changed = {"PV"}
+        with pytest.raises(self.Ran, match="PV"):
+            self.pipeline(tmp_path, manager, monkeypatch).run()
+
+    def test_a_workbook_edit_it_is_not_given_spares_it(self, tmp_path, monkeypatch):
+        # The control: the same spec, flagged by a workbook, not by its code.
+        manager = make_manager(tmp_path, timeseries_specs={"PV": dict(VRE_SPEC)})
+        manager.timeseries_changed = {"PV": True}
+        pipeline = self.pipeline(tmp_path, manager, monkeypatch)
+        pipeline.run()
+        pipeline.logger.assert_logged("keep their previous output")

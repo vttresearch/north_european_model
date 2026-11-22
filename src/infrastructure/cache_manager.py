@@ -184,6 +184,12 @@ class CacheManager:
         # it means for the timeseries phase is only settled at the end of it.
         self.timeseries_change_reasons = {}
 
+        # The specs whose processor file changed, kept apart from the reasons
+        # above because only the first reason is kept there. TimeseriesPipeline
+        # spares a spec whose input record did not move, and that record holds
+        # no code, so it must not spare these.
+        self.processor_code_changed = set()
+
         # Storing general rerun switches
         self.full_rerun = False
         self.reimport_source_excels = False
@@ -1051,7 +1057,9 @@ class CacheManager:
             ))
 
         # Detect processor code changes and merge into timeseries_changed
-        self._record_timeseries_reruns(self._detect_processor_code_changes())
+        code_changes = self._detect_processor_code_changes()
+        self.processor_code_changed = {name for name, reason in code_changes.items() if reason}
+        self._record_timeseries_reruns(code_changes)
 
         # And the input files each processor reads, which nothing else sees.
         self._record_timeseries_reruns(self._detect_processor_input_file_changes())

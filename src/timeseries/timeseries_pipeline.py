@@ -274,12 +274,15 @@ class TimeseriesPipeline:
                 or self.cache_manager.timeseries_changed.get(human_name, False)
             )
 
-            if needs_rerun and not self.cache_manager.full_rerun:
+            if (needs_rerun and not self.cache_manager.full_rerun
+                    and human_name not in self.cache_manager.processor_code_changed):
                 # The flag above is the coarse answer -- a workbook was edited,
                 # somewhere. Here is the exact one: what this processor would be
                 # handed now, against what it was handed last time. A cost cell
                 # in unitdata is not in the columns VRE_PECD is given, so its
                 # record does not move and it does not rebuild 742 MB of PECD.
+                # The record holds no code, so an edited processor is never
+                # spared: the same input gives another output.
                 difference = self._input_difference(proc)
                 if difference is None:
                     spared[human_name] = True

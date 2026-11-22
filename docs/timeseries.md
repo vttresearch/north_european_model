@@ -528,7 +528,8 @@ handed now against what it was handed last time â€” the record described below â
 and spares the ones whose input is identical. This is why a cost tweak in
 `unitdata` no longer rebuilds 742 MB of PECD: `VRE_PECD` is given the `flow` and
 node columns of `unitdata` and nothing else, so a `vomCosts` cell is not part of
-its input and cannot move its record.
+its input and cannot move its record. A processor whose own file changed is never
+spared: the record holds no code, and the same input gives another output.
 
 ### The record
 
