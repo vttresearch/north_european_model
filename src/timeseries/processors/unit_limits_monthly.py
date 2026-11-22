@@ -23,8 +23,10 @@ class unit_limits_monthly(BaseProcessor):
     - ``minGen``: must-run x availability x the first output's capacity, in MW, on the
       unit's first output. Backbone does not scale a minimum by availability, so
       the minimum is written from it: it never exceeds what the unit can make, and
-      a unit in maintenance loses its must-run with it. A zone and type whose
-      must-run is zero in every month gets no series.
+      a unit in maintenance loses its must-run with it. It is rounded down to the
+      spec's ``rounding_precision``: rounded to nearest, a must-run of 1 can stand a
+      hair above the maximum, and Backbone pays a dummy for that in every hour. A
+      zone and type whose must-run is zero in every month gets no series.
 
     A month's value holds from its first hour to its last: a change of season is a
     step, as maintenance and a monthly must-run are. The same twelve months are
@@ -51,6 +53,9 @@ class unit_limits_monthly(BaseProcessor):
         ``capacity``; ``capacity_output1`` is read where a frame keeps the suffix.
     limit : {'availability', 'minGen'}
         Which series to write.
+    rounding_precision : int, optional
+        The spec's decimals, which the runner rounds the output to. A minimum is
+        rounded down to them first. Without it, a minimum is not rounded here.
 
     Returns
     -------
@@ -90,6 +95,7 @@ class unit_limits_monthly(BaseProcessor):
             setattr(self, param, kwargs[param])
         if self.limit not in self.LIMITS:
             raise ValueError(f"limit must be one of {', '.join(self.LIMITS)}, not '{self.limit}'")
+        self.rounding_precision = kwargs.get('rounding_precision')
 
         self.limits_file = os.path.join(self.input_folder, self.LIMITS_FILE)
         self.start_date = pd.Timestamp(f"{self.start_year}-01-01")
@@ -200,6 +206,10 @@ class unit_limits_monthly(BaseProcessor):
                                                    "the must-run"))
                     continue
                 monthly = must_run * availability * float(rec.capacity)
+                if self.rounding_precision is not None:
+                    # Down, so the runner's rounding to nearest has nothing left to lift.
+                    step = 10.0 ** int(self.rounding_precision)
+                    monthly = np.floor(monthly * step) / step
                 series[(str(rec.grid), str(rec.node), str(rec.unit))] = monthly[month_of_hour]
 
         if self.limit == 'availability':

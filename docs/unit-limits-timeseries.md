@@ -85,7 +85,10 @@ for all twelve months or left empty, which means no minimum.
 - **Use the two together.** The minimum is computed with the table's availability, so a
   unit whose own availability stays a lower constant can be asked for more than it can
   make, and the run pays for the shortfall.
-- **Give `rounding_precision`.** Its default, 0, would round a share to 0 or 1.
+- **Give `rounding_precision`.** Its default, 0, would round a share to 0 or 1. A
+  minimum is rounded down to it, so that a must-run of 1 stays at or under its maximum.
+  Write the table's availability with no more decimals than the availability spec
+  keeps: the minimum is computed from the table's value, the maximum from the written one.
 
 ## From months to hours
 

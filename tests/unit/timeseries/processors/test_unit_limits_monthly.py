@@ -130,6 +130,17 @@ class TestMinimum:
             limit="minGen", logger=FakeLogger())
         assert (of(processor.process()) == 500.0).all()
 
+    def test_a_minimum_is_rounded_down_so_the_runner_cannot_lift_it_over_its_maximum(self, tmp_path):
+        # 0.7398 x 2963 MW is 2192.0274 MW; to the nearest 0.01 that is 2192.03, above it.
+        write_table(tmp_path, {("XX00", "nuclear"): (0.7398, 1.0)})
+        processor = unit_limits_monthly(
+            input_folder=str(tmp_path), country_codes=["XX00"], start_year=2014, end_year=2014,
+            scenario_year=2030, df_unitdata=unitdata(("XX00_nuclear", "XX00", "nuclear", 2963.0)),
+            limit="minGen", rounding_precision=2, logger=FakeLogger())
+        written = of(processor.process()).round(2)    # as the runner rounds it
+        assert set(written) == {2192.02}
+        assert written.max() <= 0.7398 * 2963.0
+
     def test_a_minimum_by_month(self, tmp_path):
         must_run = [0.6] * 3 + [0.0] * 8 + [0.6]
         write_table(tmp_path, {("XX00", "nuclear"): (1.0, must_run)})
