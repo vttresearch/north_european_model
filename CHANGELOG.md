@@ -311,6 +311,8 @@ not build and why, and has a documentation page of its own.
   in a fixed ratio (`cb` on an input): costed on the mix, listed under its main fuel.
 - `tools/check_hydro_sources.py`: whether a hydro fleet, its inflow and its limits fit
   each other, read from source files before a build.
+- `copernicusAPI/query-pecd.py` fetches PECD 4.2 hydro inflow, and a climate model's
+  projection with `--model`.
 
 ### Running the model
 

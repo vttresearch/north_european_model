@@ -30,7 +30,19 @@ VARIABLES = {
     "offshore": "wind_power_offshore_capacity_factor",
     "pv": "solar_photovoltaic_generation_capacity_factor",
     "csp": "concentrated_solar_generation_capacity_factor",
+    # Hydro: weekly or daily energy per zone, zones SZON only, no technology and no energy scenario
+    "hydro_reservoir_inflow": "hydropower_reservoir_inflow",
+    "hydro_ror_inflow": "hydropower_run_of_river_inflow",
+    "hydro_pondage_inflow": "hydropower_run_of_river_with_pondage_inflow",
+    "hydro_psopen_inflow": "hydropower_open_loop_pumped_storage_inflow",
+    "hydro_reservoir_generation": "hydropower_reservoir_generation",
+    "hydro_ror_generation": "hydropower_run_of_river_generation",
+    "hydro_pondage_generation": "hydropower_run_of_river_with_pondage_generation",
 }
+HYDRO_INFLOW = ("hydro_reservoir_inflow", "hydro_ror_inflow", "hydro_pondage_inflow", "hydro_psopen_inflow")
+HYDRO_GENERATION = ("hydro_reservoir_generation", "hydro_ror_generation", "hydro_pondage_generation")
+# The projection stream's climate models, as TYNDP 2026's weather scenario table spells them
+CLIMATE_MODELS = {"CMR5": "cmcc_cm2_sr5", "ECE3": "ec_earth3", "MEHR": "mpi_esm1_2_hr"}
 TECHNOLOGIES = {
     "20": "offshore, existing technologies", "21": "offshore SP316 HH155", "22": "offshore SP370 HH155",
     "30": "onshore, existing technologies", "31": "onshore SP199 HH100", "32": "onshore SP199 HH150",
@@ -90,23 +102,29 @@ def clean_error(e):
 
 
 def pecd_request(kind, technology, spatial, years, energy_scenario="resource_grade_b", temporal_period="historical",
-                 origin="era5_reanalysis", file_version="fv1"):
-    """A PECD 4.2 request. kind is a key of VARIABLES or a CDS variable name; energy_scenario=None leaves it out.
+                 origin="era5_reanalysis", file_version="fv1", emission_scenario=None):
+    """A PECD 4.2 request. kind is a key of VARIABLES or a CDS variable name, or several of them in a list or tuple.
 
-    Wind takes a resource grade; solar and solar thermal power take no energy scenario.
+    Wind takes a resource grade; solar and solar thermal power take no energy scenario, so energy_scenario=None
+    leaves it out. Hydro takes neither that nor a technology: technology=None leaves it out. The projection stream
+    is temporal_period="future_projections" with a climate model as origin and an emission_scenario such as "ssp2_4_5".
     """
+    kinds = [kind] if isinstance(kind, str) else list(kind)
     request = {
         "pecd_version": "pecd4_2",
         "temporal_period": [temporal_period],
         "origin": [origin],
-        "variable": [VARIABLES.get(kind, kind)],
-        "technology": [str(technology)],
+        "variable": [VARIABLES.get(k, k) for k in kinds],
         "spatial_resolution": [spatial],
         "year": [str(y) for y in years],
         "file_version": [file_version],
     }
+    if technology is not None:
+        request["technology"] = [str(technology)]
     if energy_scenario:
         request["energy_scenario"] = [energy_scenario]
+    if emission_scenario:
+        request["emission_scenario"] = [emission_scenario]
     return request
 
 

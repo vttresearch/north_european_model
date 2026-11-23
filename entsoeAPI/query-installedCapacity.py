@@ -47,6 +47,7 @@ areas = [
     'ES',
     'IT', 'IT_NORD', 'IT_CNOR', 'IT_CSUD', 'IT_SUD', 'IT_SICI', 'IT_SARD', 'IT_CALA',
     'CH', 'AT',
+    'CZ', 'IE', 'PT',
 ]
 
 # ENTSO-E allows 400 requests per minute per user

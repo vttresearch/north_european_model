@@ -1,7 +1,7 @@
 # copernicusAPI
 
-Scripts that fetch hourly wind, solar and solar thermal capacity factors from the Copernicus
-Climate Data Store (CDS) into the folders the model's configs read. The data is the
+Scripts that fetch hourly wind, solar and solar thermal capacity factors, and weekly hydro
+inflow, from the Copernicus Climate Data Store (CDS) into the folders the model's configs read. The data is the
 Pan-European Climate Database, PECD 4.2, dataset `sis-energy-pecd`.
 
 ## In one minute
@@ -116,8 +116,17 @@ The names follow `<PECD version>-<main technology>-<sub technology>`.
     python -I query-pecd.py <kind> <technologies> <spatial> <years> <out_dir>
     python -I query-pecd.py onshore 30 peon 1980-2025 <out_dir>
     python -I query-pecd.py pv 60,61,62,63 szon 2019-2024 <out_dir>
+    python -I query-pecd.py hydro_inflow - szon 1980-2025 <out_dir>
+    python -I query-pecd.py hydro_inflow - szon 2027 <out_dir> --model CMR5
 
 It appends a row to `pecd_fetch_log.csv` in the folder that holds `<out_dir>`.
+
+- **Hydro has no technology**: write `-`. `hydro_inflow` is the four inflow series and
+  `hydro_generation` the three generation series; one series alone goes by its key in
+  `cds.VARIABLES`.
+- **`--model` fetches a climate model's projection instead of history**, under
+  `--scenario`, `ssp2_4_5` unless given. `CMR5`, `ECE3` and `MEHR` are the three models
+  of TYNDP 2026's weather scenarios; its `WS003` of 2030 is `SSP245_CMR5_2027`.
 
 - **On Windows, keep `<out_dir>` short.** A PECD file name is 125 characters, and Windows
   stops a path at 260. A longer one fails at unpacking, after the request has run: the
@@ -133,9 +142,14 @@ The historical stream: origin `era5_reanalysis`, years 1950 to the present.
 | `offshore` | `wind_power_offshore_capacity_factor` | 20 existing; 21-22 future turbines | `peof`, `p2of` |
 | `pv` | `solar_photovoltaic_generation_capacity_factor` | 60 industrial rooftop, 61 residential rooftop, 62 utility fixed, 63 utility 1-axis tracking | `szon`, `peon`, `p2on`, `nuts_0`, `nuts_2` |
 | `csp` | `concentrated_solar_generation_capacity_factor` | 40 and 41 without storage, 42 and 43 with seven hours of it; 40 and 42 before dispatch, 41 and 43 dispatched | `peon`, `p2on` |
+| `hydro_inflow` | `hydropower_reservoir_inflow`, `hydropower_run_of_river_inflow`, `hydropower_run_of_river_with_pondage_inflow`, `hydropower_open_loop_pumped_storage_inflow` | none | `szon` |
+| `hydro_generation` | `hydropower_reservoir_generation`, `hydropower_run_of_river_generation`, `hydropower_run_of_river_with_pondage_generation` | none | `szon` |
 
 - **Wind takes an energy scenario**, a resource grade: B for existing turbines, A or B for
-  future ones. Solar and solar thermal power take none.
+  future ones. Solar, solar thermal power and hydro take none.
+- **Hydro is weekly energy in MWh per zone**, one file a series and year, 52 or 53 rows
+  from the Monday on or before 1 January. The series is the code in the file name:
+  `HRI` reservoir, `HRR` run-of-river, `HPI` pondage, `HOL` open-loop pumped storage.
 - **PEON and PEOF are the zones of ERAA 2025, P2ON and P2OF those of ERAA 2026.** P2ON
   redraws France, Austria and Norway, partly under the same codes.
 - **Future turbines are named by specific power and hub height**: SP316 HH155 is 316 W/m²
