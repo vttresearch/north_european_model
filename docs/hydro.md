@@ -16,6 +16,8 @@ available, and this page will change with them. See
 - **Pan-European data simplifies hydro to four types** — reservoir,
   run-of-river, open-loop and closed-loop pumped storage. The simplification is
   accepted, not believed.
+- **Inflow is electricity.** A MWh of inflow is a MWh the turbines can make, so every
+  hydro turbine converts at 1, and a pump's efficiency is the whole round trip.
 - **One workbook states hydro and overwrites everything beneath it.**
   `hydropower-compilation.xlsx` is a compilation, not a vintage; external capacity
   datasets are cross-checks rather than sources, because the inflow stays on PECD
@@ -52,6 +54,7 @@ available, and this page will change with them. See
 ## Contents
 
 - [The four types](#the-four-types)
+- [Inflow is electricity](#inflow-is-electricity)
 - [Where the capacities come from](#where-the-capacities-come-from)
   - [What each source can and cannot see](#what-each-source-can-and-cannot-see)
   - [Does the fleet match its water](#does-the-fleet-match-its-water)
@@ -88,6 +91,23 @@ and reservoir in a third. Several shapes in the processors exist only to fit the
 quirks of the source that was available, and neither side of that bargain was
 written down until this page. If something in `hydro_inflow_MAF2019` or
 `hydro_storage_limits_MAF2019` looks arbitrary, that is usually why.
+
+## Inflow is electricity
+
+The inflow files give a week's or a day's energy per zone, and this project reads it
+as electricity: a MWh of inflow is a MWh the turbines can make. Three things follow.
+
+- **Every hydro turbine converts at 1.** Run-of-river, reservoir and both kinds of
+  pumped storage have `eff00` 1 in `unittypedata_compilation.xlsx`. The turbines'
+  losses are already inside the inflow, and an efficiency below 1 would count them a
+  second time.
+- **Storage sizes, level limits and spill are in MWh of electricity**, like the inflow
+  that fills them.
+- **A pump's efficiency is the whole round trip.** Pumped storage stores electricity
+  at the pump's efficiency, 0.75, and gives it back at 1.
+
+TYNDP 2026 reads its inflow the same way: its run turns a reservoir's year of inflow
+into the same GWh of electricity, 22,830 GWh in `SE01` in 2030.
 
 ## Where the capacities come from
 
@@ -158,6 +178,12 @@ rows carry a river's hours: 4148 h in `FI00` and 5547 h in `SE04`, the highest o
 reservoir. SE04 additionally carries the level data described in
 [the caveats](#some-caveats-from-cross-checking-the-data). Neither is corrected until
 better data exists.
+
+**Source files are checked by another tool, before a build.**
+`tools/check_hydro_sources.py` takes a fleet, an inflow and a set of limits from named
+sources in any combination and says where they do not fit each other: water without
+turbines, a floor that rises faster than the water arrives, water the turbines cannot
+pass. It is the way to judge a hydro data set that no build reads yet.
 
 Two checks run on every bidding-zone storage node, whatever the level. **Minimum generation**
 runs each climate window hour by hour, giving exactly the turbines' `minGen` and
@@ -612,6 +638,9 @@ obviously flat one.
 
 ## See also
 
+- [Hydro inflow from PECD 4.2, and level limits from shares](hydro-pecd42.md) — the
+  other pair of hydro processors, on Copernicus's inflow files and a table of level
+  shares, for a fleet that is not the one of this page
 - [Timeseries](timeseries.md) — the shared pipeline: climate years, windows,
   forecast branches, and what is checked before anything is written
 - [Wind and solar timeseries](vre-timeseries.md) — the other PECD-fed part of the

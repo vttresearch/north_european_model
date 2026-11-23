@@ -87,6 +87,16 @@ not build and why, and has a documentation page of its own.
 
 ### Source workbooks
 
+- `unittypedata_compilation.xlsx`: hydro turbines convert at 1, because inflow is
+  electricity, and pumps at 0.75 ([docs/hydro.md](docs/hydro.md#inflow-is-electricity));
+  batteries and heat storages lose only on charging, 0.92 and 0.99, as hydrogen
+  storage does, so a storage holds its hours times its discharge MW exactly: batteries
+  6 % and heat storages 1 % less than before; electrolysers at 0.69, and
+  `NationalTrends2026`'s at 0.70 / 0.71 / 0.74 in 2035 / 2040 / 2050, the efficiency
+  of TYNDP 2026's run.
+- `unittypedata_compilation.xlsx`: ramp costs, up and down alike, on fuel-fired units
+  only. Hydro turbines and pumps have none (were 3 to 5.5); hydrogen turbines and coal
+  heat-only boilers gain them.
 - A row for one scenario or year below its sheet's `all` / `1` row is no longer
   reported as a key written twice in one sheet. [docs/source-data.md](docs/source-data.md#a-key-written-twice-in-one-sheet)
 - Variants replace `scenario_alternatives` … `scenario_alternatives4`, which a
