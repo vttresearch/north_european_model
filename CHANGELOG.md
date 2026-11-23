@@ -384,6 +384,9 @@ not build and why, and has a documentation page of its own.
 - `bb_horizon_weeks` config key sets the schedule horizon, default 52 weeks (was a
   fixed 65); it also sizes the `t` set.
   [docs/running-the-model.md](docs/running-the-model.md#horizon-and-horizon-discount)
+- `bb_t_jump` config key: hours a solve realizes, default 24. 168 solves a week at a
+  time, steps laid out from it; a run models whole jumps (364 of 365 days).
+  [docs/running-the-model.md](docs/running-the-model.md#a-day-or-a-week-a-solve)
 - scheduleInit.gms: horizon discount, weight 1 for four days then a linear fall to
   0.95 at the horizon end. A solver control: 5-8% fewer iterations. Needs a
   Backbone with the horizon discount (`horizonDiscount*` mSettings).

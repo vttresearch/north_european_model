@@ -377,6 +377,7 @@ class TestGamsSettingsSummary:
         config = make_config(
             bb_timeseries_length=40,
             bb_horizon_weeks=52,
+            bb_t_jump=168,
             energy_quantiles={"f01": 0.5, "f02": 0.9},
             forecast_weights={"f01": 0.7, "f02": 0.3},
             forecast_branches={"f02": {"length_days": 30, "end": "continue", "blend_days": 7}},
@@ -395,6 +396,10 @@ class TestGamsSettingsSummary:
 
         assert f"'t_horizon') = 24*7*{settings['horizon_weeks']};" in schedule
         assert f"{settings['t_horizon']} h ({settings['horizon_weeks']} weeks)" in reported
+
+        assert f"'t_jump') = {settings['t_jump']};" in schedule
+        assert "168 h (a week a solve); steps 1 h to 171, 3 h to 198, 6 h to 336, " \
+               "24 h to 504, 168 h to 8736" in reported
 
         assert f"'dataLength') =  {settings['data_length']};" in schedule
         assert str(settings["data_length"]) in reported
@@ -429,11 +434,11 @@ class TestGamsSettingsSummary:
         assert "deterministic" in reported
 
     def test_the_block_stays_short_and_carries_no_warnings(self):
-        # A lead-in and one row per patched symbol: t_horizon, dataLength, t, f,
-        # p_mfProbability and p_forecast.  The block is a reassurance on a normal
+        # A lead-in and one row per patched symbol: t_jump, t_horizon, dataLength, t,
+        # f, p_mfProbability and p_forecast.  The block is a reassurance on a normal
         # build, so growing it is a decision, not an accident.
         _, logger = self._report(make_config())
-        assert len(logger.records) == 7
+        assert len(logger.records) == 8
         assert all(level == "none" for level, _ in logger.records)
 
 
@@ -525,3 +530,29 @@ class TestCheckDependencies:
             build_input_data._check_dependencies()
         # Substring, not the whole message: the wording is free to change.
         assert "gams" in str(excinfo.value).lower()
+
+
+class TestTheJump:
+    """bb_t_jump reaches scheduleInit.gms as t_jump; the template lays its steps out from it."""
+
+    JUMP = ("    mSettings('schedule', 't_jump') = 24;"
+            "          // How many time steps the model rolls forward\n")
+
+    @pytest.mark.parametrize("jump", [24, 168])
+    def test_t_jump_is_the_configured_hours(self, jump):
+        out = _patch_gams_file_content("scheduleInit.gms", self.JUMP, make_config(bb_t_jump=jump))
+        assert f"'t_jump') = {jump};" in out
+        assert "// How many time steps the model rolls forward" in out
+
+    def test_t_jump_patch_is_idempotent(self):
+        config = make_config(bb_t_jump=168)
+        once = _patch_gams_file_content("scheduleInit.gms", self.JUMP, config)
+        assert _patch_gams_file_content("scheduleInit.gms", once, config) == once
+
+    def test_the_real_template_takes_the_jump(self, src_files_dir):
+        content = (src_files_dir / "GAMS_files" / "scheduleInit.gms").read_text(encoding="utf-8")
+        out = _patch_gams_file_content("scheduleInit.gms", content, make_config(bb_t_jump=168))
+        assert "'t_jump') = 168;" in out, "t_jump anchor no longer matches scheduleInit.gms"
+        # The steps, t_end and the forecast jump follow t_jump in the template itself.
+        assert "'c000') = mSettings('schedule', 't_jump') + 3;" in out
+        assert "'t_forecastJump') = mSettings('schedule', 't_jump');" in out

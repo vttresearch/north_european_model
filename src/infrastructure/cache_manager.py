@@ -1101,6 +1101,10 @@ class CacheManager:
             branches = json.loads(json.dumps(self.config.get("forecast_branches", {})))
             if prev_config.get("forecast_branches", {}) != branches:
                 self.gams_files_changed = True
+            # So does t_jump: scheduleInit.gms lays its steps out from it. A cache from
+            # before the key was built at the default, a day a solve.
+            if prev_config.get("bb_t_jump", 24) != self.config.get("bb_t_jump", 24):
+                self.gams_files_changed = True
 
         # Determine if BB input excel needs to be rebuilt.
         #
@@ -1161,7 +1165,7 @@ class CacheManager:
         relevant_keys = [
             "country_codes", "exclude_grids", "exclude_nodes",
             "climate_data", "bb_timeseries_start", "bb_timeseries_length",
-            "bb_horizon_weeks",
+            "bb_horizon_weeks", "bb_t_jump",
             "energy_quantiles", "forecast_weights", "forecast_branches",
             "timeseries_specs"
         ]

@@ -49,7 +49,7 @@ DH_SPEC = dict(SPEC, processor_name="DH_demand_fromTemperature", demand_grid="dh
 _STRUCTURAL_KEYS = [
     "country_codes", "exclude_grids", "exclude_nodes",
     "climate_data", "bb_timeseries_start", "bb_timeseries_length",
-    "bb_horizon_weeks",
+    "bb_horizon_weeks", "bb_t_jump",
     "energy_quantiles", "forecast_weights", "forecast_branches",
     "timeseries_specs",
 ]
@@ -368,6 +368,47 @@ class TestAChangedBranchShapeRecopiesTheGamsFiles:
         manager.run()
 
         assert not manager.full_rerun
+        assert not manager.recopy_gams_files
+
+
+class TestAChangedJumpRecopiesTheGamsFiles:
+    """bb_t_jump is patched into scheduleInit.gms, which lays its steps out from it.
+
+    Nothing else reads it, so a change recopies the GAMS files and reruns no
+    phase, as a branch's end does. Missed, the built folder would keep solving a
+    day at a time under a config that says a week.
+    """
+
+    def test_a_changed_jump_recopies_and_reruns_nothing(self, tmp_path):
+        settle_cache(make_manager(tmp_path, bb_t_jump=24))
+
+        manager = make_manager(tmp_path, bb_t_jump=168)
+        manager.run()
+
+        assert manager.recopy_gams_files
+        assert not manager.full_rerun
+        assert not manager.any_timeseries_changed and not manager.rebuild_bb_excel
+
+    def test_an_unchanged_jump_does_not(self, tmp_path):
+        """The control -- otherwise the assertion above passes on every build."""
+        settle_cache(make_manager(tmp_path, bb_t_jump=168))
+
+        manager = make_manager(tmp_path, bb_t_jump=168)
+        manager.run()
+
+        assert not manager.recopy_gams_files
+
+    def test_a_cache_from_before_the_key_reads_as_a_day(self, tmp_path):
+        """A folder built before bb_t_jump existed solved a day at a time."""
+        settle_cache(make_manager(tmp_path))
+        path = make_manager(tmp_path).cache_folder / "config_structural.json"
+        structural = json_exchange.load_json(path)
+        del structural["bb_t_jump"]
+        json_exchange.save_json(path, structural)
+
+        manager = make_manager(tmp_path, bb_t_jump=24)
+        manager.run()
+
         assert not manager.recopy_gams_files
 
 

@@ -582,12 +582,16 @@ def _derive_gams_settings(config: dict) -> dict:
     days = config.get("bb_timeseries_length", 365)
     weeks = config["bb_horizon_weeks"]
     quantiles = config["energy_quantiles"]
+    t_jump = config["bb_t_jump"]
 
     return {
         "days": days,
         "data_length": days * 24,
         "horizon_weeks": weeks,
         "t_horizon": weeks * 7 * 24,
+        # What a solve realizes, and the steps scheduleInit.gms lays out from it.
+        "t_jump": t_jump,
+        "steps": config_reader.schedule_step_blocks(t_jump) + [(168, weeks * 7 * 24)],
         # The t set must reach the end of the last solve's horizon: the window
         # plus one horizon, rounded up to the next thousand.
         "t_max": math.ceil((days * 24 + weeks * 7 * 24) / 1000) * 1000,
@@ -629,6 +633,12 @@ def _patch_gams_file_content(filename: str, content: str, config: dict) -> str:
         content = re.sub(
             r"(mSettings\('schedule', 't_horizon'\) = 24\*7\*)\d+",
             rf"\g<1>{settings['horizon_weeks']}",
+            content,
+        )
+
+        content = re.sub(
+            r"(mSettings\('schedule', 't_jump'\) = )\d+;",
+            rf"\g<1>{settings['t_jump']};",
             content,
         )
 
@@ -706,8 +716,13 @@ def _log_gams_settings(logger, settings: dict) -> None:
         f"{label} {', '.join(parts)}" for label, parts in by_label.items()
     ) or "none beside the central one"
 
+    jump = settings["t_jump"]
+    solves = {24: "a day a solve", 168: "a week a solve"}.get(jump, f"{jump // 24} days a solve")
+    steps = ", ".join(f"{length} h to {last}" for length, last in settings["steps"])
+
     logger.log_status("GAMS settings written:", level="none")
     for symbol, value in (
+        ("t_jump", f"{jump} h ({solves}); steps {steps}"),
         ("t_horizon", f"{settings['t_horizon']} h ({settings['horizon_weeks']} weeks)"),
         ("dataLength", f"{settings['data_length']} h ({settings['days']} days)"),
         ("t", f"t000000 * t{settings['t_max']:06d}"),

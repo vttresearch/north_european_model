@@ -5582,6 +5582,10 @@ def _build_section(report, record: BuildRecord, workbook: Workbook,
     rows.append(["Forecast branches", _forecast_text(config, record.forecast_files)])
     if config.get("bb_horizon_weeks"):
         rows.append(["Horizon", f"{config['bb_horizon_weeks']} weeks ahead of each solve"])
+    if config.get("bb_t_jump"):
+        jump = config["bb_t_jump"]
+        rows.append(["Solves", {24: "a day each", 168: "a week each"}.get(
+            jump, f"{jump // 24} days each") + f" (t_jump {jump} h)"])
     report.table(["Setting", "Value"], rows)
     if not config:
         report.add("`cache/config_structural.json` is missing, so the settings the build used "

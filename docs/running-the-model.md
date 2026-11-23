@@ -107,14 +107,14 @@ see `../docs/running-backbone/command-line-parameters.md`.
 
 Schedule runs only: this section and the next are what `scheduleInit.gms` sets.
 
-Each daily solve looks `bb_horizon_weeks` ahead: 52 weeks by default, set in
+Each solve looks `bb_horizon_weeks` ahead: 52 weeks by default, set in
 `src_files/config_*.ini` and written into `scheduleInit.gms` when the input
 folder is built, so a change needs a rebuild. Horizons shorter than a year have
 worked poorly in year runs, and each extra week costs about half a percent more
 solver iterations.
 
-Inside the horizon the objective weighs every hour 1 on the realized day and the
-three days after it, then less, falling linearly to 0.95 at the horizon end. That
+Inside the horizon the objective weighs every hour 1 on the realized hours and the
+three days after them, then less, falling linearly to 0.95 at the horizon end. That
 is Backbone's horizon discount (`../docs/features/horizon-discount.md`), shaped
 in `scheduleInit.gms`. It is a solver control, not a valuation:
 
@@ -130,6 +130,33 @@ in `scheduleInit.gms`. It is a solver control, not a valuation:
 
 It needs a Backbone whose CHANGELOG lists the horizon discount; an older checkout
 stops with a domain error on `horizonDiscountFlatLength`.
+
+## A day or a week a solve
+
+A solve realizes `bb_t_jump` hours before the next one starts: 24, a day, by
+default, or 168, a week. Any whole number of days up to a week is accepted. It is
+set in the config and written into `scheduleInit.gms`, which lays the solve's
+steps out from it:
+
+| Steps | A day a solve (24) | A week a solve (168) |
+|---|---|---|
+| an hour | to 27 | to 171 |
+| three hours | to 54 | to 198 |
+| six hours | to 168 | to 336 |
+| a day | to 336 | to 504 |
+| a week | to the horizon's end | to the horizon's end |
+
+At a week a solve, every week from a solve's start ends on a step edge. So a
+constraint on the state at the last hour of a whole week, such as a storage held
+at its start level at `t008736`, is built on exactly that hour in every solve. At
+a day a solve the weekly steps slide a day per solve, and the step that holds a
+given hour ends up to six days after it.
+
+A run models whole jumps, at least one: Backbone stops a run that is not a whole
+number of jumps, so `scheduleInit.gms` cuts `--days` down to them. At a week a
+solve `--days 365` models 364 days and leaves out 31 December, and a run of fewer
+than seven days models one week. A weekly solve has about twice the variables of
+a daily one, and a year needs 52 of them instead of 365.
 
 ## Forecast branches
 

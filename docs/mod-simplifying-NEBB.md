@@ -41,8 +41,8 @@ those of a run without it. It leaves the input files untouched and has one switc
 - **It stops before the first solve**, with a line starting `mod-simplify-NEBB:`,
   on what it does not handle: user constraints, reserves, capacity margins, emission
   caps and the other group policies; nonanticipativity; a forecast branch whose
-  `'end'` is `'bound'` in the config's `forecast_branches`; and a `t_jump` other than
-  24 in `src_files/GAMS_files/scheduleInit.gms`. The
+  `'end'` is `'bound'` in the config's `forecast_branches`; and a `bb_t_jump` other
+  than 24 in the config. The
   [README](../mod-simplify-NEBB/README.md) lists every check.
 - **It is for schedule runs**, which it was built and measured on. Any other run type
   stops at the start.
@@ -116,8 +116,7 @@ their own.
 Within a day a storage can therefore go outside its limits and be back within them
 by the day's end. That is why such storages spill less with the mod: over a year
 about a sixth less, most of it in the Nordic reservoirs. Splitting a solve into days
-needs a day between solves, `t_jump = 24` in `src_files/GAMS_files/scheduleInit.gms`,
-which this project sets.
+needs a day between solves, `bb_t_jump = 24` in the config, the default.
 
 ### One variable per simple unit
 

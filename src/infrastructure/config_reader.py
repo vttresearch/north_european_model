@@ -70,6 +70,25 @@ def _parse_bb_timeseries_start(value: str) -> str:
     return value
 
 
+def schedule_step_blocks(t_jump: int) -> List[Tuple[int, int]]:
+    """(step length, last hour of the block) of a solve's steps before the weekly ones.
+
+    The same layout src_files/GAMS_files/scheduleInit.gms writes from t_jump, kept
+    here so that the config check and the build's log state what the template does:
+    an hour to t_jump + 3, three hours to t_jump + 30, six hours to the first whole
+    week at or after twice t_jump, a day for a week more, and a week to the horizon's
+    end. At a t_jump of 24 that is 27, 54, 168 and 336; at 168 it is 171, 198, 336
+    and 504, so every week from a solve's start ends on a step edge.
+    """
+    six_hour_end = 168 * -(-2 * t_jump // 168)
+    return [(1, t_jump + 3), (3, t_jump + 30), (6, six_hour_end), (24, six_hour_end + 168)]
+
+
+def schedule_weeks_before_weekly_steps(t_jump: int) -> int:
+    """Whole weeks of a solve that steps finer than a week."""
+    return schedule_step_blocks(t_jump)[-1][1] // 168
+
+
 def _safe_eval_int(expr: str) -> int:
     """
     Evaluate a simple arithmetic expression to an int.
@@ -668,6 +687,32 @@ def load_config(config_file: Path) -> Dict[str, Any]:
             f"got {bb_horizon_weeks}."
         )
 
+    # Parse optional bb_t_jump (default: 24): the hours a solve realizes before the
+    # next one, Backbone's t_jump. Whole days up to a week, so that scheduleInit.gms
+    # can lay its steps out from it: a day a solve as always, or a week a solve, which
+    # puts a step edge on every week from a solve's start.
+    bb_t_jump_raw = inputdata.get('bb_t_jump', '24')
+    try:
+        bb_t_jump = _safe_eval_int(bb_t_jump_raw)
+    except (ValueError, SyntaxError):
+        raise ValueError(
+            f"bb_t_jump must be a whole number of hours or a simple arithmetic "
+            f"expression (e.g. 24*7); got '{bb_t_jump_raw}'."
+        )
+    if bb_t_jump not in range(24, 24 * 7 + 1, 24):
+        raise ValueError(
+            f"bb_t_jump must be whole days from 24 to 168 hours (a day to a week a "
+            f"solve); got {bb_t_jump}."
+        )
+    weeks_needed = schedule_weeks_before_weekly_steps(bb_t_jump) + 1
+    if bb_horizon_weeks < weeks_needed:
+        raise ValueError(
+            f"bb_horizon_weeks = {bb_horizon_weeks} is too short for bb_t_jump = "
+            f"{bb_t_jump}: a solve's finer steps then reach week "
+            f"{weeks_needed - 1}, and the weekly steps need at least one week after "
+            f"them. Use {weeks_needed} or more."
+        )
+
     # Validate that at least one climate year fits within the data range
     mm, dd = int(bb_timeseries_start[:2]), int(bb_timeseries_start[3:])
     data_end = datetime(end_year, 12, 31, 23)
@@ -796,8 +841,9 @@ def load_config(config_file: Path) -> Dict[str, Any]:
         'bb_timeseries_start': bb_timeseries_start,
         'bb_timeseries_length': bb_timeseries_length,
 
-        # Backbone schedule horizon
+        # Backbone schedule horizon, and the hours each solve realizes
         'bb_horizon_weeks': bb_horizon_weeks,
+        'bb_t_jump': bb_t_jump,
 
         # Topology
         'country_codes': ast.literal_eval(inputdata.get('country_codes')),

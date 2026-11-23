@@ -22,6 +22,7 @@ from src.infrastructure.config_reader import (
     _validate_timeseries_specs,
     config_output_folder_names,
     load_config,
+    schedule_step_blocks,
     output_folder_name,
     branch_energy_days,
     spec_energy_quantiles,
@@ -236,6 +237,28 @@ class TestLoadConfig:
         # a fraction would leave a partial week the block cannot step through.
         with pytest.raises(ValueError, match="bb_horizon_weeks"):
             load_config(_write_ini(tmp_path, MINIMAL_INI + f"bb_horizon_weeks = {value}\n"))
+
+    def test_bb_t_jump_defaults_to_a_day_and_accepts_an_expression(self, tmp_path):
+        assert load_config(_write_ini(tmp_path, MINIMAL_INI))["bb_t_jump"] == 24
+        config = load_config(_write_ini(tmp_path, MINIMAL_INI + "bb_t_jump = 24*7\n"))
+        assert config["bb_t_jump"] == 168
+
+    @pytest.mark.parametrize("value", ["0", "12", "36", "192", "a week"])
+    def test_rejects_a_jump_that_is_not_whole_days_up_to_a_week(self, tmp_path, value):
+        # scheduleInit.gms lays its steps out from t_jump; beyond a week or off whole
+        # days they no longer fall on whole days and weeks.
+        with pytest.raises(ValueError, match="bb_t_jump"):
+            load_config(_write_ini(tmp_path, MINIMAL_INI + f"bb_t_jump = {value}\n"))
+
+    def test_rejects_a_horizon_too_short_for_a_week_a_solve(self, tmp_path):
+        # A week a solve steps finer than a week to week 3, so the weekly steps
+        # need a horizon of 4 weeks or more.
+        with pytest.raises(ValueError, match="bb_horizon_weeks = 3 is too short"):
+            load_config(_write_ini(
+                tmp_path, MINIMAL_INI + "bb_t_jump = 168\nbb_horizon_weeks = 3\n"))
+        config = load_config(_write_ini(
+            tmp_path, MINIMAL_INI + "bb_t_jump = 168\nbb_horizon_weeks = 4\n"))
+        assert config["bb_horizon_weeks"] == 4
 
     def test_rejects_a_window_longer_than_the_available_climate_data(self, tmp_path):
         """Cross-validation at config_reader.py:226-241.
@@ -488,3 +511,37 @@ class TestConfigOutputFolderNames:
 
     # Several scenarios, years and builds: test_config_variants.py,
     # TestOutputFolderNames.
+
+
+class TestScheduleStepBlocks:
+    """The step layout scheduleInit.gms writes from t_jump, as config_reader states it.
+
+    The template computes the same numbers in GAMS; these tests hold the
+    properties Backbone needs of them, for every jump the config accepts.
+    """
+
+    def test_a_day_a_solve_keeps_the_steps_it_always_had(self):
+        assert schedule_step_blocks(24) == [(1, 27), (3, 54), (6, 168), (24, 336)]
+
+    def test_a_week_a_solve_is_the_same_steps_a_week_later(self):
+        assert schedule_step_blocks(168) == [(1, 171), (3, 198), (6, 336), (24, 504)]
+
+    @pytest.mark.parametrize("jump", range(24, 169, 24))
+    def test_every_block_is_whole_steps_and_the_finer_steps_end_on_a_week(self, jump):
+        blocks = schedule_step_blocks(jump)
+        start = 0
+        for length, last in blocks:
+            assert last > start and (last - start) % length == 0
+            start = last
+        # The realized hours are hourly: Backbone stops a first block shorter than t_jump.
+        assert blocks[0][1] >= jump
+        # The weekly steps start on a whole week from the solve's start.
+        assert blocks[-1][1] % 168 == 0
+
+    def test_at_a_week_a_solve_every_week_ends_on_a_step_edge(self):
+        """What puts a pin on the last hour of whole weeks on a step edge in every solve."""
+        edges, start = set(), 0
+        for length, last in schedule_step_blocks(168) + [(168, 168 * 52)]:
+            edges.update(range(start + length, last + 1, length))
+            start = last
+        assert all(168 * week in edges for week in range(1, 53))
