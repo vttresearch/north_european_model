@@ -76,6 +76,21 @@ class TestTimeseriesHelpersIsWatched:
         assert module in watched
 
 
+class TestASharedProcessorBaseIsWatched:
+    def test_every_base_module_in_the_processors_folder_is_watched(self):
+        """A processor is hashed by its own file, never by what it inherits from.
+
+        So a base class that several processors share has to be watched as a
+        whole: editing it changes what each of them writes. The file name is the
+        rule -- ``base_*.py`` in the processors folder is shared code, and the
+        cache picks every such file up without a list to keep.
+        """
+        bases = sorted(path.name for path in (REPO_ROOT / PROCESSOR_DIR).glob("base_*.py"))
+        assert "base_processor.py" in bases
+        unwatched = [name for name in bases if PROCESSOR_DIR + name not in _watched()]
+        assert not unwatched, f"shared processor base(s) the cache does not watch: {unwatched}"
+
+
 class TestNoModuleEscapesUnnoticed:
     def test_every_source_module_is_watched_or_deliberately_excluded(self):
         """The durable version: fails when a *new* module is forgotten.
@@ -88,7 +103,7 @@ class TestNoModuleEscapesUnnoticed:
 
         for path in (REPO_ROOT / "src").rglob("*.py"):
             rel = path.relative_to(REPO_ROOT).as_posix()
-            if rel.startswith(PROCESSOR_DIR):
+            if rel.startswith(PROCESSOR_DIR) and not path.name.startswith("base_"):
                 continue  # hashed per processor by ProcessorRunner
             if rel in watched or rel in DELIBERATELY_UNWATCHED:
                 continue

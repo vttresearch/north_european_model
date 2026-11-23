@@ -30,6 +30,18 @@ import shutil
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
+def _shared_processor_bases() -> list:
+    """Every ``base_*.py`` in the processors folder, as paths relative to the root.
+
+    A module of that name holds a base class several processors inherit from:
+    ``base_processor.py`` for all of them, ``base_TYNDP2026.py`` for one
+    family. None is a processor, so none is hashed per processor.
+    """
+    folder = _REPO_ROOT / "src" / "timeseries" / "processors"
+    return [Path("./src/timeseries/processors") / path.name
+            for path in sorted(folder.glob("base_*.py"))]
+
+
 #: A source table whose content depends on files outside its own category.
 #:
 #: df_unitdata is the merged result: merge_unittypedata_into_unitdata folds the
@@ -96,8 +108,10 @@ class CacheManager:
         # concrete file -- never the base they inherit from. So editing
         # base_processor.py changed every processor's behaviour while the cache
         # reported no change. It carries the declaration defaults now, which
-        # makes that blind spot a live one.
-        Path("./src/timeseries/processors/base_processor.py"),
+        # makes that blind spot a live one. The same holds for a base that only
+        # a family of processors shares, so every base_*.py is watched: the name
+        # is what marks a module in that folder as shared code.
+        *_shared_processor_bases(),
         Path("./src/timeseries/timeseries_pipeline.py"),
         Path("./src/timeseries/timeseries_processor.py"),
         Path("./src/timeseries/timeseries_helpers.py"),

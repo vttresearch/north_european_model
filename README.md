@@ -133,6 +133,9 @@ links to it.
 - [Hydro data](docs/hydro.md) — the four hydro types and what they simplify away, which
   file supplies which number and in what unit, which seasonal limits are not built and
   why, and how gaps in the PECD data are repaired or refused.
+- [Hydro inflow from PECD 4.2](docs/hydro-pecd42.md) — inflow read from Copernicus's
+  weekly files as they are, for history years or one projected year, and seasonal
+  storage limits read as shares of a storage's size.
 - [District heating demand timeseries](docs/dh-demand-timeseries.md) — the whole
   calculation from outdoor temperature, why `TWh/year` is a normal-year figure and no
   single climate year reproduces it, what a zero hour would mean, and which countries
@@ -140,6 +143,10 @@ links to it.
 - [Electricity demand timeseries](docs/elec-demand-timeseries.md) — how a TYNDP profile
   becomes each node's hourly demand, why `Constant_share` is blank, which countries and
   climate years exist, and what the parquet cache proves before it is trusted.
+- [EV charging timeseries](docs/ev-charging-timeseries.md) — how the TYNDP 2026 scenario
+  gives electric vehicles the hourly charging that TYNDP's own run decided.
+- [TYNDP 2026 weather timeseries](docs/tyndp2026-weather-timeseries.md) — wind, solar and
+  demand from TYNDP 2026's own weather scenarios, for comparing a run with TYNDP's results.
 - [Wind and solar timeseries](docs/vre-timeseries.md) — what a PECD download decides and
   why the CSV cannot tell you, why one folder may hold only one download, how a node is
   given one of several PECD zones, and what a zero capacity factor means.

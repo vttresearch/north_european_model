@@ -74,6 +74,7 @@ not build and why, and has a documentation page of its own.
 - `zone_folding` spec key: a model zone made of several zones of the source file.
   Demand and inflow are summed, capacity factors take the capacity-weighted mean.
   [docs/timeseries.md](docs/timeseries.md#a-model-zone-made-of-several-source-zones)
+- `EV_charging_TYNDP2026` processor. [docs/ev-charging-timeseries.md](docs/ev-charging-timeseries.md)
 - `VRE_PECD` reads solar thermal power, flow `CSP`.
 - Weather folders are named `<PECD version>-<main technology>-<sub technology>`.
   Rename `PECD-PV`, `PECD-onshore` and `PECD-offshore` in `src_files/timeseries/` to
@@ -82,6 +83,14 @@ not build and why, and has a documentation page of its own.
   empty. [docs/vre-timeseries.md](docs/vre-timeseries.md#a-second-folder-for-empty-zones)
 - `unit_limits_monthly` processor: unit availability and minimum generation by month,
   from a table of shares. [docs/unit-limits-timeseries.md](docs/unit-limits-timeseries.md)
+- `VRE_TYNDP2026` and `elec_demand_TYNDP2026` processors: wind, solar and demand of
+  TYNDP 2026's own weather scenarios.
+  [docs/tyndp2026-weather-timeseries.md](docs/tyndp2026-weather-timeseries.md)
+- `hydro_inflow_PECD42` and `hydro_storage_limits_shares` processors: inflow from
+  PECD 4.2's weekly files, and level limits from a table of shares.
+  [docs/hydro-pecd42.md](docs/hydro-pecd42.md)
+- `processors/base_*.py`: a base class a family of processors shares, watched by the cache.
+  [docs/timeseries.md](docs/timeseries.md#code-that-several-processors-share)
 - `copernicusAPI/` and `entsoeAPI/`: scripts that fetch PECD 4.2 and ENTSO-E
   transparency data, each with a personal key that stays out of git.
 

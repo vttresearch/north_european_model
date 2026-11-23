@@ -120,6 +120,7 @@ class elec_demand_TYNDP2024(BaseProcessor):
         'FI00', 'FR00', 'LT00', 'LV00', 'NL00', 'NOS0', 'NOM1',
         'NON1', 'PL00', 'SE01', 'SE02', 'SE03', 'SE04', 'UK00',
         'ITN1', 'ITCN', 'ITCS', 'ITS1', 'ITCA', 'ITSI', 'ITSA', 'PT00',
+        'CZ00', 'IE00',
     )
 
     #: Bumped when what the cache holds, or what is proved before it is written,

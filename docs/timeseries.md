@@ -49,6 +49,7 @@ has its own page, and those pages come and go as the data sources do.
 - [What a processor contributes besides the series](#what-a-processor-contributes-besides-the-series)
 - [What is cached, and what forces a rebuild](#what-is-cached-and-what-forces-a-rebuild)
 - [Adding a source](#adding-a-source)
+- [Code that several processors share](#code-that-several-processors-share)
 - [Where the timeseries code lives](#where-the-timeseries-code-lives)
 
 ## The pages for individual sources
@@ -61,10 +62,13 @@ Nothing here should be read as a claim about which sources exist.
 Today:
 
 - [Hydro data](hydro.md)
+- [Hydro inflow from PECD 4.2, and level limits from shares](hydro-pecd42.md)
 - [District heating demand timeseries](dh-demand-timeseries.md)
 - [Electricity demand timeseries](elec-demand-timeseries.md)
 - [Wind and solar timeseries](vre-timeseries.md)
 - [Unit availability and minimum by month](unit-limits-timeseries.md)
+- [EV charging timeseries](ev-charging-timeseries.md)
+- [TYNDP 2026 weather timeseries](tyndp2026-weather-timeseries.md)
 
 If a page you expected is missing, its source has probably been retired.
 `timeseries_specs` in your config is the list that actually decides what runs,
@@ -517,7 +521,7 @@ at different times.
 
 **What might need rerunning** is `CacheManager`'s, before any data is read. It
 is deliberately generous: a `timeseries_specs` entry that moved, a processor
-file whose hash changed, a source workbook a processor declared, a demand
+file whose hash changed, a base class file that changed, a source workbook a processor declared, a demand
 workbook when the spec has a `demand_grid`, an input file that is no longer what
 it was, or `force_full_rerun`. A sheet hash cannot tell which *cell* moved, so
 this stage answers "a workbook you read was edited, somewhere".
@@ -578,7 +582,8 @@ minute more.
 ## Adding a source
 
 1. Write `src/timeseries/processors/<Name>.py` with a class `<Name>` — the file
-   and the class must share the name — subclassing `BaseProcessor`.
+   and the class must share the name — subclassing `BaseProcessor`, or the
+   base class of its family: see the next section.
 2. Implement `process()`. Return a long table of the spec's dimensions (without
    `t` and `f`) plus `time` and `value`, covering every hour of the configured
    range. Read files through `read_input_csv` / `read_input_excel`, which refuse
@@ -598,6 +603,39 @@ Report per-node problems rather than raising. An exception is caught at
 whole-processor level, so one bad cell that raises costs every node in the run
 its time series; the same cell reported costs one node and names it.
 
+## Code that several processors share
+
+There are two places, and who shares the code decides which.
+
+- **A function any processor may want** goes into
+  `src/timeseries/timeseries_helpers.py`: which nodes need a flow, how zones
+  are folded, how a time grid is completed.
+- **A base class for a family of processors** goes into
+  `src/timeseries/processors/base_<family>.py`. The processors of the family
+  subclass it in place of `BaseProcessor` and keep only what differs between
+  them.
+
+`base_TYNDP2026.py` is the example. The three TYNDP 2026 processors read a file
+of one shape, a weather scenario of a scenario year with a column per zone. The base
+reads the file, proves its 8,760 hours, repeats them for every climate year and
+reports what could not be built. What is left in each processor is its own
+rule: demand written as it is, charging scaled to a yearly energy, a capacity
+factor for every node that has a unit.
+
+**The file name is the rule.** A module named `base_*.py` in the processors
+folder is shared code, not a processor. Two things follow from the name, and
+nothing else has to be told that the file exists:
+
+- **The cache watches every `base_*.py`.** A processor is hashed by its own
+  file, never by what it inherits from, so a base is watched as a whole and a
+  change to one reruns every processor, not only its family.
+- **The tests that sweep the folder for processors skip it.**
+
+**Declarations are inherited like anything else.** `value_range`, `value_sign`,
+`requires_source_data` and `reads_input_files` are class attributes, so a base
+can carry the ones its family has in common. A processor still names the file
+it reads itself.
+
 ## Where the timeseries code lives
 
 | | |
@@ -606,6 +644,7 @@ its time series; the same cell reported costs one node and names it.
 | `src/timeseries/timeseries_processor.py` | runs one processor, checks its output, writes the GDX. Carries the processor contract |
 | `src/timeseries/timeseries_helpers.py` | labelling, the time-axis check, climate windows, forecast branches, gap filling |
 | `src/timeseries/processors/base_processor.py` | the base class, the declarations, and the file readers |
+| `src/timeseries/processors/base_*.py` | a base class that a family of processors shares |
 | `src/timeseries/processors/*.py` | one file per source |
 | `src/GDX_exchange.py` | the GDX boundary, and the one NaN-to-zero conversion |
 | `src/source_data/source_data_contributions.py` | what a processor may add to a source data table, and how it is merged in |

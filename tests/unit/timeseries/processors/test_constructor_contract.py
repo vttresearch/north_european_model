@@ -38,11 +38,27 @@ REQUIRED_KWARGS = {
         "input_folder", "country_codes", "start_year", "end_year",
         "df_annual_demands", "demand_grid",
     ),
+    # scenario_year here, unlike the two demand processors above: the profile
+    # file holds one block of hours per target year, and this is what picks it.
+    "EV_charging_TYNDP2026": (
+        "input_folder", "country_codes", "start_year", "end_year", "scenario_year",
+        "df_annual_demands", "demand_grid",
+    ),
     "hydro_inflow_MAF2019": (
         "input_folder", "country_codes", "start_year", "end_year",
         "df_nodedata",
     ),
     "hydro_storage_limits_MAF2019": (
+        "input_folder", "country_codes", "start_year", "end_year",
+        "df_nodedata",
+    ),
+    # No scenario_year: it is read only when the spec names a weather scenario, and
+    # the history files need none.
+    "hydro_inflow_PECD42": (
+        "input_folder", "country_codes", "start_year", "end_year",
+        "df_nodedata",
+    ),
+    "hydro_storage_limits_shares": (
         "input_folder", "country_codes", "start_year", "end_year",
         "df_nodedata",
     ),
@@ -54,6 +70,16 @@ REQUIRED_KWARGS = {
     "unit_limits_monthly": (
         "input_folder", "country_codes", "start_year", "end_year", "scenario_year",
         "df_unitdata", "limit",
+    ),
+    # scenario_year for the same reason as EV_charging_TYNDP2026: both files hold
+    # one block of hours per target year and weather scenario.
+    "elec_demand_TYNDP2026": (
+        "input_folder", "country_codes", "start_year", "end_year", "scenario_year",
+        "df_annual_demands", "demand_grid",
+    ),
+    "VRE_TYNDP2026": (
+        "input_folder", "country_codes", "start_year", "end_year", "scenario_year",
+        "attached_grid",
     ),
 }
 
@@ -143,7 +169,8 @@ class TestTheInventoryIsComplete:
         modules = {
             path.stem
             for path in PROCESSOR_DIR.glob("*.py")
-            if path.stem not in ("__init__", "base_processor")
+            # A base_*.py holds a base class several processors share.
+            if path.stem != "__init__" and not path.stem.startswith("base_")
         }
         missing = modules - set(REQUIRED_KWARGS)
         assert not missing, (
