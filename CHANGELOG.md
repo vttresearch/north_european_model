@@ -94,6 +94,13 @@ not build and why, and has a documentation page of its own.
 - `copernicusAPI/` and `entsoeAPI/`: scripts that fetch PECD 4.2 and ENTSO-E
   transparency data, each with a personal key that stays out of git.
 
+### Scenarios
+
+- `NationalTrends2026`: TYNDP 2026 National Trends+ for 2030, 2035, 2040 and 2050 in
+  30 zones, with hydrogen and electric vehicles, on TYNDP's data and weather, a week a
+  solve. Config `src_files/config_NT2026.ini` (2030); its data is the generated
+  `TYNDP-2026_National_Trends.xlsx`. [docs/tyndp2026-scenario.md](docs/tyndp2026-scenario.md)
+
 ### Source workbooks
 
 - `unittypedata_compilation.xlsx`: hydro turbines convert at 1, because inflow is

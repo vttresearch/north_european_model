@@ -147,6 +147,9 @@ links to it.
   gives electric vehicles the hourly charging that TYNDP's own run decided.
 - [TYNDP 2026 weather timeseries](docs/tyndp2026-weather-timeseries.md) — wind, solar and
   demand from TYNDP 2026's own weather scenarios, for comparing a run with TYNDP's results.
+- [The TYNDP 2026 scenario](docs/tyndp2026-scenario.md) — TYNDP 2026's capacities,
+  demands, grids and weather for 2030 to 2050 in 30 zones, with hydrogen and electric
+  vehicles: what is carried from TYNDP as it is, and every difference with its reason.
 - [Wind and solar timeseries](docs/vre-timeseries.md) — what a PECD download decides and
   why the CSV cannot tell you, why one folder may hold only one download, how a node is
   given one of several PECD zones, and what a zero capacity factor means.

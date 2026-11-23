@@ -82,6 +82,41 @@ licence; ENTSO-E's terms apply.
 licence; the Copernicus terms apply.
 
 
+## The NationalTrends2026 scenario: TYNDP 2026 and PECD 4.2
+
+### TYNDP 2026
+
+ENTSO-E and ENTSOG, *TYNDP 2026 Scenarios*, National Trends+, its input data and
+results. Licensed **CC BY 4.0** (<https://creativecommons.org/licenses/by/4.0/>).
+
+In this repository: `src_files/data_files/TYNDP-2026_National_Trends.xlsx`. The time
+series the scenario reads from it (TYNDP's hourly wind, solar, demand and EV charging,
+the thermal units' limits by month, the hydro level limits) are not redistributed yet.
+
+Changes made, which the licence requires be stated:
+
+- TYNDP's nodes are folded into the model's 30 zones; its capacities, demands, grids,
+  prices and costs are rewritten as the model's source workbook, and every difference
+  from TYNDP's own figures is listed in the workbook's check sheets and in
+  [docs/tyndp2026-scenario.md](docs/tyndp2026-scenario.md).
+- The hourly wind, solar, demand and EV series are cut to the model's zones and kept
+  per weather scenario and target year as published.
+- The thermal units' outages and must-run are turned into shares by month, and the
+  hydro level limits into shares of a storage's size.
+
+Norway's hydro fleet in the workbook is ENTSO-E's installed capacity (Transparency
+Platform) with NVE's reservoir statistics, not TYNDP's. *Not yet documented*: the terms
+of those two sources.
+
+### Hydro inflow: Copernicus PECD 4.2
+
+The scenario reads PECD 4.2's weekly hydro inflow per zone for the projected years of
+TYNDP 2026's weather scenarios (climate models CMR5, ECE3 and MEHR, SSP2-4.5), as the
+Copernicus Climate Data Store serves it, from `src_files/timeseries/PECD42-hydro-projection/`.
+Fetched by whoever runs a build with `copernicusAPI/query-pecd.py`, and not
+redistributed here. Not covered by this repository's licence; the Copernicus terms apply.
+
+
 ## Hydro, district heating, hydrogen and industry timeseries
 
 *Not yet documented.* These ship in `src_files/timeseries/` and in the source workbooks

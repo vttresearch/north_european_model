@@ -185,6 +185,10 @@ capacities. Three things follow:
 - **An hour missing in one zone is missing in the node.** Filling it from the other
   zones would hide the hole.
 
+The weights belong to a scenario year. [The TYNDP 2026 scenario](tyndp2026-scenario.md)
+is the config that uses this today, and its workbook script says so when the
+config's weights and the package's capacities disagree.
+
 ## A second folder for empty zones
 
 A download can be empty where its technology does not stand. PECD 4.2's existing
