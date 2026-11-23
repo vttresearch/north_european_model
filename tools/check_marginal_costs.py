@@ -17,7 +17,11 @@ Marginal cost, EUR per MWh of output, for a unit with one priced input:
 - **efficiency** is ``eff01``, the full-load value, or ``eff00`` where there is no
   second point;
 - a unit with no input -- wind, solar, a demand response tier -- costs its output
-  ``vomCosts``.
+  ``vomCosts``;
+- a unit with **two priced inputs tied by** ``cb`` -- a plant burning two fuels in
+  a fixed ratio -- costs the mix: the input carrying ``cb`` takes ``cb`` parts for
+  each part of the other, and each part is priced as above. Its fuel is listed as
+  both, ``coal+biomass``.
 
 Two unit types are compared only when they make the same thing: both have one
 output, on the same grid. A heat-only boiler and a power plant on the same fuel
@@ -27,7 +31,9 @@ What it cannot see
 ------------------
 A unit fed from a balance node -- a hydro turbine, a battery, a heat pump, an
 electrolyser -- has no marginal cost in the data: it is the value the run puts on
-its input. Those unit types are counted and left out.
+its input. Those unit types are counted and left out. So is a unit with several
+inputs that no ``cb`` ties, or with more than two: which of them it burns is the
+run's choice.
 
 A unit with several outputs is costed on its fuel as written above, which ignores
 what its second output is worth, so it is listed with ``--all`` and compared only
@@ -113,7 +119,7 @@ def marginal_costs(folder: Path) -> tuple[pd.DataFrame, list[str]]:
             for group in groups_of.get(node, ()):
                 emission_cost[node] += value * price_per_emission[(str(emission).lower(), group)]
 
-    io = io.assign(vom=number(io, "vomCosts"))
+    io = io.assign(vom=number(io, "vomCosts"), cb=number(io, "cb"))
     type_of = dict(zip(types["unit"], types["unittype"]))
     rows, unpriced = [], set()
     for unit, part in io.groupby("unit", sort=False):
@@ -130,16 +136,36 @@ def marginal_costs(folder: Path) -> tuple[pd.DataFrame, list[str]]:
             rows.append({"unittype": unittype, "unit": unit, "fuel": "-", "makes": makes,
                          "cost": output_vom, "outputs": len(outputs)})
             continue
-        if len(inputs) > 1 or inputs["node"].iloc[0] not in price_of:
+        mix = fuel_mix(inputs)
+        if mix is None or any(node not in price_of for node, _ in mix):
             unpriced.add(unittype)
             continue
-        node = inputs["node"].iloc[0]
-        per_fuel = price_of[node] + emission_cost[node] + float(inputs["vom"].iloc[0])
-        rows.append({"unittype": unittype, "unit": unit, "fuel": inputs["grid"].iloc[0],
+        per_fuel = sum(share * (price_of[node] + emission_cost[node] + vom)
+                       for (node, share), vom in zip(mix, inputs["vom"]))
+        rows.append({"unittype": unittype, "unit": unit,
+                     "fuel": "+".join(str(grid) for grid in inputs["grid"]),
                      "makes": makes,
                      "cost": per_fuel / efficiency.get(unit, 1.0) + output_vom,
                      "outputs": len(outputs)})
     return pd.DataFrame(rows), sorted(unpriced)
+
+
+def fuel_mix(inputs: pd.DataFrame) -> list[tuple[str, float]] | None:
+    """Each input node of a unit with its share of the fuel, in the rows' order.
+
+    One input is the whole of it. Two inputs have shares when exactly one of them
+    carries ``cb``: Backbone holds that input at cb times the other. Anything else
+    has no fixed mix, and the answer is None.
+    """
+    nodes = list(inputs["node"])
+    if len(nodes) == 1:
+        return [(nodes[0], 1.0)]
+    ratios = [float(value) for value in inputs["cb"]]
+    if len(nodes) != 2 or sum(ratio > 0 for ratio in ratios) != 1:
+        return None
+    cb = max(ratios)
+    shares = [cb / (1 + cb) if ratio > 0 else 1 / (1 + cb) for ratio in ratios]
+    return list(zip(nodes, shares))
 
 
 def by_type(costs: pd.DataFrame) -> pd.DataFrame:

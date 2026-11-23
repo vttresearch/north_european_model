@@ -205,10 +205,6 @@ FUEL_GRID_LABELS = {
     # Small biomass, geothermal and waste plants with a yearly output and no fuel
     # data of their own.
     "otherRES": "bio & waste",
-    # The biofuel share of a fossil class, on a fuel grid of its own: the scenario
-    # prices that biofuel as the class's own fuel.
-    "bioCoal": "bio & waste", "bioLignite": "bio & waste", "bioGas": "bio & waste",
-    "bioOilHeavy": "bio & waste", "bioOilShale": "bio & waste",
 }
 
 #: Grids that hold a yearly energy budget: a node with a steady inflow of the energy
@@ -795,6 +791,7 @@ def classify_capacity(
         .agg(lambda s: frozenset(str(v) for v in s))
         .to_dict()
     )
+    feeds.update(main_fuel_of_fixed_mixes(inputs))
     flow_of = {}
     if {"flow", "unit"} <= set(workbook.flow_unit.columns):
         flow_of = dict(zip(workbook.flow_unit["unit"], workbook.flow_unit["flow"]))
@@ -829,6 +826,31 @@ def classify_capacity(
         outputs["label"] == OTHER_LABEL, ["node", "unit", "carrier", "capacity", "reason"]
     ].copy()
     return Classification(rows, unlabelled, inflow, storage, states)
+
+
+def main_fuel_of_fixed_mixes(inputs: pd.DataFrame) -> Dict[str, frozenset]:
+    """The one grid to label by, for each unit that burns two fuels in a fixed ratio.
+
+    Such a unit has two inputs and ``cb`` on one of them: Backbone holds that input
+    at cb times the other. It is one plant, so it is listed once, under the fuel it
+    burns more of -- the input carrying ``cb`` when cb is above 1, the other one
+    otherwise, which on even shares is the fuel without the ratio. A unit with
+    several inputs and no such ratio is not in the answer: what it burns is the
+    run's choice, and the label has to say so.
+    """
+    if inputs.empty or "cb" not in inputs.columns:
+        return {}
+    ratio = pd.to_numeric(inputs["cb"], errors="coerce").fillna(0.0)
+    tied_units = set(inputs.loc[ratio > 0, "unit"])
+    main = {}
+    for unit, part in inputs.assign(_cb=ratio)[inputs["unit"].isin(tied_units)].groupby(
+            "unit", observed=True):
+        tied = part[part["_cb"] > 0]
+        if len(part) != 2 or len(tied) != 1:
+            continue
+        chosen = tied if float(tied["_cb"].iloc[0]) > 1 else part[part["_cb"] <= 0]
+        main[unit] = frozenset([str(chosen["grid"].iloc[0])])
+    return main
 
 
 def _label_for(

@@ -122,6 +122,116 @@ class TestFillCapacitiesMultipleOutputs:
         assert _capacity(flat, "input") == 999.0
 
 
+class TestFillCapacitiesTwoInputsTiedByCb:
+    """A unit burning two fuels in a fixed ratio: ``cb`` on one input.
+
+    Backbone holds the input carrying ``cb`` at cb times the other, so the two
+    capacities stand in that ratio. The fuel capacity itself is the one a single
+    input would have been given.
+    """
+
+    def _run(self, *, cb=0.25, coal_cap=0, bio_cap=0, outputs=((("elec", 100),)), eff=0.4,
+             cb_on_both=False, cv=None):
+        pipeline = make_pipeline()
+        rows = [
+            {"grid": "coal", "node": "FI_coal", "input_output": "input", "capacity": coal_cap,
+             "cb": cb if cb_on_both else 0},
+            {"grid": "bio", "node": "FI_bio", "input_output": "input", "capacity": bio_cap,
+             "cb": cb},
+        ]
+        for index, (grid, cap) in enumerate(outputs):
+            row = {"grid": grid, "node": f"FI_{grid}", "input_output": "output",
+                   "capacity": cap, "cb": 0}
+            if cv is not None:
+                row["cv"] = cv if index == 0 else 0
+            rows.append(row)
+        return pipeline.fill_capacities(gnu_frame(*rows), unit_frame({"eff00": eff}))
+
+    @staticmethod
+    def _input(flat, grid):
+        match = flat[(flat["input_output"] == "input") & (flat["grid"] == grid)]
+        return float(match.iloc[0]["capacity"])
+
+    def test_the_fuel_capacity_is_split_in_the_ratio(self):
+        # 100 MW at 40 % needs 250 MW of fuel. cb = 0.25 on the biofuel input
+        # means biofuel is a quarter of coal: 50 and 200.
+        flat = self._run(cb=0.25)
+        assert self._input(flat, "bio") == 50.0
+        assert self._input(flat, "coal") == 200.0
+
+    def test_the_two_add_up_to_what_one_input_would_have_been_given(self):
+        # The same unit on one fuel gets 250 MW (rule 1). Co-firing must not
+        # change how much fuel the unit can take.
+        flat = self._run(cb=0.25)
+        assert self._input(flat, "bio") + self._input(flat, "coal") == 250.0
+
+    def test_the_fuel_is_rounded_up_once_and_the_shares_add_up_to_it(self):
+        # Rounding each share up on its own would add up to more than one input
+        # gets, and Backbone sizes a cv unit on the sum of its input capacities.
+        flat = self._run(cb=0.1233, outputs=(("elec", 2502.06),))
+        fuel = math.ceil(2502.06 / 0.4 * 10) / 10          # 6255.2, as rule 1 gives
+        assert self._input(flat, "bio") == round(fuel * 0.1233 / 1.1233, 3)
+        assert self._input(flat, "bio") + self._input(flat, "coal") == pytest.approx(fuel, abs=1e-9)
+
+    def test_several_outputs_are_summed_as_for_one_input(self):
+        flat = self._run(cb=1.0, outputs=(("elec", 100), ("heat", 100)), eff=0.8)
+        assert self._input(flat, "bio") == 125.0
+        assert self._input(flat, "coal") == 125.0
+
+    def test_the_missing_input_follows_the_one_that_is_given(self):
+        # The author's number stands, and the other is cb times it, or it over cb.
+        flat = self._run(cb=0.25, coal_cap=400)
+        assert self._input(flat, "coal") == 400.0
+        assert self._input(flat, "bio") == 100.0
+
+        flat = self._run(cb=0.25, bio_cap=60)
+        assert self._input(flat, "bio") == 60.0
+        assert self._input(flat, "coal") == 240.0
+
+    def test_nothing_is_touched_when_both_inputs_are_given(self):
+        flat = self._run(cb=0.25, coal_cap=300, bio_cap=10)
+        assert self._input(flat, "coal") == 300.0
+        assert self._input(flat, "bio") == 10.0
+
+    def test_two_inputs_without_a_ratio_are_left_alone(self):
+        # Free to mix: how much of either the unit can take is not in the data.
+        flat = self._run(cb=0)
+        assert self._input(flat, "coal") == 0.0
+        assert self._input(flat, "bio") == 0.0
+
+    def test_a_ratio_on_both_inputs_is_left_alone(self):
+        # Backbone refuses such a unit; guessing which one was meant would hide it.
+        flat = self._run(cb=0.25, cb_on_both=True)
+        assert self._input(flat, "coal") == 0.0
+        assert self._input(flat, "bio") == 0.0
+
+    def test_nothing_is_derived_when_an_output_capacity_is_missing(self):
+        flat = self._run(cb=0.25, outputs=(("elec", 100), ("heat", 0)))
+        assert self._input(flat, "coal") == 0.0
+        assert self._input(flat, "bio") == 0.0
+
+    def test_a_cv_unit_follows_the_one_input_rule(self):
+        # Whatever rule 2 does for one input it does here: the same fuel, split.
+        one = TestFillCapacitiesMultipleOutputs()._run(cv=-0.13, output_caps=(100, 50), eff=0.8)
+        two = self._run(cb=1.0, outputs=(("elec", 100), ("heat", 50)), eff=0.8, cv=-0.13)
+        assert (self._input(two, "coal") + self._input(two, "bio")
+                == pytest.approx(_capacity(one, "input"), abs=1e-9))
+
+        declined = self._run(cb=1.0, outputs=(("elec", 100), ("heat", 50)), eff=0.8, cv=0.15)
+        assert self._input(declined, "coal") == 0.0
+
+    def test_a_three_input_unit_is_left_alone(self):
+        pipeline = make_pipeline()
+        gnu = gnu_frame(
+            {"grid": "a", "node": "FI_a", "input_output": "input", "capacity": 0, "cb": 0.5},
+            {"grid": "b", "node": "FI_b", "input_output": "input", "capacity": 0, "cb": 0},
+            {"grid": "c", "node": "FI_c", "input_output": "input", "capacity": 0, "cb": 0},
+            {"grid": "elec", "node": "FI_elec", "input_output": "output", "capacity": 100, "cb": 0},
+        )
+        flat = pipeline.fill_capacities(gnu, unit_frame({"eff00": 0.5}))
+        assert (flat[flat["input_output"] == "input"]["capacity"] == 0).all()
+
+
 class TestFillCapacitiesEdges:
     def test_an_empty_input_frame_returns_empty(self):
         pipeline = make_pipeline()

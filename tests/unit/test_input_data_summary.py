@@ -178,6 +178,44 @@ class TestRetiredUnitsAreExcluded:
         assert summary.classify_capacity(workbook).rows["capacity"].sum() == pytest.approx(1000.0)
 
 
+class TestAUnitBurningTwoFuelsInAFixedRatio:
+    """``cb`` on one of two inputs: one plant, listed once, under its main fuel."""
+
+    def _labels(self, cb_on_bio):
+        rows = []
+        for unit, cb in cb_on_bio.items():
+            rows += [
+                {"grid": "coal", "node": "FI00_coal", "unit": unit, "input_output": "input",
+                 "capacity": 0.0, "cb": 0.0},
+                {"grid": "biomass", "node": "FI00_biomass", "unit": unit, "input_output": "input",
+                 "capacity": 0.0, "cb": cb},
+                {"grid": "elec", "node": "FI00_elec", "unit": unit, "input_output": "output",
+                 "capacity": 100.0, "cb": 0.0},
+            ]
+        result = summary.classify_capacity(make_workbook(p_gnu_io=pd.DataFrame(rows)))
+        return dict(zip(result.rows["unit"], result.rows["label"])), result
+
+    def test_it_is_listed_under_the_fuel_it_burns_more_of(self):
+        # cb is the biomass input over the coal input: a ninth, then five fourths.
+        labels, _ = self._labels({"mostly_coal": 0.11, "mostly_bio": 1.25})
+        assert labels == {"mostly_coal": "coal & lignite", "mostly_bio": "bio & waste"}
+
+    def test_even_shares_go_to_the_fuel_without_the_ratio(self):
+        labels, _ = self._labels({"half": 1.0})
+        assert labels == {"half": "coal & lignite"}
+
+    def test_its_capacity_is_counted_once_and_nothing_is_left_unlabelled(self):
+        _, result = self._labels({"mostly_coal": 0.11})
+        assert result.rows["capacity"].sum() == pytest.approx(100.0)
+        assert result.unlabelled.empty
+
+    def test_two_fuels_free_to_mix_still_have_no_home(self):
+        # No ratio: which fuel it burns is the run's choice, and the report says so.
+        _, result = self._labels({"free": 0.0})
+        assert len(result.unlabelled) == 1
+        assert "several input grids" in result.unlabelled["reason"].iloc[0]
+
+
 class TestEpsIsAZeroAndAnythingElseIsLoud:
     def test_eps_becomes_zero(self):
         result = summary.numeric_with_eps(pd.Series(["Eps", 5.0, "eps"]))

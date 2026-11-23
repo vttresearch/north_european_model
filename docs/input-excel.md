@@ -126,16 +126,27 @@ the uses — commissioning, decommissioning, a maintenance break, vintages.
 
 Where one side of a unit has a capacity and the other does not, the builder
 derives the missing one from the unit's best efficiency (the largest `eff*` in
-`p_unit`). Two rules, both deliberately narrow:
+`p_unit`). Three rules, all deliberately narrow:
 
 1. **One input, one output.** The empty side is derived from the full one —
    `capacity / efficiency` for a missing input, `capacity * efficiency` for a
    missing output.
 2. **One input, several outputs, no `cv`.** The input is derived from the *sum*
    of the outputs, again over the efficiency.
+3. **Two inputs tied by `cb` on one of them** — a plant burning two fuels in a
+   fixed ratio. Backbone holds the input carrying `cb` at `cb` times the other,
+   so the two capacities stand in that ratio. With neither given, the fuel
+   capacity is what one input would get under rules 1 and 2, split so that the
+   two add up to exactly that. With one given, the other follows from it.
 
 Results are rounded **up** to one decimal (`math.ceil(x * 10) / 10`), so a derived
-capacity never under-states what the unit needs.
+capacity never under-states what the unit needs. In rule 3 the fuel capacity is
+rounded up once and the shares are not: Backbone sizes a `cv` unit's conversion on
+the sum of its input capacities, so a co-firing plant has to come out with the
+same sum as the plant on one fuel.
+
+Two inputs with no `cb`, or with `cb` on both, get nothing: such a unit is free
+to mix its fuels, and how much of each it can take is not in the data.
 
 Nothing is derived when the answer would be ambiguous: when both sides are
 already set, when neither is, when the efficiency is zero or empty, or — in rule

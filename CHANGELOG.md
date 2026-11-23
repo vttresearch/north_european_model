@@ -205,6 +205,8 @@ not build and why, and has a documentation page of its own.
   `p_unit`; a cell is a time step number, `1` = `t000001`. [docs/investment.md](docs/investment.md)
 - A unit dropped for zero capacity is left out of `unit`, `unittype` and
   `unitUnittype` too, so Backbone no longer defaults and deactivates it.
+- A unit with two inputs tied by `cb` gets its input capacities filled in: the fuel
+  capacity of one input, split in the ratio. [docs/input-excel.md](docs/input-excel.md)
 
 ### Test suite
 
@@ -305,6 +307,8 @@ not build and why, and has a documentation page of its own.
   marginal cost.
 - `tools/input_data_summary.py` knows carbon capture fuel grids, hydrogen storage,
   import units and solar thermal power.
+- `check_marginal_costs.py` and `input_data_summary.py` read a unit burning two fuels
+  in a fixed ratio (`cb` on an input): costed on the mix, listed under its main fuel.
 
 ### Running the model
 

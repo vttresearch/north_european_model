@@ -260,10 +260,13 @@ class BBExcelPipeline:
         p_unit: pd.DataFrame
         ) -> pd.DataFrame:
         """
-        Fills missing capacity values of units with a set of rules. 
-        Currently calculates missing input capacity, if 
+        Fills missing capacity values of units with a set of rules.
+        Currently calculates missing input capacity, if
             * 1 input and 1 output, other one without capacity
             * unit has 1 input without capacity, 2 or more outputs with capacity, and no 'cv' parameter
+            * unit has 2 inputs tied by 'cb' on one of them: the fuel capacity a
+              single input would get, split in that ratio, or the one input that
+              is missing from the one that is given
         """
 
         # Nothing to derive from: hand back what came in. Returning an empty frame
@@ -341,6 +344,43 @@ class BBExcelPipeline:
                         if not skip:
                             total_output = output_caps.sum()
                             p_gnu_io.at[input_idx, 'capacity'] = math.ceil(total_output / efficiency * 10) / 10
+
+            # Rule 3: 2 inputs tied by 'cb' on one of them. Backbone holds the
+            # input carrying 'cb' at cb times the other, so their capacities
+            # stand in the same ratio. A unit whose two inputs are free to mix
+            # (no 'cb'), or with 'cb' on both, is left alone: its capacities are
+            # not determined by the data.
+            elif len(inputs) == 2 and len(outputs) >= 1 and 'cb' in inputs.columns:
+                ratios = pd.to_numeric(inputs['cb'], errors='coerce').fillna(0)
+                tied = ratios[ratios > 0]
+                if len(tied) != 1:
+                    continue
+                cb = float(tied.iloc[0])
+                tied_idx = tied.index[0]
+                other_idx = next(idx for idx in inputs.index if idx != tied_idx)
+                tied_cap = inputs.at[tied_idx, 'capacity']
+                other_cap = inputs.at[other_idx, 'capacity']
+
+                if not tied_cap and not other_cap:
+                    # Neither is given: the fuel capacity one input would get
+                    # under rules 1 and 2, split in the ratio.
+                    output_caps = outputs['capacity']
+                    if not all(cap for cap in output_caps):
+                        continue
+                    if (len(outputs) > 1 and 'cv' in outputs.columns
+                            and (outputs['cv'] > 0).any()):
+                        continue
+                    # Rounded up as one input would be, then split so that the
+                    # two add up to exactly that: Backbone sizes a 'cv' unit's
+                    # conversion on the sum of its input capacities.
+                    fuel = math.ceil(output_caps.sum() / efficiency * 10) / 10
+                    tied_share = round(fuel * cb / (1 + cb), 3)
+                    p_gnu_io.at[tied_idx, 'capacity'] = tied_share
+                    p_gnu_io.at[other_idx, 'capacity'] = round(fuel - tied_share, 3)
+                elif not tied_cap:
+                    p_gnu_io.at[tied_idx, 'capacity'] = math.ceil(other_cap * cb * 10) / 10
+                elif not other_cap:
+                    p_gnu_io.at[other_idx, 'capacity'] = math.ceil(tied_cap / cb * 10) / 10
 
         return p_gnu_io
 

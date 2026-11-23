@@ -366,6 +366,13 @@ discarded, without a word, and the cell is left blank when the unittype does not
 define that connection at all. What a unitdata row contributes to the node name is
 the country and the optional `node_suffix_output1`.
 
+**A plant that burns two fuels in a fixed ratio** is therefore a unittype of its
+own: `grid_input1` and `grid_input2` on its row. How much of the second fuel is
+`cb_input2`, which may sit on the unitdata row, since it differs from plant to
+plant: Backbone holds that input at `cb_input2` times the other, so 0.25 is a
+fifth of the fuel. Without a `cb` on one of them, a unit with two inputs burns
+whichever is cheaper.
+
 So there is no sheet you must declare a node in before using it elsewhere. The
 cost of that convenience is that a mistyped name is indistinguishable from a new
 node — it simply appears in the model, connected to whatever the typo was in.
