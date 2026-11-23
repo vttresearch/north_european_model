@@ -191,6 +191,12 @@ taking part in one, each documenting itself in its module docstring:
 - `check_marginal_costs.py` — the unit types of a built folder that share a marginal
   cost, with the fuel and CO2 prices that build carries. Two types at one cost give the
   solver a choice that changes nothing.
+- `check_hydro_sources.py` — whether a set of hydro source data holds together before
+  anything is built from it: a fleet, its inflow and its level and generation limits,
+  each from a named source (today's files, the TYNDP 2026 package, PECD 4.2 from
+  Copernicus, a source workbook, a fleet table) in any combination. It names water without turbines,
+  a floor that rises faster than the water arrives, and water the turbines cannot pass.
+  The way to judge a new hydro data set; a built folder is read by the summary above.
 - `compare_input_excels.py` and `compare_workbook_parts.py` — two `inputData.xlsx` files
   compared on values, and as zip archives part by part.
 - `profile_build.py` — a build run under a profiler, reported by phase.

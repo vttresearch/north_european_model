@@ -309,6 +309,8 @@ not build and why, and has a documentation page of its own.
   import units and solar thermal power.
 - `check_marginal_costs.py` and `input_data_summary.py` read a unit burning two fuels
   in a fixed ratio (`cb` on an input): costed on the mix, listed under its main fuel.
+- `tools/check_hydro_sources.py`: whether a hydro fleet, its inflow and its limits fit
+  each other, read from source files before a build.
 
 ### Running the model
 
