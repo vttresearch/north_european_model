@@ -3,7 +3,7 @@ import re
 import pandas as pd
 import numpy as np
 from pathlib import Path
-from typing import Union, List, Dict, Mapping, Tuple, Iterable, Sequence, Set
+from typing import Union, List, Dict, Mapping, Optional, Tuple, Iterable, Sequence, Set
 import src.utils as utils
 from pandas._libs.parsers import STR_NA_VALUES as _PANDAS_NA_STRINGS
 import src.source_workbook_shape as source_workbook_shape
@@ -1832,8 +1832,27 @@ def merge_row_by_row(
     # earlier row can be told from the ordinary case of a later file overriding
     # an earlier one. Only the second is what the method column is for.
     origin: Dict[Tuple, Tuple] = {}
+    # Which of scenario and year the row behind each live record left as the
+    # catch-all, `all` or `1`. A row naming one of them is narrower than its own
+    # sheet's catch-all row, and replacing that row is what it is written for: the
+    # conventions let both sit in one sheet, the narrower one below.
+    origin_catch_all: Dict[Tuple, Optional[frozenset]] = {}
     self_replaced: List[str] = []
     unmatched: List[str] = []
+
+    def _catch_all(row: Dict[str, object]) -> Optional[frozenset]:
+        """The dimensions this row leaves as `all` / `1`; None where it cannot say."""
+        if "scenario" not in row or "year" not in row:
+            return None
+        scenario, year = row["scenario"], row["year"]
+        if scenario is None or pd.isna(scenario) or year is None or pd.isna(year):
+            return None
+        wide = set()
+        if str(scenario).strip().lower() == "all":
+            wide.add("scenario")
+        if year == 1:
+            wide.add("year")
+        return frozenset(wide)
 
     for df in frames:
         for row_dict in df.to_dict(orient="records"):
@@ -1862,6 +1881,7 @@ def merge_row_by_row(
                 if existing is not None:
                     del acc[k]
                     origin.pop(k, None)
+                    origin_catch_all.pop(k, None)
                 continue
 
             # A replacing row landing on a record its own sheet established. Two
@@ -1869,10 +1889,18 @@ def merge_row_by_row(
             # read, applied, and then overwritten without anything being said.
             # Scoped to the replacing methods on purpose -- 'add' and 'multiply'
             # rows stacking in one sheet are deliberate, and shipped data does
-            # exactly that.
+            # exactly that. A row for one scenario or year replacing the sheet's
+            # `all` / `1` row is not dead text either: the catch-all row is still
+            # what every other build reads. The other way round it is, since the
+            # narrower row then never reaches any build.
+            catch_all = _catch_all(row_dict)
+            earlier_catch_all = origin_catch_all.get(k)
+            narrower = (catch_all is not None and earlier_catch_all is not None
+                        and catch_all < earlier_catch_all)
             if (method in ("replace", "replace-partial")
                     and existing is not None
                     and origin.get(k) == stamp
+                    and not narrower
                     and any(part is not None for part in source)):
                 where = ":".join(str(part) for part in source if part is not None)
                 shown = "/".join("" if part is None else str(part) for part in k)
@@ -1889,6 +1917,7 @@ def merge_row_by_row(
                 unmatched.append(f"'{shown}' ({method})" + (f" in {where}" if where else ""))
 
             origin[k] = stamp
+            origin_catch_all[k] = catch_all
 
             # --- Apply appropriate handler based on method ----------------------
             # Every method routes to its own handler, including when there are no

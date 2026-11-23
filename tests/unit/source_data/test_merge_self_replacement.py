@@ -42,6 +42,56 @@ def _rows(*, methods, sheet="unitdata", file="book.xlsx"):
 KEYS = ["country", "unittype"]
 
 
+def _scoped(*, scenarios, years):
+    """Two rows for one key, each with its scenario and year as the filter left
+    them; the second row has capacity 250."""
+    frame = _rows(methods=["replace"] * len(scenarios))
+    frame["scenario"] = pd.Series(scenarios, dtype="object")
+    frame["year"] = pd.Series(years, dtype="Float64")
+    frame.loc[len(scenarios) - 1, "capacity"] = 250.0
+    return frame
+
+
+class TestACatchAllRowAndANarrowerOne:
+    """`all` and `1` say "every run"; a row naming a scenario or year is narrower.
+
+    Replacing the catch-all row is what the narrower row is for, so it is quiet.
+    The other way round, or two rows equally wide, the earlier row is dead text.
+    """
+
+    def test_the_catch_all_row_below_the_narrower_one_warns(self):
+        """The narrower row then reaches no build at all."""
+        logger = FakeLogger()
+        merge_row_by_row([_scoped(scenarios=["nt", "all"], years=[1, 1])], logger,
+                         key_columns=KEYS)
+
+        logger.assert_logged(MESSAGE, level="warn")
+
+    def test_two_rows_for_the_same_scenario_and_year_warn(self):
+        logger = FakeLogger()
+        merge_row_by_row([_scoped(scenarios=["nt", "nt"], years=[2035, 2035])], logger,
+                         key_columns=KEYS)
+
+        logger.assert_logged(MESSAGE, level="warn")
+
+    def test_narrower_in_one_dimension_and_wider_in_the_other_warns(self):
+        """A year row below a scenario row: neither contains the other."""
+        logger = FakeLogger()
+        merge_row_by_row([_scoped(scenarios=["nt", "all"], years=[1, 2035])], logger,
+                         key_columns=KEYS)
+
+        logger.assert_logged(MESSAGE, level="warn")
+
+    def test_a_third_row_as_narrow_as_the_second_warns(self):
+        """The narrower row's own record is not a catch-all for the next one."""
+        logger = FakeLogger()
+        frame = _scoped(scenarios=["all", "nt", "nt"], years=[1, 2035, 2035])
+
+        merge_row_by_row([frame], logger, key_columns=KEYS)
+
+        logger.assert_logged(MESSAGE, level="warn")
+
+
 class TestASheetReplacingItsOwnRow:
     def test_it_warns(self):
         logger = FakeLogger()
@@ -117,6 +167,23 @@ class TestWhatMustStayQuiet:
         """'remove' then 'replace' re-establishes the record; nothing was lost."""
         logger = FakeLogger()
         merge_row_by_row([_rows(methods=["replace", "remove", "replace"])], logger,
+                         key_columns=KEYS)
+
+        logger.assert_not_logged(MESSAGE)
+
+    def test_a_scenario_row_replacing_the_sheets_all_row_does_its_job(self):
+        """The conventions let both sit in one sheet, the narrower one below."""
+        logger = FakeLogger()
+        frame = _scoped(scenarios=["all", "nt"], years=[1, 1])
+
+        merged = merge_row_by_row([frame], logger, key_columns=KEYS)
+
+        logger.assert_not_logged(MESSAGE)
+        assert merged["capacity"].tolist() == [250.0]
+
+    def test_a_year_row_replacing_the_sheets_year_1_row_does_too(self):
+        logger = FakeLogger()
+        merge_row_by_row([_scoped(scenarios=["all", "all"], years=[1, 2035])], logger,
                          key_columns=KEYS)
 
         logger.assert_not_logged(MESSAGE)

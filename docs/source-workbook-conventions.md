@@ -154,7 +154,9 @@ never expanded. See [The source data phase](source-data.md).
 
 A row you want for one scenario or one year writes that value instead, and both
 kinds can sit in the same sheet — the specific row and the `all`/`1` row are
-merged in file order like everything else, so the later one wins.
+merged in file order like everything else, so the later one wins. Write the
+specific row below the `all`/`1` row; the other way round, the specific row is dead
+text, and reported as such.
 
 ### Marking what is not input: `##`
 
@@ -301,7 +303,9 @@ two `add-non-negative` rows for one unit are two deliberate reductions, not a
 mistake. Only `replace` and `replace-partial` discard what the sheet already said.
 
 Rows for other years do not count either: this is judged after the scenario and
-year filter, so a sheet holding one block of rows per year says nothing.
+year filter, so a sheet holding one block of rows per year says nothing. Nor does a
+row for one scenario or year below the `all` / `1` row it replaces: that row is
+still what every other build reads.
 
 ### `add` and `multiply` need something to change
 

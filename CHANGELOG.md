@@ -87,6 +87,8 @@ not build and why, and has a documentation page of its own.
 
 ### Source workbooks
 
+- A row for one scenario or year below its sheet's `all` / `1` row is no longer
+  reported as a key written twice in one sheet. [docs/source-data.md](docs/source-data.md#a-key-written-twice-in-one-sheet)
 - Variants replace `scenario_alternatives` … `scenario_alternatives4`, which a
   config may no longer carry, even empty. A workbook declares variants in a
   `variantdata` sheet and tags rows `variant:option`; the config's `variants`

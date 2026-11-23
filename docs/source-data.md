@@ -175,6 +175,14 @@ sheet is an option doing its job, and two options' rows for one key never meet i
 one build. Two rows that both reach one build's option, `grouped,cities` and
 `cities` on one key, are dead text in a `cities` build and reported there.
 
+It knows the catch-alls too. A row for one scenario or one year replacing its own
+sheet's `all` / `1` row is the narrower row doing its job: the catch-all row is
+still what every other build reads. `unittypedata_compilation.xlsx` gives the
+electrolyser of `NationalTrends2026` its own rows for 2035, 2040 and 2050 below the
+`all` row. The other way round, the catch-all row below the narrower one, the
+narrower row reaches no build at all, and it is reported. So are two rows equally
+narrow, and a row narrower in one of the two and wider in the other.
+
 The check is also narrower than "a key seen twice", deliberately. `add` and
 `multiply` accumulate by definition — `dheat_unitdata_PL_DE_AT.xlsx` writes
 `DE00 / gasCCGTpresent2` twice as `add-non-negative`, two deliberate reductions
