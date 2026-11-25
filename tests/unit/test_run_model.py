@@ -163,6 +163,59 @@ class TestPinningALongRun:
         assert (layer / "1_options.gms").read_text(encoding="utf-8") == "option threads = 1;\n"
 
 
+class TestATrackedRun:
+    """--tracker: a plan of the whole run, then the run held to it, with mod-storage-tracker."""
+
+    @staticmethod
+    def stages(tmp_path, monkeypatch, *backbone_args, tracker=True, with_mod=True):
+        bb_root = tmp_path / "backbone"
+        here = bb_root / "model"
+        mod = here / run_model.TRACKER_MOD
+        mod.mkdir(parents=True)
+        if with_mod:
+            (mod / "add_new_components.inc").write_text("", encoding="utf-8")
+        monkeypatch.setattr(run_model, "HERE", here)
+        args = SimpleNamespace(gams=None, solver=None, cpus=None, show=False, year=1982,
+                               days=364, debug="1", tracker=tracker,
+                               backbone_args=list(backbone_args))
+        return run_model.tracker_stages(args, bb_root, "t", here / "results"), bb_root
+
+    def test_without_the_flag_one_run_and_no_mod(self, tmp_path, monkeypatch):
+        stages, _ = self.stages(tmp_path, monkeypatch, "--diag=yes", tracker=False)
+        assert [(tag, args.backbone_args) for tag, _, args in stages] == [("t", ["--diag=yes"])]
+
+    def test_the_plan_first_then_the_run_on_its_file(self, tmp_path, monkeypatch):
+        stages, bb_root = self.stages(tmp_path, monkeypatch, "--diag=yes")
+        (plan_tag, plan_dir, plan), (tag, run_dir, run) = stages
+        assert (plan_tag, tag) == ("t-plan", "t")
+        assert plan_dir.name == "t-plan" and run_dir.name == "t"
+        mod = f"--mod1_dir=model/{run_model.TRACKER_MOD}"
+        assert plan.backbone_args == ["--diag=yes", mod, "--trk_mode=plan"]
+        assert run.backbone_args == ["--diag=yes", mod, "--trk_mode=follow",
+                                     f"--trk_file=model/results/t-plan/{run_model.PLAN_FILE}"]
+
+    def test_the_callers_mods_keep_their_slots_and_threads_the_last(self, tmp_path, monkeypatch):
+        stages, bb_root = self.stages(tmp_path, monkeypatch, "--mod1_dir=mods/a")
+        run = stages[1][2]
+        assert f"--mod2_dir=model/{run_model.TRACKER_MOD}" in run.backbone_args
+        folder = built(bb_root / "model", "input_x")
+        argv = run_model.build_argv(run, bb_root, folder, stages[1][1],
+                                    stages[1][1] / run_model.THREADS_LAYER)
+        assert argv[-1].startswith("--mod5_dir=")
+
+    def test_its_own_switches_are_refused(self, tmp_path, monkeypatch):
+        with pytest.raises(SystemExit, match="--trk_mode"):
+            self.stages(tmp_path, monkeypatch, "--trk_mode=plan")
+
+    def test_a_missing_mod_is_named(self, tmp_path, monkeypatch):
+        with pytest.raises(SystemExit, match=run_model.TRACKER_MOD):
+            self.stages(tmp_path, monkeypatch, with_mod=False)
+
+    def test_the_mod_ships_with_this_model(self):
+        # run_model.py's --tracker loads it from here; a rename would break every tracked run.
+        assert (run_model.HERE / run_model.TRACKER_MOD / "add_new_components.inc").is_file()
+
+
 class TestScheduleAndInvestmentRuns:
     """1_options.gms gives every run one thread, which wins in schedule runs only."""
 

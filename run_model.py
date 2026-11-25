@@ -73,6 +73,22 @@ can be varied, and `../docs/running-backbone/command-line-parameters.md` the
 parameters themselves.
 
 
+A TRACKED RUN
+
+A rolling run sees its far horizon in long steps and undervalues stored energy
+there. `--tracker` makes the year two runs with `mod-storage-tracker/`: a plan of
+the whole run in one coarse solve, into results/<tag>-plan, then the run itself
+into results/<tag>, its long storages held to the levels the plan wrote at each
+week's end. The mod's own settings go after the bare --:
+
+    python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364 --tracker
+    python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364 --tracker -- --trk_cost=60
+
+Without the flag nothing of the mod is loaded, and the run is the ordinary one.
+`mod-storage-tracker/README.md` says what the two runs do, and how to run them
+with GAMS directly.
+
+
 NO SOLVER IS NAMED HERE
 
 A solver is a fact about the machine, and machine facts stay out of tracked
@@ -130,6 +146,10 @@ THREADS_LAYER = "solver-threads"
 SCHEDULE_INIT = "scheduleInit.gms"
 # Backbone reads --mod1_dir to --mod5_dir, and a later slot's 1_options.gms wins.
 MOD_DIR_SLOTS = 5
+# --tracker: the mod, the plan's folder beside the run's, and the file the plan writes
+TRACKER_MOD = "mod-storage-tracker"
+PLAN_SUFFIX = "-plan"
+PLAN_FILE = "stateTargets.gdx"
 
 
 def find_backbone_root(start: Path) -> Path:
@@ -314,6 +334,43 @@ def free_mod_slot(backbone_args) -> int:
     return free
 
 
+def taken_mod_slots(backbone_args) -> set:
+    return {int(m.group(1)) for a in backbone_args for m in [re.match(r"--mod(\d)_dir=", a)] if m}
+
+
+def tracker_stages(args, bb_root: Path, tag: str, results: Path) -> list:
+    """The runs of one call: [(tag, output folder, args)], two for --tracker.
+
+    A tracked run is the plan, one solve of the whole run in coarse steps, into
+    results/<tag>-plan, then the run itself into results/<tag>, held to the levels
+    the plan wrote. Both get the caller's arguments and mod-storage-tracker in the
+    lowest slot the caller left free; the mod has no 1_options.gms, so its slot does
+    not matter, and the threads layer keeps the highest one.
+    """
+    if not getattr(args, "tracker", False):
+        return [(tag, results / tag, args)]
+    own = [a for a in args.backbone_args if a.startswith(("--trk_mode=", "--trk_file="))]
+    if own:
+        raise SystemExit(f"--tracker sets --trk_mode and --trk_file itself: leave out {', '.join(own)}")
+    mod = HERE / TRACKER_MOD
+    if not (mod / "add_new_components.inc").is_file():
+        raise SystemExit(f"--tracker needs the mod {mod}, which is not there")
+    free = [n for n in range(1, MOD_DIR_SLOTS + 1) if n not in taken_mod_slots(args.backbone_args)]
+    if not free:
+        raise SystemExit(f"--tracker needs a --modN_dir slot, and all {MOD_DIR_SLOTS} are taken "
+                         "by the arguments after --.")
+    mod_arg = f"--mod{free[0]}_dir={mod.relative_to(bb_root).as_posix()}"
+    plan_tag = tag + PLAN_SUFFIX
+    plan_file = (results / plan_tag / PLAN_FILE).relative_to(bb_root).as_posix()
+    stages = []
+    for stage_tag, extra in ((plan_tag, ["--trk_mode=plan"]),
+                             (tag, ["--trk_mode=follow", f"--trk_file={plan_file}"])):
+        stage = argparse.Namespace(**vars(args))
+        stage.backbone_args = list(args.backbone_args) + [mod_arg] + extra
+        stages.append((stage_tag, results / stage_tag, stage))
+    return stages
+
+
 def threads_note(args):
     """A line for a run on another init file that keeps the one solver thread, or None.
 
@@ -479,6 +536,12 @@ def main(argv=None) -> int:
                              "1_options.gms, which sets 1 for schedule runs. An investment "
                              "run can take more, e.g. -1. With --cpus, no more than the "
                              "processors listed")
+    parser.add_argument("--tracker", action="store_true",
+                        help="Two runs with mod-storage-tracker: a plan of the whole run in "
+                             "one coarse solve (results/<tag>-plan), then the run itself, its "
+                             "long storages held to the plan's weekly levels (results/<tag>). "
+                             "The mod's settings go after the bare --, e.g. -- --trk_cost=60; "
+                             "see mod-storage-tracker/README.md")
     parser.add_argument("--show", action="store_true",
                         help="Print the command that would run, and exit")
     parser.add_argument("--force", action="store_true",
@@ -500,31 +563,50 @@ def main(argv=None) -> int:
     runner = import_runner(bb_root)
 
     tag = args.tag or default_tag(input_folder, args.year, args.days)
-    output_dir = HERE / "results" / tag
+    stages = tracker_stages(args, bb_root, tag, HERE / "results")
+    output_dir = stages[-1][1]
 
-    layer = output_dir / THREADS_LAYER if args.threads is not None else None
-    runner_argv = build_argv(args, bb_root, input_folder, output_dir, layer,
-                             output_dir_flag(runner))
+    planned = []
+    for stage_tag, stage_dir, stage_args in stages:
+        layer = stage_dir / THREADS_LAYER if args.threads is not None else None
+        planned.append((stage_tag, stage_dir, layer,
+                        build_argv(stage_args, bb_root, input_folder, stage_dir, layer,
+                                   output_dir_flag(runner))))
     note = threads_note(args)
     if note:
         print(note, file=sys.stderr)
 
     if args.show:
-        code = runner.main(runner_argv)
-        if layer is not None:
-            print(f"[note] --threads {args.threads}: {layer} is written when the run "
+        code = 0
+        for _, _, layer, runner_argv in planned:
+            code = runner.main(runner_argv) or code
+        if args.threads is not None:
+            print(f"[note] --threads {args.threads}: the layer is written when the run "
                   "starts, not by --show.", file=sys.stderr)
         return code
 
+    # One lock for every stage: a tracked run's two runs share the input folder.
     lock = take_lock(input_folder, tag, args.force)
     started = time.time()
     try:
-        if layer is not None:
-            write_threads_layer(layer, args.threads)
-        code = runner.main(runner_argv)
+        for number, (stage_tag, stage_dir, layer, runner_argv) in enumerate(planned):
+            if layer is not None:
+                write_threads_layer(layer, args.threads)
+            if len(planned) > 1:
+                print(f"\n[tracker] {stage_tag} -> {stage_dir}", flush=True)
+            code = runner.main(runner_argv)
+            if code != 0:
+                break
+            if len(planned) > 1 and number == 0 and not (stage_dir / PLAN_FILE).is_file():
+                print(f"[tracker] the plan wrote no {PLAN_FILE} in {stage_dir}: the run is not "
+                      "started. Its backbone.log says why.", file=sys.stderr)
+                code = 1
+                break
     finally:
         lock.unlink(missing_ok=True)
 
+    if len(planned) > 1:
+        print(f"\n[tracker] plan: {planned[0][1]}")
     print(f"\n{tag}: exit {code} after {time.time() - started:.0f}s -> {output_dir}")
     print("A run that finishes is not a run to trust. In order:")
     print(f"  1. read all of {output_dir / 'warnings.log'} "

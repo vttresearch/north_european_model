@@ -33,6 +33,9 @@ model.
 - **Never write to `../input` or `../output`.** Those are shared with the Backbone
   repository and with whatever else is running. A run that fails to apply its
   `--output_dir` lands in `../output` without saying so — see *Traps* below.
+- **A year with long storages is two runs.** `--tracker` runs a plan of the whole
+  year in one coarse solve, then the rolling run with its long storages held to the
+  plan's weekly levels: see *A planned year* below.
 - **A run that finishes is not a run to trust.** Exit code, then `warnings.log`,
   then the solve status, then the dummies.
 - **The `run-*.cmd` files are the by-hand route.** Quick, and strictly one at a time.
@@ -157,6 +160,29 @@ number of jumps, so `scheduleInit.gms` cuts `--days` down to them. At a week a
 solve `--days 365` models 364 days and leaves out 31 December, and a run of fewer
 than seven days models one week. A weekly solve has about twice the variables of
 a daily one, and a year needs 52 of them instead of 365.
+
+## A planned year
+
+A rolling solve sees its far horizon in steps of a week, which average away the
+daily cycle of solar and undervalue what a storage holds there. A year with
+seasonal storages, hydro reservoirs and hydrogen caverns among them, then spends
+them at the wrong time. `--tracker` runs the year twice with
+[mod-storage-tracker](mod-storage-tracker.md):
+
+```
+python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364 --tracker
+```
+
+1. **The plan**, into `results/<tag>-plan/`: the whole run in one solve of 8 h
+   steps, which writes every storage's level at each week's end.
+2. **The run**, into `results/<tag>/`: the ordinary rolling run, with every storage
+   that holds a week or more of its draw kept at the plan's levels, at 20 EUR per MWh
+   off them.
+
+The mod's settings go after the bare `--`, as `-- --trk_cost=60`; the mod's page has
+them. Both runs share the input folder and its lock, so a tracked run is one run as
+far as running several at once goes. Without `--tracker` the mod is not loaded and the
+run is the ordinary one.
 
 ## Forecast branches
 

@@ -170,6 +170,10 @@ links to it.
   checkout above rather than from here, why two runs of one input folder corrupt each other,
   how to tell a run worth trusting from one that merely finished, and what the parent
   checkout's skills and scripts already cover.
+- [A planned year](docs/mod-storage-tracker.md) — `mod-storage-tracker/`, a Backbone mod
+  that runs a year in two runs, a plan in one coarse solve and the rolling run held to
+  its weekly storage levels: what each run does, its settings, and how far it is from a
+  year solved hourly in one go.
 - [Simplifying the model for speed](docs/mod-simplifying-NEBB.md) — `mod-simplify-NEBB/`,
   a Backbone mod that simplifies the problem for speed: what each of its four
   simplifications does, what it moves in the results, and when to keep every balance
@@ -628,3 +632,14 @@ By hand, add `--mod1_dir="./north_european_model/mod-simplify-NEBB"` to the `bac
 options in [Examples](#examples). [Simplifying the model for
 speed](docs/mod-simplifying-NEBB.md) says what it changes in the results and when to run
 it with `--msn_keepDummies=yes`.
+
+**Running a year with seasonal storage.** `--tracker` runs a plan of the whole year in
+one coarse solve, then the rolling run with its long storages held to the plan's weekly
+levels, using `mod-storage-tracker/`:
+
+```
+python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364 --tracker
+```
+
+[A planned year](docs/mod-storage-tracker.md) says what the two runs do and how to run
+them with GAMS alone.

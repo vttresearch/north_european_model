@@ -372,6 +372,9 @@ not build and why, and has a documentation page of its own.
 - `mod-simplify-NEBB/`: a mod that takes 15-20 % less time, with results close to a
   run without it.
   [docs/mod-simplifying-NEBB.md](docs/mod-simplifying-NEBB.md)
+- `run_model.py --tracker` and `mod-storage-tracker/`: a year as a plan in one coarse
+  solve and the rolling run held to its weekly storage levels.
+  [docs/mod-storage-tracker.md](docs/mod-storage-tracker.md)
 - `1_options.gms`: `threads = 1`, was -1, for schedule runs. CPLEX raced LP
   algorithms on seven threads and dual simplex, which uses one, won every solve;
   one thread does the same work faster and leaves the other cores to parallel
