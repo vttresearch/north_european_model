@@ -202,6 +202,10 @@ bidding zones, not to a fleet or a target year.
   would ask a full storage to release a week's change in an hour.
 - **The same 52 weeks are written for every climate year.** A band is a pattern of
   operation, not weather.
+- **A floor can look a week ahead in the table itself**, as NationalTrends2026's does for
+  France's reservoir: each week's floor is the higher of its own and the next week's,
+  never above the ceiling, and its `source` says so. A solve that averages a rising
+  week into one step then still meets the floor at the week's end.
 - **A floor of zero all year writes no series.** The node's constant says the same.
 - **A node without rows keeps the constant bounds of `nodedata`** and is not
   mentioned: which storages have a seasonal band is a property of the table.

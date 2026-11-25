@@ -27,16 +27,25 @@ is built, run and checked.
   the realized weather to the end of its horizon.
 - **Hydrogen and electric vehicles are modelled**, not folded into electricity
   demand.
+- **Synthetic fuels pause when hydrogen is dear**, as in TYNDP's run: they sell at
+  TYNDP's import price, under its yearly cap on biogenic CO2.
 - **Large storages end the year where they start**, hydrogen and hydro alike, as in
-  TYNDP's own run. It needs a horizon of 52 weeks.
+  TYNDP's own run. It needs a horizon of 52 weeks. A hydro storage starts where its
+  zone's measured filling typically stands; the variant `hydro-start: half` starts it
+  at half its size, where TYNDP's run starts it.
+- **A year is run in two runs**: a plan of the whole year in one coarse solve, then
+  the rolling run with its long storages held to the plan's weekly levels
+  (`run_model.py --tracker`, [mod-storage-tracker](mod-storage-tracker.md)). A rolling
+  run alone sees its far horizon in weekly steps and undervalues stored energy.
 - **Hydro is flexible**: no minimum generation, no ramp limit and no availability
   below one.
 - **Thermal plants follow the month**: each zone's own outage rates and must-run from
   TYNDP's tables, with maintenance outside November to March. Nuclear is one unit a
   zone, free between its must-run and what is available. Oil plants and hydrogen
   turbines have no must-run.
-- **An adequacy unit in every zone measures shortage** while the scenario is
-  validated.
+- **Demand that cannot be met goes unserved**, at 3,000 EUR/MWh, TYNDP's price of
+  lost load: the runs model normal operation, without emergency plants. A dummy
+  anywhere else is a fault in the data, at 3,010.
 
 | Part | Comes from | In the workbook as |
 |---|---|---|
@@ -52,7 +61,7 @@ is built, run and checked.
 | Demand response | TYNDP 2026 price bands | `unitdata_demandResponse` |
 | Electric vehicles | TYNDP 2026 results, hourly | `unitdata_EV`, `demanddata`, a profile file |
 | Hydrogen | TYNDP 2026 capacities, results, hydrogen grid | `*_hydrogen` sheets |
-| Storage end levels | the level each storage starts from | `userconstraintdata` |
+| Storage end levels, the CO2 cap of synthetic fuels | the level each storage starts from; TYNDP 2026's cap | `userconstraintdata` |
 | Wind, solar and demand shapes | TYNDP 2026 weather scenarios | time series specs |
 
 ## Contents
@@ -117,7 +126,11 @@ fuel in TYNDP's ratio.
 by a capacity factor, in every zone that has it.
 
 **Batteries** are one charger and one discharger per zone, with the zone's hours of
-storage.
+storage. Both are sized on the grid side at TYNDP's battery capacity, the charger's
+intake and the discharger's output; the sides towards the storage follow from the
+efficiencies. TYNDP's table also has a separate charging figure, different in a few
+zones (half in Ireland and Northern Ireland), but its own run charges at the battery
+capacity everywhere, so the model does too.
 
 **Other renewables** are TYNDP's small biomass, geothermal, waste and marine plants,
 pooled into one unit per zone that delivers TYNDP's yearly output.
@@ -125,8 +138,10 @@ pooled into one unit per zone that delivers TYNDP's yearly output.
 **Other non-renewables** are TYNDP's lump of small thermal plants, most of them
 combined heat and power, given in price bands with a yearly energy each. Every band
 is a unit that draws from a node of its own. The node receives the band's yearly
-energy as a steady inflow and stores a month of it, which is the yearly cap. A band
-pays its CO2 and the variable cost TYNDP gives its class.
+energy as a steady inflow and can store a year of it. It starts half full and ends the
+year where it started (see [Storages end where they start](#storages-end-where-they-start)),
+so the inflow is the yearly cap, a band spends it in any season, and it spills what it
+leaves. A band pays its CO2 and the variable cost TYNDP gives its class.
 
 **Electricity demand** per zone is TYNDP's market and household demand, the fixed
 load on the market zone, and the electricity of hybrid heat pumps.
@@ -179,12 +194,12 @@ has the realized weather alone. `energy_quantiles`, `forecast_weights` and
 
 Hydro's parts are wired together: a fleet, its water, and the levels its storages
 may hold. Each part is one source taken as it is, chosen so that the three fit each
-other.
+other, with one correction from observation: Norway's water per zone.
 
 | Part | Source |
 |---|---|
-| Fleet | TYNDP 2026 per zone, kind and year: turbines, pumps, storage size. Norway's five zones: ENTSO-E's installed capacity of 2025 with NVE's reservoir sizes, the same in every year |
-| Inflow | PECD 4.2 from Copernicus, as served. A weather scenario's water is the projected year of its own climate model |
+| Fleet | TYNDP 2026 per zone, kind and year: turbines, pumps, storage size. Turbines and pumps on the grid side, what they give and take as electricity, as TYNDP's figures are; the pump's side into the storage follows from its efficiency, 0.75. Norway's five zones: ENTSO-E's installed capacity of 2025 with NVE's reservoir sizes, the same in every year |
+| Inflow | PECD 4.2 from Copernicus, as served. A weather scenario's water is the projected year of its own climate model. Norway's five zones take one factor each, the water their plants used in 2015-2025 over Copernicus's for those years: NO1 0.746, NO2 1.029, NO5 1.380, NO3 1.211, NO4 1.023 |
 | Level limits | a floor and a ceiling per week, as shares of the storage's size: TYNDP's where it has them, NVE's lowest and highest filling for Norway, today's curve for Finland |
 
 - **The four kinds are the model's**: reservoir, run-of-river, open-loop and
@@ -192,8 +207,35 @@ other.
 - **Hydro is flexible.** No unit has a minimum generation, a ramp limit or an
   availability below one. Limits come once clean runs have shown what they have to
   cure.
-- **A storage with level limits starts at a share of its band**; one without starts
-  at 70 % of its size.
+- **Where a reservoir or open-loop storage starts is a choice of two**: the variant
+  `hydro-start` on the workbook's `variantdata` sheet, each option with end pins of
+  its own. Both are a share of the storage's band at the run's first hour, which
+  Backbone turns into a level, so a share holds whatever storage size a source gives.
+  - `typical`, the default: where the zone's measured filling typically stands in
+    the week, (median - lowest) / (highest - lowest) of that week over the years
+    measured, NVE's statistics for Norway and ENTSO-E's for the rest, smoothed over
+    five weeks. `src_files/timeseries/TYNDP2026-hydro-levels/hydro_start_shares.csv`
+    has every week, for runs that start on another date than 1 January. Germany,
+    Czechia and Poland have no measured filling and start in the middle of their band.
+  - `half`: half the storage, where TYNDP's run starts and ends its storages. TYNDP
+    does not publish it; its own flows fit inside its own level limits from about
+    half and no lower. In Norway, whose level limits are NVE's measured ones, half
+    leaves northern Norway at NVE's May floor before its melt.
+
+  The runs set beside TYNDP's results take the default too: they validate what is
+  built. TYNDP's own line in them starts at half, so a different start shows.
+- **France's reservoir floor looks a week ahead**: in the level limits, each week's
+  floor is the higher of its own and the next week's, never above the ceiling. France's
+  floor rises through spring and early summer, and a solve that averages a rising week
+  into one step plans below it at the week's end; its reservoir was then given water
+  in June as a balance dummy. The floor rises up to a week earlier than TYNDP's, in
+  weeks 14 to 30.
+- **Norway's water is where its plants are.** Copernicus books about 7 TWh a year of
+  NO5's water in NO1, where 1.4 GW of reservoir turbines cannot pass it in a wet
+  year, and leaves NO5 short of its band in a dry one. The factors come from
+  ENTSO-E's generation and NVE's stored energy, and they hold in every climate year
+  there is, 46 of history and 20 projected: [Zone factors](hydro-pecd42.md#zone-factors).
+  They are the same in every scenario.
 
 [Hydro inflow from PECD 4.2](hydro-pecd42.md) has the two processors, and
 `tools/check_hydro_sources.py` tells whether a fleet, an inflow and a set of limits
@@ -208,7 +250,9 @@ largest zone: demand, storage, gas reforming, imports and pipelines.
 
 | Part | Rule |
 |---|---|
-| Demand | TYNDP's hydrogen demand, plus the hydrogen its run turns into synthetic fuels and burns for heat. The same in every hour |
+| Demand | TYNDP's hydrogen demand, plus the hydrogen its run burns for heat. The same in every hour |
+| Synthetic fuels | a unit per kind and country, e-liquids and synthetic methane, at TYNDP's synthesis capacity, from hydrogen to a price node at TYNDP's import price of the year: 205 / 182 / 165 / 150 EUR per MWh of hydrogen for e-liquids, 182 / 161 / 146 / 131 for synthetic methane |
+| Biogenic CO2 | the synthesis units' CO2, at TYNDP's tonnes per MWh of hydrogen of each kind, held under TYNDP's yearly cap: 8.3 / 33.2 / 52.3 / 85.8 Mt, less what its run used outside the model |
 | Electrolysers | every kind TYNDP has, summed per zone, at the efficiency of TYNDP's run: 0.69 / 0.70 / 0.71 / 0.74, the same in every zone. 0.69 is the unit type's for every scenario, and `unittypedata_compilation.xlsx` has rows of this scenario for the other three years |
 | Gas reforming | TYNDP's reformers with carbon capture, per country, on gas at the captured share of its CO2 |
 | Storage | energy and power per country. It starts at 70 % of its size |
@@ -216,11 +260,23 @@ largest zone: demand, storage, gas reforming, imports and pipelines.
 | Imports | one unit per kind of route and price band, at the band's price |
 | Turbines | TYNDP's hydrogen plants and fuel cells, drawing from the node |
 
+- **Synthetic fuels are made only while the country's hydrogen is cheaper than the
+  import.** TYNDP has two EU-wide nodes, e-liquids and synthetic methane, each with a
+  flat demand and an unlimited import at a fixed price; a country makes the fuel from
+  its hydrogen up to its synthesis capacity. Its demand is more than twice the EU's
+  capacity, so the import runs in every hour and sets the price a country's synthesis
+  earns. In a tight hour the synthesis stops and the import takes over. Here a price
+  node at the import price stands for TYNDP's node.
+- **The CO2 cap binds in 2030 in TYNDP's run**, which uses all 8.3 Mt, and later it
+  does not. Backbone has no yearly limit in a rolling run, so the cap is a user
+  constraint over each solve's horizon, at the year's cap scaled to the 52 weeks: keep
+  `bb_horizon_weeks` at 52.
 - **Reforming without carbon capture is left out.** TYNDP keeps it in a closed zone
   beside its own demand, apart from the hydrogen market.
 - **Methane pyrolysis is left out.** The package does not say what CO2 it carries.
-- **Ireland's hydrogen of 2030 comes from its adequacy unit alone**, in TYNDP's own
-  results too: it has a demand and no electrolyser, pipeline or import that year.
+- **Ireland's hydrogen of 2030 goes unserved**, 2.1 TWh; TYNDP's own results make it
+  with adequacy units alone: it has a demand and no electrolyser, pipeline or import
+  that year.
 
 ## Electric vehicles
 
@@ -234,9 +290,10 @@ inside ordinary demand.
 
 ## Storages end where they start
 
-A hydrogen storage, and a hydro storage that holds a week or more of its turbines'
-output, ends the year at the level it starts from. TYNDP's own run does the same: a
-reservoir's generation of a year is its inflow of the year.
+A hydrogen storage, a hydro storage that holds a week or more of its turbines'
+output, and an other non-renewable band's node end the year at the level they start
+from. TYNDP's own run does the same: a reservoir's generation of a year is its inflow
+of the year, and a band's is at most its yearly energy.
 
 Each is a user constraint in the workbook's `userconstraintdata` sheet: the state at
 `t008736`, the last hour of 52 weeks, equals the start level.
@@ -262,11 +319,6 @@ Each is a user constraint in the workbook's `userconstraintdata` sheet: the stat
   solve missed 728 / 347 / 120 / 2,036. It nearly ends the December spill, steadies
   the autumn prices, and runs in 13 to 23 minutes a year instead of 23 to 25
   (`TYNDP2026-scenario/trials/2026-11-22-year-end-pin/` and `2026-11-23-weekly/`).
-
-France's reservoir floor looks one step ahead (its floor in a step is the higher of its
-own and the next step's), by two Backbone hook files the build writes into the input
-folder, `add_new_components.inc` and `changes_loop.inc`. Backbone runs
-`changes_loop.inc` in every solve, before the solve.
 
 ## Weather
 
@@ -302,17 +354,20 @@ none of the four is a candidate to drop.
 | TYNDP has more nodes | nodes are folded into zones; see [Scenario years and zones](#scenario-years-and-zones) |
 | Rooftop and utility solar are two series a node | one solar unit a zone, on their mean weighted by capacity |
 | Demand response bands with a limit on hours a day | a node that holds the day's energy: it limits the energy of a day, not the count of hours |
-| Other non-renewables have a yearly energy | a storage node per band with a steady inflow and a month of storage |
+| Other non-renewables have a yearly energy | a storage node per band with a steady inflow and a year of storage, pinned back to its start at the year's end |
 | Start costs, minimum up and down times | none: the build is linear |
 | A zone's units can each have a biofuel price | one biomass price a zone: the mean of TYNDP's own prices, weighted by capacity. Denmark's two zones have them |
 | Vehicles give back more than they take in some hours | such an hour counts as no charging; the year's energy is kept |
+| A yearly cap on the biogenic CO2 of synthetic fuels | a cap over each solve's 52-week horizon: Backbone has no yearly limit in a rolling run |
+| Two EU-wide synthetic fuel nodes with a flat demand and an import | a price node per country at the import price, the same while TYNDP's nodes import in every hour; synthetic methane in 2030 has 0.50 GW of demand against 0.54 GW of capacity, the one exception |
 
 **Two sources have to fit each other.**
 
 | Difference | Why |
 |---|---|
 | Hydro inflow is PECD 4.2 as Copernicus serves it, not TYNDP's inflow files | TYNDP's files are the same series with a part of it scaled by a factor per zone and kind, to meet its fleet. An inflow taken as it is, on a fleet taken as it is, shows a mismatch as spill instead of hiding it |
-| Norway's fleet is ENTSO-E's and NVE's | TYNDP has Norway's reservoirs in other zones than they stand in, and fits the water to them. Norway has less water here than in TYNDP's run for it |
+| Norway's five zones take a factor on that inflow | Copernicus books water in NO1 that NO5's plants use. The factor brings each zone to the water its plants used in 2015-2025, ENTSO-E's generation and NVE's stored energy, and keeps the source's weeks and years. TYNDP's factors move the same water the other way: its NO1 has 2 to 3 times Copernicus's water, where its plants used 0.75 |
+| Norway's fleet is ENTSO-E's and NVE's | TYNDP has Norway's reservoirs in other zones than they stand in, and fits the water to them. From 2035 it adds 8.7 GW of river plants with their own water, which ENTSO-E's capacity, growing 0.3 GW a year, does not point to. Norway has less water here than in TYNDP's run for it, 6 to 48 TWh a year on the default weather scenarios |
 | Finland's level limits are today's curve | TYNDP 2026 has none for Finland |
 | Behind-the-meter solar of Austria and Switzerland is solar capacity | TYNDP keeps it outside its capacity tables, as a negative fixed load; as capacity it keeps a solar shape |
 | Norway's and Estonia's solar series are a neighbour's, Portugal's solar thermal series is Spain's | the package has the capacity and no series |
@@ -321,13 +376,13 @@ none of the four is a candidate to drop.
 
 | Difference | What it measures |
 |---|---|
-| An adequacy unit in every zone, for electricity and for hydrogen, at 3,000 EUR/MWh and three times the zone's mean demand | how much a run leans on them. TYNDP's results have them for a few countries only |
 | Hydro without minimum generation, ramp limits or lower availability | what the fleet, the water and the level limits do on their own, before limits are added |
 
 **Our own choice.**
 
 | Difference | Choice |
 |---|---|
+| Shortfalls | no adequacy units. Demand an electricity or hydrogen node cannot meet is that node's balance dummy at 3,000 EUR/MWh, the price TYNDP's adequacy units run at, spread by zone as every cost is. TYNDP adds those units in its results, sized to its weather and called virtual units without physical realism; a run here models normal operation and reports a shortfall as unserved demand. Every other node's dummy, and Backbone's base penalty (`bb_penalty`), is 3,010: above the price of lost load, so no storage serves load from a dummy and vehicle charging is shed through the charger, on the electricity node, where a lack of electricity shows as the grid's adequacy; an EV dummy says the EV modelling fails. It is under the price of lost load divided by any storage's charging efficiency, so a storage that cannot hold its own limits shows on itself. Every conversion between electricity and hydrogen loses energy, so a shortfall of one is never booked on the other. A storage's start costs 3,311, and the synthetic fuels' CO2 cap 3,010 EUR/t, above the 1,169 a tonne earns at most |
 | Lines | no loss, and a cost: a base of 1 EUR/MWh on an electricity line and 1.5 on a hydrogen link, so that the two never cost the same, plus the zone spread below. TYNDP's lines have no loss either, and a charge of 0.01 EUR/MWh; its grid losses are in its demand |
 | Costs spread by zone | every variable cost, the fuel price of other renewables and every transfer cost moves a little with its zone's GDP per head, so that no decision costs what the same decision costs in another zone. Such ties give the solver many equal answers to choose between, and its hardest solves get easier without them. A zone's multiplier m is 1 + log10(GDP per head / the EU's) times a region multiplier, from 0.69 in Poland to 1.46 in Switzerland. A cost becomes cost - 1 + m: it moves by under 0.5 EUR/MWh, all of a zone's costs move together, and none is taken under 1 EUR/MWh. A transfer costs its base + the product of its two zones' multipliers |
 | Planned maintenance | every planned day in April to October, none in November to March, the same months in every zone. TYNDP gives a share of the days in winter without saying what winter is; spread evenly over winter it would put maintenance on the peak, where TYNDP's own run has its fleets whole. November counts as winter because it can be cold in the Nordics |
@@ -338,7 +393,11 @@ none of the four is a candidate to drop.
 | Luxembourg | part of `DE00` |
 | Variable costs that would tie | a few are moved so that no two unit types share a marginal cost; `tools/check_marginal_costs.py` checks it |
 | Hydrogen import bands that TYNDP offers at zero | 2 EUR/MWh, so that the decision to import has a cost |
-| Battery round trip | 0.92 in every zone, all of the loss on charging, the model's unit types. TYNDP's is the zone's own: 0.92 in most, 0.71 to 0.93 in the others |
+| Battery round trip | 0.90 in every zone, all of the loss on charging, the model's unit types. TYNDP's is the zone's own, 0.71 to 0.95; weighted by capacity over the model's zones it is 0.90 to 0.91 in every year. One round trip for all avoids fitting each zone |
+| Battery storage | a battery can use all of its storage. TYNDP's run uses 80 % of it, in every zone and year: its batteries hold a fifth less than their stated size |
+| Where hydro storage starts | the zone's measured filling, its typical share of the band on 1 January (`hydro-start` `typical`), because the build serves other scenarios too, and the runs set beside TYNDP's results take it as well. TYNDP's run starts at half the storage, which in Norway and Sweden is the dry end of 2015-2025's 1 January |
+| France's reservoir floor | a week ahead of TYNDP's: each week's floor is the higher of its own and the next week's, so that a solve averaging a rising week meets it at the week's end |
+| How a year is run | a plan of the year in one solve of 8 h steps, then the rolling run held to its weekly storage levels (`--tracker`). TYNDP's own run solves its year in one go |
 
 **Two prices follow TYNDP's run, because its tables give none.** Both are read from
 its hourly prices in the hours such a plant is the last one running, and both are
@@ -355,7 +414,7 @@ hold them:
 
 - **Electricity demand per zone**, and with it the electricity of hybrid heat pumps.
 - **When vehicles charge.**
-- **Hydrogen that becomes synthetic fuels and heat**, per country.
+- **Hydrogen burnt for heat**, per country.
 - **The electrolysers' efficiency**, one value a year. PEMMDB has a value per zone,
   and TYNDP's run does not use it.
 
@@ -365,7 +424,8 @@ hold them:
 |---|---|
 | District heating and industry of our own | the scenario is TYNDP's view first; they come back as an add-on |
 | Minimum stable power of thermal classes | it needs units that switch on and off; TYNDP's own model is linear and has none either |
-| Synthetic fuel production that pauses in tight hours | it is part of the steady hydrogen demand |
+| The hourly shape of hydrogen demand | the demand is the same in every hour. TYNDP's is flat in most countries and higher in winter where it heats: Germany 1.1 to 1.2 times its summer, Austria and Poland 2 to 4.6 times |
+| Synthetic fuels made outside the model | Greece's, in TYNDP's run; the 0.07 to 1.8 Mt of CO2 a year it uses is taken off the cap |
 | Wind and solar that TYNDP ties to electrolysers | they are ordinary capacity in their zone, so they sell to the grid |
 | Trade with countries outside the model | their lines and pipelines are dropped; the workbook lists them |
 | Hydro's weekly minimum and maximum power | hydro is flexible until its limits are added |
@@ -384,22 +444,26 @@ they are, from the model folder:
 
 ```
 python build_input_data.py src_files config_NT2026.ini
-python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364
+python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364 --tracker
 ```
 
+- **`--tracker` makes the year two runs**: the plan into
+  `results/input_tyndp2026_NationalTrends2026_2030-1982-364d-plan`, then the run into
+  `results/input_tyndp2026_NationalTrends2026_2030-1982-364d`. Without it the run is a
+  plain rolling run, whose storages follow its weekly far horizon. [The
+  mod's page](mod-storage-tracker.md) has the settings and the commands for GAMS alone.
+- **The hydro storages start at their measured typical filling**, the workbook's
+  default. TYNDP's start, half the storage: add
+  `variants = {'': {'hydro-start': {'all': 'half'}}}` to the config.
 - **Another scenario year** is the same config with its `scenario_years` and the
   `weather_scenario` of every spec changed to the year's weather scenario: 2035
   `WS037`, 2040 `WS077`, 2050 `WS092`. Its header says so.
-- **France's floor looking one step ahead is not in this build.** It is two Backbone
-  hook files, which the scenario's own build helper writes into the folder. In year
-  runs a day a solve without them, France's reservoir was given 85 to 111 GWh of water
-  in June of 2035, 2040 and 2050, as a balance dummy, and none in 2030.
 
 The workbook and the time series are made from the TYNDP 2026 package by scripts in
 `TYNDP2026-scenario/`, which is not yet part of the repository. Its build helper,
 `TYNDP2026-NT-build.py <year | all> [--weather WS### | PECD42]`, writes the config of
-any year and weather set, with the hook files, into
-`input-<weather>_NationalTrends2026_<year>`.
+any year and weather set into `input-<weather>_NationalTrends2026_<year>`, the same
+folder `build_input_data.py` writes from that config.
 
 ## Checking a build and a run
 
@@ -413,7 +477,9 @@ any year and weather set, with the hook files, into
 
 **A dummy is where a run could not hold a constraint** and broke it at a penalty: a
 storage that missed its end level, energy added to a node. `dummies.py` lists those
-of the hours a run realized. A run made with `--diag=yes` also records what each
+of the hours a run realized. Demand unserved is one of them, listed apart: a result
+priced at lost load. Backbone writes it as a note, as it does a missed end pin, and
+energy added to any other node as a warning. A run made with `--diag=yes` also records what each
 solve gave way on further out in its horizon, which no result table shows otherwise:
 
 ```

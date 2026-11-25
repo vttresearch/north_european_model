@@ -102,13 +102,17 @@ not build and why, and has a documentation page of its own.
 - `NationalTrends2026`: TYNDP 2026 National Trends+ for 2030, 2035, 2040 and 2050 in
   30 zones, with hydrogen and electric vehicles, on TYNDP's data and weather, a week a
   solve. Config `src_files/config_NT2026.ini` (2030); its data is the generated
-  `TYNDP-2026_National_Trends.xlsx`. [docs/tyndp2026-scenario.md](docs/tyndp2026-scenario.md)
+  `TYNDP-2026_National_Trends.xlsx`. Hydro storages start at their measured typical
+  filling; the variant `hydro-start: half` starts them as TYNDP does. Other
+  non-renewables store a year of their energy, pinned at the year's end; France's
+  reservoir floor looks a week ahead in its level limits.
+  [docs/tyndp2026-scenario.md](docs/tyndp2026-scenario.md)
 
 ### Source workbooks
 
 - `unittypedata_compilation.xlsx`: hydro turbines convert at 1, because inflow is
   electricity, and pumps at 0.75 ([docs/hydro.md](docs/hydro.md#inflow-is-electricity));
-  batteries and heat storages lose only on charging, 0.92 and 0.99, as hydrogen
+  batteries and heat storages lose only on charging, 0.90 and 0.99, as hydrogen
   storage does, so a storage holds its hours times its discharge MW exactly: batteries
   6 % and heat storages 1 % less than before; electrolysers at 0.69, and
   `NationalTrends2026`'s at 0.70 / 0.71 / 0.74 in 2035 / 2040 / 2050, the efficiency
