@@ -381,6 +381,7 @@ class TestGamsSettingsSummary:
             energy_quantiles={"f01": 0.5, "f02": 0.9},
             forecast_weights={"f01": 0.7, "f02": 0.3},
             forecast_branches={"f02": {"length_days": 30, "end": "continue", "blend_days": 7}},
+            bb_penalty=3010.0,
         )
         settings, logger = self._report(config)
         reported = "\n".join(logger.messages)
@@ -416,6 +417,9 @@ class TestGamsSettingsSummary:
         assert forecasts in changes
         assert forecasts in reported
 
+        assert f"$if not set penalty $setglobal penalty {settings['penalty']:g}" in changes
+        assert f"{settings['penalty']:g} (bb_penalty)" in reported
+
         for label, weight in settings["weights"].items():
             assert f"p_mfProbability('schedule', '{label}') = {weight:g};" in schedule
             assert f"{label} {weight:g}" in reported
@@ -435,10 +439,10 @@ class TestGamsSettingsSummary:
 
     def test_the_block_stays_short_and_carries_no_warnings(self):
         # A lead-in and one row per patched symbol: t_jump, t_horizon, dataLength, t,
-        # f, p_mfProbability and p_forecast.  The block is a reassurance on a normal
-        # build, so growing it is a decision, not an accident.
+        # f, p_mfProbability, p_forecast and penalty.  The block is a reassurance on a
+        # normal build, so growing it is a decision, not an accident.
         _, logger = self._report(make_config())
-        assert len(logger.records) == 8
+        assert len(logger.records) == 9
         assert all(level == "none" for level, _ in logger.records)
 
 
@@ -556,3 +560,33 @@ class TestTheJump:
         # The steps, t_end and the forecast jump follow t_jump in the template itself.
         assert "'c000') = mSettings('schedule', 't_jump') + 3;" in out
         assert "'t_forecastJump') = mSettings('schedule', 't_jump');" in out
+
+
+class TestThePenalty:
+    """bb_penalty reaches changes.inc as a global Backbone reads before it sets its
+    penalties; unset, the line stays a comment and Backbone keeps its own."""
+
+    ACTIVE = "$if not set penalty $setglobal penalty 3010"
+    COMMENT = "* $if not set penalty $setglobal penalty 1e4"
+
+    def _changes(self, src_files_dir, **config):
+        content = (src_files_dir / "GAMS_files" / "changes.inc").read_text(encoding="utf-8")
+        return _patch_gams_file_content("changes.inc", content, make_config(**config))
+
+    def test_the_real_template_takes_the_penalty(self, src_files_dir):
+        out = self._changes(src_files_dir, bb_penalty=3010.0)
+        lines = out.splitlines()
+        assert self.ACTIVE in lines, "penalty anchor no longer matches changes.inc"
+        assert self.COMMENT not in lines
+
+    def test_unset_leaves_the_comment(self, src_files_dir):
+        lines = self._changes(src_files_dir).splitlines()
+        assert self.COMMENT in lines
+        assert not any(line.startswith("$if not set penalty") for line in lines)
+
+    def test_the_patch_is_idempotent_and_reversible(self, src_files_dir):
+        once = self._changes(src_files_dir, bb_penalty=3010.0)
+        config = make_config(bb_penalty=3010.0)
+        assert _patch_gams_file_content("changes.inc", once, config) == once
+        undone = _patch_gams_file_content("changes.inc", once, make_config()).splitlines()
+        assert self.COMMENT in undone and self.ACTIVE not in undone

@@ -1105,6 +1105,10 @@ class CacheManager:
             # before the key was built at the default, a day a solve.
             if prev_config.get("bb_t_jump", 24) != self.config.get("bb_t_jump", 24):
                 self.gams_files_changed = True
+            # And the penalty, which changes.inc carries. A cache from before the key
+            # was built with Backbone's own.
+            if prev_config.get("bb_penalty") != self.config.get("bb_penalty"):
+                self.gams_files_changed = True
 
         # Determine if BB input excel needs to be rebuilt.
         #
@@ -1165,7 +1169,7 @@ class CacheManager:
         relevant_keys = [
             "country_codes", "exclude_grids", "exclude_nodes",
             "climate_data", "bb_timeseries_start", "bb_timeseries_length",
-            "bb_horizon_weeks", "bb_t_jump",
+            "bb_horizon_weeks", "bb_t_jump", "bb_penalty",
             "energy_quantiles", "forecast_weights", "forecast_branches",
             "timeseries_specs"
         ]

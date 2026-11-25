@@ -1,5 +1,6 @@
 import configparser
 import ast
+import math
 import re
 from itertools import product
 from datetime import datetime, timedelta
@@ -547,6 +548,47 @@ def _validate_spec_zone_folding(specs: Dict[str, Any]) -> None:
                 raise ValueError(f"{where}['{zone}'] has no weight above zero.")
 
 
+#: The processors that read a spec's zone_factors. On any other spec the key
+#: would be passed over in silence, so it is refused there.
+_ZONE_FACTOR_PROCESSORS = ('hydro_inflow_PECD42',)
+
+
+def _validate_spec_zone_factors(specs: Dict[str, Any]) -> None:
+    """
+    Check every timeseries_specs entry's zone_factors.
+
+    A spec may scale what its source files hold for a zone by one factor:
+    {'NOS1': 0.746, 'NOS3': 1.380}. Only the processors of
+    _ZONE_FACTOR_PROCESSORS read it.
+
+    Raises:
+        ValueError: if the entry's processor does not read zone_factors, or the
+                    entry is not a dict of zone name -> positive number.
+    """
+    for name, entry in specs.items():
+        factors = entry.get('zone_factors')
+        if factors is None:
+            continue
+        where = f"timeseries_specs entry '{name}': zone_factors"
+        if entry.get('processor_name') not in _ZONE_FACTOR_PROCESSORS:
+            raise ValueError(
+                f"{where} is read only by {', '.join(_ZONE_FACTOR_PROCESSORS)}; "
+                f"'{entry.get('processor_name')}' would pass it over."
+            )
+        if not isinstance(factors, dict):
+            raise ValueError(
+                f"{where} must be a dict mapping a zone of the source files to a "
+                f"factor; got {type(factors).__name__}."
+            )
+        for zone, factor in factors.items():
+            if not isinstance(zone, str) or not zone.strip():
+                raise ValueError(f"{where} has the key {zone!r}, which is not a zone name.")
+            if (isinstance(factor, bool) or not isinstance(factor, (int, float))
+                    or not math.isfinite(factor) or factor <= 0):
+                raise ValueError(f"{where}['{zone}'] is {factor!r}; a factor is a number "
+                                 f"above zero.")
+
+
 def spec_energy_quantiles(config: Dict[str, Any], spec: Dict[str, Any]) -> Dict[str, float]:
     """The energy quantile of every forecast branch for one timeseries spec.
 
@@ -713,6 +755,25 @@ def load_config(config_file: Path) -> Dict[str, Any]:
             f"them. Use {weeks_needed} or more."
         )
 
+    # Parse optional bb_penalty (default: unset, Backbone's own 1e4): the base penalty
+    # of the dummies, Backbone's --penalty, written into changes.inc. Every penalty a
+    # node, unit or user constraint does not set for itself follows it.
+    bb_penalty_raw = inputdata.get('bb_penalty')
+    bb_penalty = None
+    if bb_penalty_raw is not None and str(bb_penalty_raw).strip():
+        try:
+            bb_penalty = float(bb_penalty_raw)
+        except ValueError:
+            raise ValueError(
+                f"bb_penalty must be a number, EUR per unit of the broken constraint; "
+                f"got '{bb_penalty_raw}'."
+            )
+        if not (bb_penalty > 0 and math.isfinite(bb_penalty)):
+            raise ValueError(
+                f"bb_penalty must be above zero: Backbone reads 0 as no penalty, and "
+                f"every dummy would then be free; got {bb_penalty_raw}."
+            )
+
     # Validate that at least one climate year fits within the data range
     mm, dd = int(bb_timeseries_start[:2]), int(bb_timeseries_start[3:])
     data_end = datetime(end_year, 12, 31, 23)
@@ -804,6 +865,7 @@ def load_config(config_file: Path) -> Dict[str, Any]:
     )
     _validate_spec_energy_quantiles(timeseries_specs, energy_quantiles)
     _validate_spec_zone_folding(timeseries_specs)
+    _validate_spec_zone_factors(timeseries_specs)
 
     # Named builds. Refused even when empty: every shipped config wrote
     # scenario_alternatives = [], and a stale config is told where it went.
@@ -844,6 +906,8 @@ def load_config(config_file: Path) -> Dict[str, Any]:
         # Backbone schedule horizon, and the hours each solve realizes
         'bb_horizon_weeks': bb_horizon_weeks,
         'bb_t_jump': bb_t_jump,
+        # The dummies' base penalty, or None for Backbone's own
+        'bb_penalty': bb_penalty,
 
         # Topology
         'country_codes': ast.literal_eval(inputdata.get('country_codes')),

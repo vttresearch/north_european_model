@@ -10,6 +10,7 @@ from src.timeseries.processors.base_processor import BaseProcessor
 from src.timeseries.timeseries_helpers import (
     fold_zone_rows,
     nodes_present_in_nodedata,
+    read_zone_factors,
     read_zone_folding,
 )
 from src.utils import summarise
@@ -22,9 +23,9 @@ class hydro_inflow_PECD42(BaseProcessor):
     Copernicus has four inflow series per zone, each a week's energy in MWh:
     reservoir (``HRI``), run-of-river (``HRR``), run-of-river with pondage
     (``HPI``) and open-loop pumped storage (``HOL``). One file is one series and
-    one year. This processor reads the files as they come, with no repair and no
-    scaling, and writes them as ``ts_influx`` in MWh per hour: an hour gets a
-    168th of its week.
+    one year. This processor reads the files as they come, with no repair, and
+    writes them as ``ts_influx`` in MWh per hour: an hour gets a 168th of its
+    week. The only change to a value is a zone's factor, where the spec gives one.
 
     Two streams are read, and the spec says which:
 
@@ -59,6 +60,10 @@ class hydro_inflow_PECD42(BaseProcessor):
     zone_folding : dict, optional
         A model zone made of several zones of the files, summed:
         ``{'ITS0': ['ITCS', 'ITS1', 'ITCA', 'ITSI', 'ITSA']}``.
+    zone_factors : dict, optional
+        One factor per zone of the files, on every series, week and year of the
+        zone, before folding: ``{'NOS1': 0.746, 'NOS3': 1.380}``. A zone without
+        one is as served.
 
     Returns
     -------
@@ -107,6 +112,7 @@ class hydro_inflow_PECD42(BaseProcessor):
         self.weather_scenario = kwargs.get('weather_scenario')
         self.scenario_year = kwargs.get('scenario_year')
         self.zone_folding = read_zone_folding(kwargs.get('zone_folding'))
+        self.zone_factors = read_zone_factors(kwargs.get('zone_factors'))
 
         self.start_date = pd.Timestamp(f"{self.start_year}-01-01")
         self.end_date = pd.Timestamp(f"{self.end_year}-12-31 23:00")
@@ -159,8 +165,8 @@ class hydro_inflow_PECD42(BaseProcessor):
     def _weekly(self, files: list, first: pd.Timestamp, last: pd.Timestamp) -> pd.DataFrame:
         """The weeks that overlap [first, last] as rows ['week_start', 'zone', 'grid', 'mwh'].
 
-        Run-of-river and pondage of one zone add up, and so do the source zones
-        of a folded zone.
+        Run-of-river and pondage of one zone add up, a zone's factor multiplies
+        its rows, and the source zones of a folded zone add up after that.
         """
         parts = []
         for path, grid, start, end in files:
@@ -171,6 +177,15 @@ class hydro_inflow_PECD42(BaseProcessor):
             return pd.DataFrame(columns=['week_start', 'zone', 'grid', 'mwh'])
         weekly = pd.concat(parts, ignore_index=True)
         weekly = weekly.groupby(['week_start', 'zone', 'grid'], as_index=False)['mwh'].sum(min_count=1)
+        if self.zone_factors:
+            weekly['mwh'] = weekly['mwh'] * weekly['zone'].map(self.zone_factors).fillna(1.0)
+            unknown = sorted(set(self.zone_factors) - set(weekly['zone']))
+            if unknown:
+                self.logger.log_status(
+                    f"zone_factors names {len(unknown)} zone(s) the inflow files have no "
+                    f"column for -- {summarise(unknown)}. Their factor is not used.",
+                    level="warn",
+                )
         weekly, missing = fold_zone_rows(weekly, self.zone_folding, zone_column='zone',
                                          key_columns=['week_start', 'grid'], value_columns=['mwh'])
         # A source zone the files do not have at all is said once. One that lacks a
@@ -315,8 +330,11 @@ class hydro_inflow_PECD42(BaseProcessor):
 
         built = sorted(node for node in hourly.columns if node in model_nodes)
         without = sorted(model_nodes - set(built))
+        scaled = (", zones scaled: " + ", ".join(f"{zone} x{factor:g}"
+                                                for zone, factor in sorted(self.zone_factors.items()))
+                  if self.zone_factors else "")
         self.logger.log_status(
-            f"Hydro inflow from PECD 4.2, {what}: {len(built)} node(s).", level="info")
+            f"Hydro inflow from PECD 4.2, {what}: {len(built)} node(s){scaled}.", level="info")
         if without:
             self.logger.log_status(
                 f"No inflow for {len(without)} hydro node(s) the model has -- "

@@ -250,6 +250,17 @@ class TestLoadConfig:
         with pytest.raises(ValueError, match="bb_t_jump"):
             load_config(_write_ini(tmp_path, MINIMAL_INI + f"bb_t_jump = {value}\n"))
 
+    def test_bb_penalty_is_unset_by_default_and_read_as_a_number(self, tmp_path):
+        assert load_config(_write_ini(tmp_path, MINIMAL_INI))["bb_penalty"] is None
+        config = load_config(_write_ini(tmp_path, MINIMAL_INI + "bb_penalty = 3010\n"))
+        assert config["bb_penalty"] == 3010
+
+    @pytest.mark.parametrize("value", ["0", "-5", "high", "inf"])
+    def test_rejects_a_penalty_that_is_not_a_positive_number(self, tmp_path, value):
+        # Backbone reads a penalty of 0 as none: every dummy would be free.
+        with pytest.raises(ValueError, match="bb_penalty"):
+            load_config(_write_ini(tmp_path, MINIMAL_INI + f"bb_penalty = {value}\n"))
+
     def test_rejects_a_horizon_too_short_for_a_week_a_solve(self, tmp_path):
         # A week a solve steps finer than a week to week 3, so the weekly steps
         # need a horizon of 4 weeks or more.

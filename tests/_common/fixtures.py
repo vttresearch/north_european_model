@@ -35,6 +35,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     # Backbone schedule horizon and jump -- the shipped defaults; they only size GAMS text
     "bb_horizon_weeks": 52,
     "bb_t_jump": 24,
+    # The dummies' base penalty: unset, Backbone's own
+    "bb_penalty": None,
     # Topology
     "country_codes": ["FI", "SE"],
     "exclude_grids": [],

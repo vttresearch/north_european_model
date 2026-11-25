@@ -184,6 +184,22 @@ them. Both runs share the input folder and its lock, so a tracked run is one run
 far as running several at once goes. Without `--tracker` the mod is not loaded and the
 run is the ordinary one.
 
+## The penalty of a dummy
+
+A dummy lets a run break a constraint at a penalty: energy added to a node, a
+minimum missed. Backbone sets each penalty from one base, `--penalty`, 1e4 in a
+schedule run, unless the input data gives its own: a node's `balancePenalty`, a
+unit's `minGenPenalty`, a user constraint's `penalty`. The start of a storage
+costs 1.1 times the larger of the base and the node's own.
+
+`bb_penalty` in the config sets that base for a built folder: it is written into
+`changes.inc`, which Backbone reads before it sets its penalties, and a
+`--penalty` on the command line still wins. Left out, the folder keeps
+Backbone's own. A lower base narrows the range of the numbers in each solve; it
+stays above every real cost, or a dummy becomes cheaper than running a plant.
+Backbone writes a dummy priced at or above the base as a warning, and one under
+it as a note.
+
 ## Forecast branches
 
 How many branches a run has, how long each lasts and how it ends come from the

@@ -49,7 +49,7 @@ DH_SPEC = dict(SPEC, processor_name="DH_demand_fromTemperature", demand_grid="dh
 _STRUCTURAL_KEYS = [
     "country_codes", "exclude_grids", "exclude_nodes",
     "climate_data", "bb_timeseries_start", "bb_timeseries_length",
-    "bb_horizon_weeks", "bb_t_jump",
+    "bb_horizon_weeks", "bb_t_jump", "bb_penalty",
     "energy_quantiles", "forecast_weights", "forecast_branches",
     "timeseries_specs",
 ]
@@ -407,6 +407,42 @@ class TestAChangedJumpRecopiesTheGamsFiles:
         json_exchange.save_json(path, structural)
 
         manager = make_manager(tmp_path, bb_t_jump=24)
+        manager.run()
+
+        assert not manager.recopy_gams_files
+
+
+class TestAChangedPenaltyRecopiesTheGamsFiles:
+    """bb_penalty reaches changes.inc and nothing else, as bb_t_jump reaches scheduleInit.gms."""
+
+    def test_a_changed_penalty_recopies_and_reruns_nothing(self, tmp_path):
+        settle_cache(make_manager(tmp_path))
+
+        manager = make_manager(tmp_path, bb_penalty=3010.0)
+        manager.run()
+
+        assert manager.recopy_gams_files
+        assert not manager.full_rerun
+        assert not manager.any_timeseries_changed and not manager.rebuild_bb_excel
+
+    def test_an_unchanged_penalty_does_not(self, tmp_path):
+        """The control -- otherwise the assertion above passes on every build."""
+        settle_cache(make_manager(tmp_path, bb_penalty=3010.0))
+
+        manager = make_manager(tmp_path, bb_penalty=3010.0)
+        manager.run()
+
+        assert not manager.recopy_gams_files
+
+    def test_a_cache_from_before_the_key_reads_as_unset(self, tmp_path):
+        """A folder built before bb_penalty existed ran on Backbone's own penalty."""
+        settle_cache(make_manager(tmp_path))
+        path = make_manager(tmp_path).cache_folder / "config_structural.json"
+        structural = json_exchange.load_json(path)
+        del structural["bb_penalty"]
+        json_exchange.save_json(path, structural)
+
+        manager = make_manager(tmp_path)
         manager.run()
 
         assert not manager.recopy_gams_files

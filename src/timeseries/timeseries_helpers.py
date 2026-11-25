@@ -148,6 +148,21 @@ def read_zone_folding(zone_folding) -> dict[str, dict[str, float]]:
     return folding
 
 
+def read_zone_factors(zone_factors) -> dict[str, float]:
+    """A spec's ``zone_factors`` as {source zone: factor}.
+
+    A factor multiplies everything a source file holds for one zone, as the file
+    names the zone, before any folding:
+
+        'zone_factors': {'NOS1': 0.746, 'NOS3': 1.380}
+
+    ``config_reader`` has checked that each factor is a positive number, so this
+    only normalises: zone codes upper-cased, factors as floats. ``None`` and an
+    empty dict both give ``{}``: the files as served.
+    """
+    return {str(zone).strip().upper(): float(factor) for zone, factor in (zone_factors or {}).items()}
+
+
 def fold_zone_series(frame: pd.DataFrame, weights: dict[str, float], *, how: str) -> pd.Series:
     """One folded zone's series from the columns of its source zones.
 

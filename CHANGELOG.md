@@ -89,6 +89,9 @@ not build and why, and has a documentation page of its own.
 - `hydro_inflow_PECD42` and `hydro_storage_limits_shares` processors: inflow from
   PECD 4.2's weekly files, and level limits from a table of shares.
   [docs/hydro-pecd42.md](docs/hydro-pecd42.md)
+- `hydro_inflow_PECD42`: `zone_factors`, one factor per zone of the files. Norway's
+  five zones take their observed water of 2015-2025 in `NationalTrends2026`.
+  [docs/hydro-pecd42.md](docs/hydro-pecd42.md#zone-factors)
 - `processors/base_*.py`: a base class a family of processors shares, watched by the cache.
   [docs/timeseries.md](docs/timeseries.md#code-that-several-processors-share)
 - `copernicusAPI/` and `entsoeAPI/`: scripts that fetch PECD 4.2 and ENTSO-E
@@ -397,6 +400,9 @@ not build and why, and has a documentation page of its own.
 - `bb_t_jump` config key: hours a solve realizes, default 24. 168 solves a week at a
   time, steps laid out from it; a run models whole jumps (364 of 365 days).
   [docs/running-the-model.md](docs/running-the-model.md#a-day-or-a-week-a-solve)
+- `bb_penalty` config key: the dummies' base penalty, Backbone's `--penalty`,
+  written into `changes.inc`; unset keeps Backbone's 1e4.
+  [docs/running-the-model.md](docs/running-the-model.md#the-penalty-of-a-dummy)
 - scheduleInit.gms: horizon discount, weight 1 for four days then a linear fall to
   0.95 at the horizon end. A solver control: 5-8% fewer iterations. Needs a
   Backbone with the horizon discount (`horizonDiscount*` mSettings).

@@ -12,7 +12,9 @@ wrong:
 - a weather scenario is one projected year of one climate model, read by a table,
   and written under every climate year of the config;
 - only the nodes the model has are built, and nothing is repaired: a zero week
-  is the source's own value.
+  is the source's own value;
+- a zone's factor, where the spec gives one, is the only change to a value: it
+  multiplies every series of the zone as the files name it, before folding.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from src.infrastructure.config_reader import _validate_spec_zone_factors
 from src.timeseries.processors.base_processor import SourceDataError
 from src.timeseries.processors.hydro_inflow_PECD42 import hydro_inflow_PECD42
 from tests._common.fixtures import FakeLogger
@@ -198,6 +201,72 @@ class TestWeatherScenario:
         result, logger = run(folder, weather_scenario="WS099", scenario_year=2030)
         assert result.empty
         logger.assert_logged("has 0 row(s) for weather scenario WS099 of 2030", level="warn")
+
+
+class TestZoneFactors:
+    def test_a_factor_scales_every_series_of_its_zone_and_no_other(self, tmp_path):
+        write_year(tmp_path, 2014, "HRI", {"XX00": 168.0, "YY00": 168.0})
+        write_year(tmp_path, 2014, "HRR", {"XX00": 336.0})
+        result, _ = run(tmp_path, codes=("XX00", "YY00"),
+                        nodes=("XX00_reservoir", "XX00_ror", "YY00_reservoir"),
+                        zone_factors={"xx00": 0.5})
+        value = result.groupby("node")["value"].unique()
+        assert list(value["XX00_reservoir"]) == [0.5] and list(value["XX00_ror"]) == [1.0]
+        assert list(value["YY00_reservoir"]) == [1.0]
+
+    def test_a_factor_applies_to_a_source_zone_before_it_is_folded(self, tmp_path):
+        write_year(tmp_path, 2014, "HRI", {"AA01": 168.0, "AA02": 336.0})
+        result, _ = run(tmp_path, codes=("AA00",), nodes=("AA00_reservoir",),
+                        zone_folding={"AA00": ["AA01", "AA02"]}, zone_factors={"AA01": 3.0})
+        assert (result["value"] == 5.0).all()
+
+    def test_a_weather_scenario_is_scaled_too(self, tmp_path):
+        write_year(tmp_path, 2027, "HRI", {"XX00": 168.0}, model="CMR5")
+        pd.DataFrame([{"target_year": 2030, "weather_scenario": "WS003", "climate_model": "CMR5",
+                       "year": 2027}]).to_csv(tmp_path / hydro_inflow_PECD42.SCENARIO_FILE, index=False)
+        result, logger = run(tmp_path, weather_scenario="WS003", scenario_year=2030,
+                             zone_factors={"XX00": 1.25})
+        assert (result["value"] == 1.25).all()
+        logger.assert_logged("1 node(s), zones scaled: XX00 x1.25", level="info")
+
+    def test_a_factor_for_a_zone_the_files_lack_is_said(self, tmp_path):
+        write_year(tmp_path, 2014, "HRI", {"XX00": 168.0})
+        result, logger = run(tmp_path, zone_factors={"XX00": 2.0, "ZZ00": 0.5})
+        assert (result["value"] == 2.0).all()
+        logger.assert_logged("zone_factors names 1 zone(s) the inflow files have no column for -- ZZ00",
+                             level="warn")
+
+    def test_without_factors_the_files_are_as_served(self, tmp_path):
+        write_year(tmp_path, 2014, "HRI", {"XX00": 168.0})
+        result, logger = run(tmp_path, zone_factors={})
+        assert (result["value"] == 1.0).all() and "scaled" not in " ".join(logger.messages)
+
+
+class TestZoneFactorsInTheConfig:
+    @staticmethod
+    def check(factors, processor="hydro_inflow_PECD42"):
+        _validate_spec_zone_factors({"hydro inflow": {"processor_name": processor, "zone_factors": factors}})
+
+    def test_well_formed_factors_pass(self):
+        self.check({"NOS1": 0.746, "NOS3": 1.38, "NOM1": 2})
+        self.check(None)
+
+    @pytest.mark.parametrize("factors, said", [
+        (["NOS1", 0.7], "must be a dict"),
+        ({"NOS1": 0}, "above zero"),
+        ({"NOS1": -0.5}, "above zero"),
+        ({"NOS1": True}, "above zero"),
+        ({"NOS1": "0.7"}, "above zero"),
+        ({"NOS1": float("nan")}, "above zero"),
+        ({"": 0.7}, "not a zone name"),
+    ])
+    def test_malformed_factors_stop_the_run_and_say_why(self, factors, said):
+        with pytest.raises(ValueError, match=said):
+            self.check(factors)
+
+    def test_a_processor_that_does_not_read_them_is_refused(self):
+        with pytest.raises(ValueError, match="read only by hydro_inflow_PECD42"):
+            self.check({"NOS1": 0.7}, processor="VRE_PECD")
 
 
 def test_the_output_meets_the_processor_contract(tmp_path):

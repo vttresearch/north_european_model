@@ -37,6 +37,13 @@ $if not set modelledDays $setglobal modelledDays 365
 // No restrictions for local versions.
 $if not set forecasts $evalglobal forecastNumber 3
 $if set forecasts $evalglobal forecastNumber %forecasts%
+// The dummies' base penalty, Backbone's --penalty: active when the config sets
+// bb_penalty, and a --penalty on the command line still wins. Read before Backbone
+// sets its penalties, in inc/3a_periodicInit.gms.
+// NOTE: do not edit the line below in the git version
+// unless updating also _patch_gams_file_content() in build_input_data.py
+// No restrictions for local versions.
+* $if not set penalty $setglobal penalty 1e4
 
 
 

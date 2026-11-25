@@ -611,6 +611,8 @@ def _derive_gams_settings(config: dict) -> dict:
             for label, branch in config.get("forecast_branches", {}).items()
             for row in _branch_rows(label, branch)
         ],
+        # The dummies' base penalty, or None to leave Backbone's own.
+        "penalty": config.get("bb_penalty"),
     }
 
 
@@ -692,6 +694,17 @@ def _patch_gams_file_content(filename: str, content: str, config: dict) -> str:
             content,
         )
 
+        # Active with the config's value, or left a comment for Backbone's own.
+        penalty = settings["penalty"]
+        line = (f"$if not set penalty $setglobal penalty {penalty:g}" if penalty
+                else "* $if not set penalty $setglobal penalty 1e4")
+        content = re.sub(
+            r'^(?:\* )?\$if not set penalty \$setglobal penalty \S+$',
+            line.replace("\\", "\\\\"),
+            content,
+            flags=re.M,
+        )
+
     return content
 
 
@@ -730,6 +743,8 @@ def _log_gams_settings(logger, settings: dict) -> None:
               f"(forecastNumber {settings['forecast_number']} = branches beside f00)"),
         ("p_mfProbability", probabilities),
         ("p_forecast", branches),
+        ("penalty", f"{settings['penalty']:g} (bb_penalty)" if settings["penalty"]
+                    else "Backbone's own, 1e4"),
     ):
         logger.log_status(f"   {symbol:<15} {value}", level="none")
 
