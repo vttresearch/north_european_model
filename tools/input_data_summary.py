@@ -181,13 +181,13 @@ MARKER_ROW_SHEETS = frozenset({
 })
 
 #: Display names only. Country *aggregation* needs no table -- zone[:2] is exact
-#: for every zone the build writes -- but "NOS0" tells a reader nothing.
+#: for every zone the build writes -- but "NOS3" tells a reader nothing.
 COUNTRY_NAMES = {
-    "AT": "Austria", "BE": "Belgium", "CH": "Switzerland", "DE": "Germany",
-    "DK": "Denmark", "EE": "Estonia", "ES": "Spain", "FI": "Finland",
-    "FR": "France", "IT": "Italy", "LT": "Lithuania", "LV": "Latvia",
-    "NL": "Netherlands", "NO": "Norway", "PL": "Poland", "PT": "Portugal",
-    "SE": "Sweden", "UK": "United Kingdom",
+    "AT": "Austria", "BE": "Belgium", "CH": "Switzerland", "CZ": "Czechia",
+    "DE": "Germany", "DK": "Denmark", "EE": "Estonia", "ES": "Spain",
+    "FI": "Finland", "FR": "France", "IE": "Ireland", "IT": "Italy",
+    "LT": "Lithuania", "LV": "Latvia", "NL": "Netherlands", "NO": "Norway",
+    "PL": "Poland", "PT": "Portugal", "SE": "Sweden", "UK": "United Kingdom",
 }
 
 #: Fuel grids to the label their capacity is reported under. The merges are
@@ -665,7 +665,7 @@ def zone_of(node_or_unit: str) -> str:
 
 
 def country_of(zone: str) -> str:
-    """'NOS0' -> 'NO'. Exact for every zone code the builder writes."""
+    """'NOS3' -> 'NO'. Exact for every zone code the builder writes."""
     return str(zone)[:2]
 
 

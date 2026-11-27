@@ -30,12 +30,12 @@ Natural Earth is in the **public domain**; the credit is courtesy rather than
 obligation. Both assets take all of their geometry from it.
 
 Map units per model country: Austria `AUT`; Belgium `BFR`+`BWR`+`BCR`;
-Switzerland `CHE`; Germany `DEU`+`LUX`; Denmark `DNK`; Estonia `EST`; Spain
-`ESP`; Finland `FIN`; France `FXX`; Lithuania `LTU`; Latvia `LVA`; Netherlands
-`NLD`; Norway `NOR`; Poland `POL`; Portugal `PRX`; Sweden `SWE`; United Kingdom
-`ENG`+`SCT`+`WLS`. Great Britain excludes Northern Ireland, which PECD carries
-separately as `UKNI` and the model does not build; it is drawn as context
-instead, with Ireland.
+Switzerland `CHE`; Czechia `CZE`; Germany `DEU`+`LUX`; Denmark `DNK`; Estonia
+`EST`; Spain `ESP`; Finland `FIN`; France `FXX`; Ireland `IRL`; Italy
+`ITA`+`SMR`+`VAT`; Lithuania `LTU`; Latvia `LVA`; Netherlands `NLD`; Norway
+`NOR`; Poland `POL`; Portugal `PRX`; Sweden `SWE`; United Kingdom
+`ENG`+`SCT`+`WLS`+`NIR`. The United Kingdom includes Northern Ireland, which
+TYNDP 2026 carries as `UKNI` and the model folds into `UK00`.
 
 ### Which zone a piece of land belongs to: Mopo
 
@@ -49,16 +49,19 @@ Changes made, which the licence requires be stated:
 
 - The ENTSO-E bidding-zone layer is no longer used as a source of outlines. It
   is used to decide which zone each Natural Earth land polygon belongs to, and
-  its zone identifiers were translated to the model's own spellings using the
-  `area codes` sheet of `src_files/data_files/transferdata_TYNDP2020.xlsx`.
+  its zone identifiers were translated to the model's own spellings by the
+  `CROSSWALK` table in `tools/prepare_zone_geometry.py`. That table folds
+  `IT_CSUD`, `IT_SUD`, `IT_CALA`, `IT_SICI` and `IT_SARD` into one zone, `ITS0`.
+- The layer's Italian zones as they were until 2020 (the `*_2020` layers) are
+  not used.
 - `country_shapes.geojson` contains **no geometry derived from this work**.
-- In `zone_shapes.geojson`, the only geometry derived from it is the divider
-  inside the Norwegian mainland and inside the Swedish mainland. **Those two
+- In `zone_shapes.geojson`, the only geometry derived from it is the dividers
+  inside the Norwegian, the Swedish and the Italian mainland. **Those
   boundaries were moved**: they were resampled onto a 0.02 degree grid and
   re-traced, which shifts them by up to half a cell. No other boundary in either
   file comes from this work.
-- Land that no bidding zone contains -- Bornholm, and stretches of coast where
-  the two sources disagree -- was assigned to the nearest zone of the same
+- Land that no bidding zone contains -- Bornholm, Pantelleria, and stretches of
+  coast where the two sources disagree -- was assigned to the nearest zone of the same
   country rather than left out.
 - Boundaries were then simplified with Douglas-Peucker, coordinates rounded to
   three decimal places, and rings below the minimum size dropped.

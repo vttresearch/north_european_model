@@ -9,8 +9,10 @@ is wrong:
 - a zone the crosswalk names but the sources have no shape for would vanish from
   the map rather than be reported, which is how Great Britain went missing from
   the first asset;
-- the crosswalk sheet is a block floating in an empty grid, so reading it by
-  position works until someone inserts a row;
+- a zone the scenario builds but the crosswalk does not name has no shape at
+  all, and the report draws its data nowhere;
+- the ENTSO-E layer carries Italy twice, as zoned now and as zoned until 2020,
+  under the same names, so reading it by name alone merges the two;
 - land assigned to the wrong zone -- Bornholm's nearest zone of any country is
   Swedish, 35 km away against DKE1's 136 km, so a nearest-zone rule that is not
   held to one country hands it to Sweden and says nothing;
@@ -22,6 +24,8 @@ is wrong:
   skips the very branch that would have split it.
 """
 
+import ast
+import configparser
 import json
 import math
 import sys
@@ -75,6 +79,21 @@ def shipped(name: str):
 def model_areas(asset) -> dict:
     return {f["properties"]["zone"]: f["geometry"]["coordinates"]
             for f in asset["features"] if f["properties"].get("role") == "model"}
+
+
+#: The config whose zones the maps are drawn for.
+SCENARIO_CONFIG = "config_NT2026.ini"
+
+
+def scenario_zones(src_files_dir) -> set:
+    """``country_codes`` of the scenario config, the zones a build of it writes."""
+    parser = configparser.ConfigParser(inline_comment_prefixes=None)
+    parser.read(src_files_dir / SCENARIO_CONFIG, encoding="utf-8")
+    return set(ast.literal_eval(parser["inputdata"]["country_codes"]))
+
+
+def holds(geometry, lon: float, lat: float) -> bool:
+    return bool(prep.point_in_polygons(np.array([[lon, lat]]), geometry)[0])
 
 
 class TestSimplificationKeepsARingDrawable:
@@ -258,15 +277,14 @@ class TestLabellingLeavesNoLandBehind:
 class TestTheAssetsCoverEveryAreaTheyName:
     """A zone with no shape is reported, not dropped -- that is the GB lesson."""
 
-    ZONES = {
-        "AT00", "BE00", "CH00", "DE00", "DKE1", "DKW1", "EE00", "ES00",
-        "FI00", "FR00", "LT00", "LV00", "NL00", "NOM1", "NON1", "NOS0",
-        "PL00", "PT00", "SE01", "SE02", "SE03", "SE04", "UK00",
-    }
+    def test_the_crosswalk_names_exactly_the_zones_the_scenario_builds(self, src_files_dir):
+        """A zone added to the config and not here would be drawn nowhere."""
+        assert set(prep.CROSSWALK.values()) == scenario_zones(src_files_dir)
 
-    def test_the_zone_asset_places_every_model_zone(self):
+    def test_the_zone_asset_places_every_zone_the_scenario_builds(self, src_files_dir):
+        zones = scenario_zones(src_files_dir)
         placed = set(model_areas(shipped(prep.ZONE_ASSET_NAME)))
-        assert self.ZONES <= placed, f"no geometry for {sorted(self.ZONES - placed)}"
+        assert zones <= placed, f"no geometry for {sorted(zones - placed)}"
 
     def test_the_country_asset_places_every_model_country(self):
         placed = set(model_areas(shipped(prep.COUNTRY_ASSET_NAME)))
@@ -310,10 +328,10 @@ class TestACountryIsCoveredByItsZones:
             )
 
     def test_a_country_that_needed_no_split_matches_exactly(self):
-        """Only Norway and Sweden are cut on a grid; the other fifteen are not."""
+        """Only Norway, Sweden and Italy are cut on a grid; the other seventeen are not."""
         zones = model_areas(shipped(prep.ZONE_ASSET_NAME))
         countries = model_areas(shipped(prep.COUNTRY_ASSET_NAME))
-        for country in ("FI", "DE", "PL", "FR", "ES", "UK", "DK"):
+        for country in ("FI", "DE", "PL", "FR", "ES", "UK", "DK", "CZ", "IE"):
             covered = sum(polygons_km2(g) for z, g in zones.items() if z[:2] == country)
             assert covered == pytest.approx(polygons_km2(countries[country]), rel=1e-9)
 
@@ -363,10 +381,10 @@ class TestFarFlungTerritoryStaysOffTheMap:
     def test_norway_is_the_mainland_and_not_jan_mayen(self):
         assert prep.COUNTRY_UNITS["NO"] == ("NOR",)
 
-    def test_great_britain_excludes_northern_ireland(self):
-        """PECD carries Northern Ireland separately as UKNI; the model has no such zone."""
-        assert "NIR" not in prep.COUNTRY_UNITS["UK"]
-        assert prep.NEIGHBOUR_UNITS["NIR"] == ("NIR",)
+    def test_the_united_kingdom_includes_northern_ireland(self):
+        """TYNDP 2026 carries Northern Ireland as UKNI, and the scenario folds it into UK00."""
+        assert "NIR" in prep.COUNTRY_UNITS["UK"]
+        assert holds(model_areas(shipped(prep.ZONE_ASSET_NAME))["UK00"], -6.0, 54.6)
 
 
 class TestLandNoZoneClaimsGoesToItsOwnCountry:
@@ -386,3 +404,28 @@ class TestLandNoZoneClaimsGoesToItsOwnCountry:
 
         assert holds_bornholm(zones["DKE1"])
         assert not holds_bornholm(zones["SE04"])
+
+
+class TestItalyIsZonedAsTyndp2026ZonesIt:
+    """Three zones, from the ENTSO-E layer's current Italian zoning.
+
+    The layer's older copy puts Umbria in IT_CNOR. TYNDP 2026 has a Calabria
+    node, which only the current zoning has, and there Umbria is in IT_CSUD --
+    part of ITS0. Read by zone name alone, Umbria lands in both ITCN and ITS0.
+    """
+
+    def test_umbria_is_in_the_south(self):
+        zones = model_areas(shipped(prep.ZONE_ASSET_NAME))
+        perugia = (12.39, 43.11)
+        assert holds(zones["ITS0"], *perugia)
+        assert not holds(zones["ITCN"], *perugia)
+
+    def test_florence_and_milan_keep_their_zones(self):
+        zones = model_areas(shipped(prep.ZONE_ASSET_NAME))
+        assert holds(zones["ITCN"], 11.25, 43.77)
+        assert holds(zones["ITN1"], 9.19, 45.46)
+
+    def test_sicily_and_sardinia_are_in_the_south(self):
+        zones = model_areas(shipped(prep.ZONE_ASSET_NAME))
+        assert holds(zones["ITS0"], 14.0, 37.5)
+        assert holds(zones["ITS0"], 9.0, 40.0)

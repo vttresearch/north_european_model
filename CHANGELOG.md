@@ -333,6 +333,10 @@ not build and why, and has a documentation page of its own.
 - The map assets moved to `tools/maps/`, and `ATTRIBUTION.md` moved to the repository
   root, where it now covers the repository's other data sources too.
   `prepare_zone_geometry.py` no longer writes it.
+- The map assets carry the NationalTrends2026 zones: five in Norway, three in Italy,
+  Czechia, Ireland, and Northern Ireland inside `UK00`. The zone table moved from the
+  TYNDP 2020 transfer workbook into `prepare_zone_geometry.py`, and a test holds it to
+  `config_NT2026.ini`. ObservedTrends' `NOS0` has no shape.
 - `tools/forecast_branch_energy.py`: each forecast branch's energy over its own
   length against the climate years, and the per-hour quantile that gives a stated
   energy.

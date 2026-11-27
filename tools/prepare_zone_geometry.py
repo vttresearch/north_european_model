@@ -19,29 +19,29 @@ outside the ENTSO-E envelope, Copenhagen sits in a hole in the source's own
 DK_2, and Bornholm is inside no Danish zone at all. So the operation is
 assignment and never intersection -- an intersection would delete Copenhagen.
 
-The zone identifiers are read, not invented. The ENTSO-E source spells zones
-``DE_LU``, ``DK_1``, ``NO_1``, ``SE_1``; the model spells the same places
-``DE00``, ``DKW1``, ``NOS0``, ``SE01``. The translation comes from the ``area
-codes`` sheet of ``src_files/data_files/transferdata_TYNDP2020.xlsx``, which is
-tracked and names all of them. Which Natural Earth *map units* make up a country
-is hardcoded instead, in ``COUNTRY_UNITS``: that is a decision rather than data
-that drifts, and every automatic alternative reaches for something else's
-territory -- see the comment there.
+The zones are those of TYNDP 2026 National Trends as this model builds it
+(``docs/tyndp2026-scenario.md``). The ENTSO-E source spells zones ``DE_LU``,
+``DK_1``, ``NO_5``, ``IT_CSUD``; the model spells the same places ``DE00``,
+``DKW1``, ``NOS3``, ``ITS0``, and folds five Italian zones into one. The
+translation is ``CROSSWALK``, and the zone list it has to match is
+``country_codes`` in ``src_files/config_NT2026.ini``; a test holds the two
+together. Which Natural Earth *map units* make up a country is hardcoded too,
+in ``COUNTRY_UNITS``: both are decisions rather than data, and every automatic
+alternative for the map units reaches for something else's territory -- see
+the comment there.
 
-Every zone the crosswalk names is written, not only the ones a scenario happens
-to build, so adding Italy or Portugal to a config later needs no new asset. The
-countries around them are written too, as context to draw in grey, and the
-report tool can switch them off.
+The countries around the model are written too, as context to draw in grey,
+and the report tool can switch them off.
 
 How a zone gets its shape
 -------------------------
-Fourteen of the seventeen model countries have one zone, and that zone is simply
-the country. For Norway, Sweden and Denmark, each Natural Earth land polygon is
-either wholly inside one zone -- in which case it is emitted untouched -- or
-inside none, and goes to the nearest zone of its own country, or it spans zones
-and has to be cut. Exactly two polygons in the whole dataset span: the Norwegian
-and the Swedish mainland. Every Danish island, Gotland, Oland and Lofoten keep
-their source outline exactly.
+Sixteen of the twenty model countries have one zone, and that zone is simply
+the country. For Norway, Sweden, Denmark and Italy, each Natural Earth land
+polygon is either wholly inside one zone -- in which case it is emitted
+untouched -- or inside none, and goes to the nearest zone of its own country,
+or it spans zones and has to be cut. Exactly three polygons in the whole dataset
+span: the Norwegian, the Swedish and the Italian mainland. Every Danish island,
+Gotland, Oland, Lofoten, Sicily and Sardinia keep their source outline exactly.
 
 The cut is the one thing here resolved on a grid. Both sides of a seam are
 traced from the same grid, walking cell edges, so the boundary between two zones
@@ -60,7 +60,7 @@ Which zone a piece of coast really belongs to, where the two sources disagree
 about where the coast is. Land no zone claims goes to the nearest one, which is
 right for Bornholm and is a guess everywhere else it happens.
 
-Where exactly the divider inside Norway and inside Sweden runs. It is the
+Where exactly the dividers inside Norway, Sweden and Italy run. Each is the
 ENTSO-E line resampled onto a 0.02 degree grid, not a surveyed boundary, so it
 is accurate to about a grid cell -- enough to draw at 39 pixels to the degree,
 not enough to measure with.
@@ -73,8 +73,7 @@ figure the tool prints is measured before simplification.
 
 Usage:
     python tools/prepare_zone_geometry.py [--natural-earth FILE] [--source FILE]
-        [--crosswalk FILE] [--out-dir DIR] [--tolerance DEG] [--min-ring DEG]
-        [--split-resolution DEG]
+        [--out-dir DIR] [--tolerance DEG] [--min-ring DEG] [--split-resolution DEG]
 
 The Natural Earth file is ``ne_50m_admin_0_map_units`` from
 https://github.com/nvkelso/natural-earth-vector (the geojson/ folder). The
@@ -95,20 +94,15 @@ from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 
 import numpy as np
-import pandas as pd
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
 DEFAULT_NATURAL_EARTH = _REPO_ROOT / "example_maps" / "ne_50m_admin_0_map_units.geojson"
 DEFAULT_SOURCE = _REPO_ROOT / "example_maps" / "entsoe_shp" / "entsoe_bid.geojson"
-DEFAULT_CROSSWALK = _REPO_ROOT / "src_files" / "data_files" / "transferdata_TYNDP2020.xlsx"
 
 DEFAULT_OUT_DIR = _REPO_ROOT / "tools" / "maps"
 COUNTRY_ASSET_NAME = "country_shapes.geojson"
 ZONE_ASSET_NAME = "zone_shapes.geojson"
-
-CROSSWALK_SHEET = "area codes"
-CROSSWALK_HEADER = "transparency platform"
 
 #: Coordinates are degrees, and the figure is about 39 px per degree at the
 #: report's width and dpi, so a 0.05 degree tolerance moves a boundary by about
@@ -122,33 +116,89 @@ DEFAULT_MIN_RING = 0.1
 #: Three decimals is about 100 m. The tolerance above is already far coarser.
 COORD_DECIMALS = 3
 
-#: Grid step for the two landmasses that span zones. Half the tolerance above,
+#: Grid step for the three landmasses that span zones. Half the tolerance above,
 #: so the staircase it leaves is finer than the simplification that follows it
 #: and about half a pixel in the report.
 DEFAULT_SPLIT_STEP = 0.02
 
+#: ENTSO-E bidding zone to model zone, for TYNDP 2026 National Trends as this
+#: model builds it: the fold table in ``docs/tyndp2026-scenario.md``, "Scenario
+#: years and zones". The zone list is ``country_codes`` in
+#: ``src_files/config_NT2026.ini``, and a test holds this table to it.
+#:
+#: ``GB`` and ``IE`` have no feature in the ENTSO-E layer. A country of one zone
+#: takes its whole land and needs none; were either ever split, the missing
+#: shapes would be reported.
+CROSSWALK: Dict[str, str] = {
+    "AT": "AT00",
+    "BE": "BE00",
+    "CH": "CH00",
+    "CZ": "CZ00",
+    "DE_LU": "DE00",
+    "DK_1": "DKW1",
+    "DK_2": "DKE1",
+    "EE": "EE00",
+    "ES": "ES00",
+    "FI": "FI00",
+    "FR": "FR00",
+    "GB": "UK00",
+    "IE": "IE00",
+    "IT_NORD": "ITN1",
+    "IT_CNOR": "ITCN",
+    "IT_CSUD": "ITS0",
+    "IT_SUD": "ITS0",
+    "IT_CALA": "ITS0",
+    "IT_SICI": "ITS0",
+    "IT_SARD": "ITS0",
+    "LT": "LT00",
+    "LV": "LV00",
+    "NL": "NL00",
+    "NO_1": "NOS1",
+    "NO_2": "NOS2",
+    "NO_5": "NOS3",
+    "NO_3": "NOM1",
+    "NO_4": "NON1",
+    "PL": "PL00",
+    "PT": "PT00",
+    "SE_1": "SE01",
+    "SE_2": "SE02",
+    "SE_3": "SE03",
+    "SE_4": "SE04",
+}
+
+#: The ENTSO-E layer carries Italy's zones twice under the same zone names: as
+#: they are, and as they were until the end of 2020, in layers named with this
+#: suffix. The older ``IT_CNOR`` still holds Umbria, which the newer puts in
+#: ``IT_CSUD``. TYNDP 2026 has a Calabria node, ``ITCA``, which only the newer
+#: zoning has, so the older layers are skipped.
+SUPERSEDED_LAYER_SUFFIX = "_2020"
+
 #: Which Natural Earth map units make up each model country, by ``SU_A3``.
 #:
-#: Hardcoded on purpose, and the one table in this file that is. Which map units
-#: make up Germany is a decision, not data that drifts, and the alternatives all
-#: reach for something else's territory: ``ISO_A2_EH == "ES"`` brings the Canary
-#: Islands, ``"PT"`` the Azores at 31 W, ``"NO"`` Jan Mayen at 9 W;
-#: ``ADM0_A3 == "FRA"`` brings French Guiana and ``"NOR"`` brings Svalbard. The
-#: maps autoscale, so any one of them silently shrinks Europe. Zone *names* do
-#: drift, and those stay data-driven -- see ``read_crosswalk``.
+#: Hardcoded on purpose. Which map units make up Germany is a decision, not data
+#: that drifts, and the alternatives all reach for something else's territory:
+#: ``ISO_A2_EH == "ES"`` brings the Canary Islands, ``"PT"`` the Azores at 31 W,
+#: ``"NO"`` Jan Mayen at 9 W; ``ADM0_A3 == "FRA"`` brings French Guiana and
+#: ``"NOR"`` brings Svalbard. The maps autoscale, so any one of them silently
+#: shrinks Europe.
 #:
-#: UK00 is Great Britain, without Northern Ireland: PECD carries that separately
-#: as UKNI and the model does not build it.
+#: UK00 is Great Britain and Northern Ireland: TYNDP 2026 carries Northern
+#: Ireland as ``UKNI``, and the scenario folds it into UK00. San Marino and the
+#: Vatican are holes in Natural Earth's Italy and lie inside Italy's bidding
+#: zones, so they are dissolved into it, as Luxembourg is into Germany.
 COUNTRY_UNITS: Dict[str, Tuple[str, ...]] = {
     "AT": ("AUT",),
     "BE": ("BFR", "BWR", "BCR"),
     "CH": ("CHE",),
+    "CZ": ("CZE",),
     "DE": ("DEU", "LUX"),
     "DK": ("DNK",),
     "EE": ("EST",),
     "ES": ("ESP",),
     "FI": ("FIN",),
     "FR": ("FXX",),
+    "IE": ("IRL",),
+    "IT": ("ITA", "SMR", "VAT"),
     "LT": ("LTU",),
     "LV": ("LVA",),
     "NL": ("NLD",),
@@ -156,22 +206,16 @@ COUNTRY_UNITS: Dict[str, Tuple[str, ...]] = {
     "PL": ("POL",),
     "PT": ("PRX",),
     "SE": ("SWE",),
-    "UK": ("ENG", "SCT", "WLS"),
+    "UK": ("ENG", "SCT", "WLS", "NIR"),
 }
 
-#: The ring of countries drawn in grey around the modelled ones. The set is the
-#: one the ENTSO-E layer carries beyond the model's own zones, plus Ireland and
-#: Northern Ireland -- without those two, Great Britain sits in an empty sea and
-#: reads as though the model stopped at the coast.
+#: The ring of countries drawn in grey around the modelled ones: the ones the
+#: ENTSO-E layer carries beyond the model's own zones.
 NEIGHBOUR_UNITS: Dict[str, Tuple[str, ...]] = {
     "BG": ("BGR",),
-    "CZ": ("CZE",),
     "GR": ("GRC",),
     "HR": ("HRV",),
     "HU": ("HUN",),
-    "IE": ("IRL",),
-    "IT": ("ITA",),
-    "NIR": ("NIR",),
     "RO": ("ROU",),
     "RS": ("SRS", "SRV"),
     "SI": ("SVN",),
@@ -184,37 +228,6 @@ NEIGHBOUR_UNITS: Dict[str, Tuple[str, ...]] = {
 #: and cannot be excluded by unit at all. The window is the extent of the map the
 #: report already draws, with a margin: Ireland reaches 10.4 W and Crete 34.9 N.
 KEEP_BBOX = (-11.0, 34.0, 33.0, 72.0)
-
-
-def read_crosswalk(path: Path) -> Dict[str, str]:
-    """``{'DE_LU': 'DE00', 'NO_1': 'NOS0', ...}`` from the tracked sheet.
-
-    The sheet is a block floating in an otherwise empty grid -- the header sits
-    several rows down and its two columns are unnamed -- so the pair is found by
-    looking for the header text rather than by position.
-    """
-    frame = pd.read_excel(path, sheet_name=CROSSWALK_SHEET, header=None)
-    left = start = None
-    for row in range(len(frame)):
-        for col in range(frame.shape[1] - 1):
-            if str(frame.iat[row, col]).strip().lower() == CROSSWALK_HEADER:
-                left, start = col, row + 1
-                break
-        if left is not None:
-            break
-    if left is None:
-        raise ValueError(
-            f"{path.name}: no {CROSSWALK_HEADER!r} header in sheet {CROSSWALK_SHEET!r}"
-        )
-
-    mapping: Dict[str, str] = {}
-    for row in range(start, len(frame)):
-        source = frame.iat[row, left]
-        model = frame.iat[row, left + 1]
-        if pd.isna(source) or pd.isna(model):
-            continue
-        mapping[str(source).strip()] = str(model).strip()
-    return mapping
 
 
 def douglas_peucker(
@@ -333,9 +346,10 @@ def load_map_units(path: Path, wanted: Sequence[str]) -> Tuple[Dict[str, List], 
 def units_for(units: Dict[str, List], wanted: Sequence[str]) -> List:
     """One area's Natural Earth polygons, dissolved into a single outline.
 
-    Four of the seventeen model countries are more than one map unit -- Germany
-    is Germany and Luxembourg, the United Kingdom three, Belgium three regions
-    with Brussels held as a hole inside Flanders. Drawn undissolved they show a
+    Four of the twenty model countries are more than one map unit -- Germany
+    is Germany and Luxembourg, the United Kingdom four, Belgium three regions
+    with Brussels held as a hole inside Flanders, Italy three with San Marino
+    and the Vatican held as holes. Drawn undissolved they show a
     white hairline along a border the model does not have.
     """
     polygons = [polygon for unit in wanted for polygon in units.get(unit, [])]
@@ -756,9 +770,10 @@ def split_polygon_by_zone(
     """One land polygon cut into the zones that share it.
 
     The only part of this file resolved on a grid rather than exactly, and it
-    runs for exactly two polygons in the whole dataset: the Norwegian and the
-    Swedish mainland. Everything else -- every Danish island, Gotland, Oland,
-    Lofoten -- keeps its Natural Earth outline untouched.
+    runs for exactly three polygons in the whole dataset: the Norwegian, the
+    Swedish and the Italian mainland. Everything else -- every Danish island,
+    Gotland, Oland, Lofoten, Sicily, Sardinia -- keeps its Natural Earth
+    outline untouched.
     """
     xs = [point[0] for ring in polygon for point in ring]
     ys = [point[1] for ring in polygon for point in ring]
@@ -795,8 +810,6 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE,
                         help="ENTSO-E bidding zone GeoJSON, which says only which zone "
                              "a piece of land belongs to")
-    parser.add_argument("--crosswalk", type=Path, default=DEFAULT_CROSSWALK,
-                        help="workbook carrying the 'area codes' sheet")
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR,
                         help="where to write both assets")
     parser.add_argument("--tolerance", type=float, default=DEFAULT_TOLERANCE,
@@ -804,7 +817,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--min-ring", type=float, default=DEFAULT_MIN_RING,
                         help=f"drop rings smaller than this in degrees (default {DEFAULT_MIN_RING})")
     parser.add_argument("--split-resolution", type=float, default=DEFAULT_SPLIT_STEP,
-                        help="grid step in degrees for the two landmasses that span "
+                        help="grid step in degrees for the three landmasses that span "
                              f"zones (default {DEFAULT_SPLIT_STEP})")
     return parser
 
@@ -866,7 +879,6 @@ def main(argv=None) -> int:
          "Pass --natural-earth with ne_50m_admin_0_map_units.geojson; see the module docstring."),
         ("ENTSO-E bidding zones", args.source,
          "Pass --source, or put the Mopo ENTSO-E extract in example_maps/."),
-        ("Crosswalk workbook", args.crosswalk, ""),
     ):
         if not path.exists():
             print(f"{label} not found: {path}")
@@ -874,11 +886,7 @@ def main(argv=None) -> int:
                 print(hint)
             return 1
 
-    try:
-        crosswalk = read_crosswalk(args.crosswalk)
-    except Exception as error:                    # noqa: BLE001 -- reported, not raised
-        print(f"Could not read the crosswalk: {error}")
-        return 1
+    crosswalk = CROSSWALK
 
     wanted = ([unit for units_ in COUNTRY_UNITS.values() for unit in units_]
               + [unit for units_ in NEIGHBOUR_UNITS.values() for unit in units_])
@@ -887,7 +895,10 @@ def main(argv=None) -> int:
     source = json.loads(args.source.read_text(encoding="utf-8"))
     zone_parts: Dict[str, List] = {}
     for feature in source.get("features", []):
-        name = str(feature["properties"].get("zoneName", "")).strip()
+        properties = feature["properties"]
+        if str(properties.get("layer", "")).strip().endswith(SUPERSEDED_LAYER_SUFFIX):
+            continue
+        name = str(properties.get("zoneName", "")).strip()
         target = crosswalk.get(name)
         if target:
             zone_parts.setdefault(target, []).extend(as_multipolygon(feature["geometry"]))
@@ -918,9 +929,10 @@ def main(argv=None) -> int:
             notes.append(f"{country}: the crosswalk names no zone for it")
             continue
 
-        # Great Britain is the case the other way round: the crosswalk names
-        # UK00 and the ENTSO-E layer has no feature for it, which is fine while
-        # the country has only one zone and would be reported if it did not.
+        # Great Britain and Ireland are the case the other way round: the
+        # crosswalk names UK00 and IE00 and the ENTSO-E layer has no feature for
+        # either, which is fine while each has only one zone and would be
+        # reported if it did not.
         parts = {zone: zone_parts[zone] for zone in zones if zone in zone_parts}
         if len(parts) < len(zones):
             notes.append(f"{country}: the ENTSO-E layer has no shape for "
