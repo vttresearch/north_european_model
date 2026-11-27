@@ -217,7 +217,8 @@ column is reported by file and sheet rather than silently ignored. See
 and [The source data phase](source-data.md#columns-nothing-reads).
 
 What closed it, kept because it says what "clean" looks like: **every column on
-every prefix-matching sheet the four shipped configs name is recognised**. The
+every prefix-matching sheet the Observed Trends and TYNDP 2024 configs name is
+recognised**. The
 only unread ones found were four in `unittypedata_compilation.xlsx`, disabled by
 renaming them `disabled-maxRampUp` and so on; they are marked `##` now, which is
 what the builder can see. Two of them, `rampUpCost` and `rampDownCost`, are live
@@ -258,7 +259,8 @@ changes.
 
 ### A `remove` that removes nothing cannot be verified
 
-Dozens of `remove` rows on each shipped config match no earlier row, and every
+Dozens of `remove` rows on each Observed Trends and TYNDP 2024 config match no earlier
+row, and every
 one is deliberate — removing offshore wind from
 landlocked countries by writing the row for every country and letting it miss.
 A misspelled `remove` looks exactly the same and nothing in the sheet

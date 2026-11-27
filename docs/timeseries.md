@@ -13,8 +13,8 @@ has its own page, and those pages come and go as the data sources do.
   the hours, cutting climate windows, building forecast branches, writing GDX and
   telling GAMS about it all happen once, in shared code, identically for every
   source.
-- **A climate year is a weather year, not a scenario year.** The shipped configs
-  build 1982–2016: thirty-five versions of the same scenario year, each with a
+- **A climate year is a weather year, not a scenario year.** A config that builds
+  1982–2016 builds thirty-five versions of the same scenario year, each with a
   different year's weather. A Backbone run uses one of them at a time.
 - **Forecast branches are the climate, counted in energy.** `f01` gives every
   series its mean energy in a typical year's shape; `f02`, `f03`, … a stated low or
@@ -141,9 +141,9 @@ not be one window. The per-source settings sit inside that source's own
 `timeseries_specs` entry instead, and the comment block above it documents every
 field.
 
-`climate_data` picks the weather years — `1982-2016` in every shipped config, and
-that is also the range the current sources cover. Each becomes its own GDX, and
-Backbone reads one per run.
+`climate_data` picks the weather years. `1982-2016` is the range the history sources
+cover together; `config_NT2026.ini` builds one of TYNDP 2026's weather scenarios,
+under the label 1982. Each year becomes its own GDX, and Backbone reads one per run.
 
 A window need not be a calendar year:
 

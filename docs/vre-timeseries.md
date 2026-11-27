@@ -40,7 +40,8 @@ The same processor reads solar thermal power for the TYNDP 2026 scenario, flow
 plant without storage.
 
 A folder holds one download and is named for it,
-`<PECD version>-<main technology>-<sub technology>`. The shipped configs read
+`<PECD version>-<main technology>-<sub technology>`. The Observed Trends and TYNDP 2024
+configs read
 `src_files/timeseries/PECD41-PV-single`, `PECD41-onshore-current` and
 `PECD41-offshore-future21`: PECD 4.1's one solar type, its existing onshore fleet
 (technology 30) and a future offshore turbine (technology 21), 40 files each, one
@@ -219,7 +220,7 @@ unit on that node can never generate for the whole run — downstream that is
 indistinguishable from a unit nobody asked for. So the build names what it built
 and what it did not.
 
-On the shipped configuration, PV and onshore build all 22 codes. Offshore builds
+On the Observed Trends and TYNDP 2024 configs, PV and onshore build all 22 codes. Offshore builds
 20: **AT00 and CH00 have no offshore column**, which is correct — and neither has
 an offshore unit, so neither is built or mentioned.
 

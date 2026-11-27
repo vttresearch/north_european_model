@@ -38,7 +38,7 @@ model.
   plan's weekly levels: see *A planned year* below.
 - **A run that finishes is not a run to trust.** Exit code, then `warnings.log`,
   then the solve status, then the dummies.
-- **The `run-*.cmd` files are the by-hand route.** Quick, and strictly one at a time.
+- **A `run-*.cmd` file of your own is the by-hand route.** Quick, and strictly one at a time.
 
 ## Schedule runs and investment runs
 
@@ -416,12 +416,12 @@ what splits them per solve.
 
 ## The `run-*.cmd` files
 
-Four scenario scripts are shared; any other `run-*.cmd` at the root is somebody's
-own and stays on their machine. They call `gams` directly and are the quick route
-for a run you are watching — **one at a time**, because they all share one input
-folder per scenario and one `results/` folder. They end in a bare `cmd` so the log
-can be read afterwards, which also means they hang forever under a script. Use
-`run_model.py` for anything unattended.
+A `run-*.cmd` at the root is somebody's own and stays on their machine; none is
+shared. Such a script calls `gams` directly and is the quick route for a run you are
+watching — **one at a time**, because two of them on one scenario share its input
+folder and one `results/` folder. One that ends in a bare `cmd`, so that the log can
+be read afterwards, hangs forever under a script. Use `run_model.py` for anything
+unattended.
 
 ## What the Backbone checkout above adds
 

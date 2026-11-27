@@ -112,10 +112,12 @@ Contact the authors.
 Pages in [docs/](docs/). Add a new page here as well as in the folder, or nothing
 links to it.
 
-Several pages take their examples and their measured sizes and times from the Observed
-Trends scenario: `config_OT2030.ini`, `ObservedTrends.xlsx`, `input_ObservedTrends_2030`.
-That scenario is not part of the repository. The mechanisms those pages show are the
-same for the configs that are; the numbers are that scenario's.
+Several pages take their examples and their measured sizes and times from two scenarios
+that are not part of the repository: Observed Trends (`config_OT2030.ini`,
+`ObservedTrends.xlsx`, `input_ObservedTrends_2030`) and TYNDP 2024 National Trends
+(`config_NT2030.ini`, `config_NT2040.ini`, `TYNDP-2024_National_Trends.xlsx`). The
+mechanisms those pages show are the same for the config that is; the numbers are those
+scenarios'.
 
 - [Source workbook conventions](docs/source-workbook-conventions.md) — how the builder
   reads the Excel files in `src_files/data_files/`: marking rows and columns as not
@@ -337,7 +339,11 @@ pip install gamsapi[transfer]==xx.y.z
 
 [Back to top](#North-European-energy-system-model)
 
-The North European model has some time series source files that are too large to be shared in this repository. The following time series should be prepared:
+The North European model has some time series source files that are too large to be shared in this repository.
+
+The shared config, `config_NT2026.ini`, reads time series made from the TYNDP 2026 package. They are not in the repository yet; [The TYNDP 2026 scenario](docs/tyndp2026-scenario.md#building-and-running) names them.
+
+A config of your own that uses the `elec_demand_TYNDP2024` or the `VRE_PECD` processor needs these:
 * **Electricity demand profiles**
 	* Download [Demand-Profiles.zip](https://2024-data.entsos-tyndp-scenarios.eu/files/scenarios-inputs/Demand-Profiles.zip) from ENTSO-E TYNDP 2024 scenarios. If the link is broken, try "demand profiles" from https://2024.entsos-tyndp-scenarios.eu/download/.
 	* Extract the following two files from the zip:
@@ -365,7 +371,7 @@ The North European model has some time series source files that are too large to
 			* Technological specification - offshore wind turbine - 21, a future turbine. Technology 20, the existing fleet, has values only in zones that had a park in 2020.
 			* Spatial resolution - Region aggregated timeseries - PEOF (Pan-European Offshore Zones)
 		* Note: max 20 years can be downloaded at once. The full dataset (PV, onshore, offshore from 1982 to 2016) needs 6 downloads. Other time series limit the years to 1982-2016.
-	* A folder holds one download and is named for it, `<PECD version>-<main technology>-<sub technology>`. The shipped configs read PECD version - Deprecated (PECD4.1) from three folders in `c:/backbone/north_european_model/src_files/timeseries/`: `PECD41-PV-single` (PECD 4.1 has one solar type), `PECD41-onshore-current` (technology 30) and `PECD41-offshore-future21` (technology 21).
+	* A folder holds one download and is named for it, `<PECD version>-<main technology>-<sub technology>`, in `c:/backbone/north_european_model/src_files/timeseries/`. For PECD version - Deprecated (PECD4.1) that is three folders: `PECD41-PV-single` (PECD 4.1 has one solar type), `PECD41-onshore-current` (technology 30) and `PECD41-offshore-future21` (technology 21).
 	* Copy the timeseries csv files to these folders.
 	* The scripts in `copernicusAPI/` fetch PECD 4.2 with one command instead, into folders named the same way; see `copernicusAPI/README.md`. A config reads the folder its `input_sub_folder` names.
 
@@ -438,7 +444,7 @@ Inputs are build with a python script which is easiest to run with Miniforge han
  * Open the installed Miniforge Prompt (e.g. type `miniforge` to Windows search bar), 
  * In Miniforge Prompt, go to the model folder e.g. `c:\backbone\north_european_model\` by typing two commands: `c:` and then `cd c:\backbone\north_european_model`
  * In Miniforge Prompt, activate the `northEuropeanModel` environment by typing `conda activate northEuropeanModel`.
- * In Miniforge Prompt, run `build_input_data.py` by typing (`python build_input_data.py src_files config_NT2030.ini`).
+ * In Miniforge Prompt, run `build_input_data.py` by typing (`python build_input_data.py src_files config_NT2026.ini`).
 
 
 Once it finishes, read what you built by typing
@@ -448,9 +454,7 @@ carrier reaches, capacity and demand by country, storage, interconnection, and w
 35 weather years do to the numbers. It only reads the build; everything it writes goes
 into that one subfolder, which it overwrites on every run.
 
-At the time of writing, the created "National Trends" takes about 500 Mb, is generated in ~7 minutes, and has ~300 files. Writing some larger sets of GDX files might take up to 60 seconds and the code might seem stuck for those periods, but should eventually proceed.
-
-The `config_NT2030.ini` writes output files to **'backbone\north_european_model\input_National Trends_2030\'** folder. 
+`config_NT2026.ini` has two builds, and the command writes both in about half a minute: **'backbone\north_european_model\input_tyndp2026_NationalTrends2026_2030\'** and the same name with `_ev-timeseries` at its end, about 80 Mb and 70 Mb, some 50 files each. A config with more climate years writes more: each time series is one GDX file per climate year, and a large set of them can take up to 60 seconds, during which the code might seem stuck.
 
 
 You can run Backbone either directly from the created output folder or by copying these files to **backbone\input**, see instructions from [Running Backbone](#running-backbone).
@@ -458,9 +462,24 @@ You can run Backbone either directly from the created output folder or by copyin
 
 ### Choosing VRE processor
 
-Current config files use PECD timeseries through the `VRE_PECD` processor. It is not recommended to edit config files stored in GIT, but instead take a copy, rename it, and edit your own file.
+`config_NT2026.ini` reads TYNDP 2026's own wind and solar series through the `VRE_TYNDP2026` processor. PECD downloads are read by the `VRE_PECD` processor. It is not recommended to edit config files stored in GIT, but instead take a copy, rename it, and edit your own file.
 
-Timeseries processors are selected and configured in the `timeseries_specs = {}` dictionary in config files. The configuration for onshore wind in `config_NT2030.ini` looks like this:
+Timeseries processors are selected and configured in the `timeseries_specs = {}` dictionary in config files. The configuration for onshore wind in `config_NT2026.ini` looks like this:
+
+	'wind_onshore': {
+		'processor_name': 'VRE_TYNDP2026',
+		'bb_parameter': 'ts_cf',
+		'bb_parameter_dimensions': ['flow', 'node', 'f', 't'],
+		'custom_column_value': {'flow': 'onshore'},
+		'gdx_name_suffix': 'wind_onshore',
+		'rounding_precision': 5,
+		'cutoff_below': 0.01,
+		'input_sub_folder': 'TYNDP2026-onshore-fleet/',   # folder, not file
+		'attached_grid': 'elec',
+		'weather_scenario': 'WS003',
+	},
+
+and the same series from a PECD download:
 
 	'wind_onshore': {
 		'processor_name': 'VRE_PECD',
@@ -473,7 +492,7 @@ Timeseries processors are selected and configured in the `timeseries_specs = {}`
 		'attached_grid': 'elec',
 	},
 
-The keys each spec accepts are documented in the comment block above `timeseries_specs` in any shipped config file.
+The keys each spec accepts are documented in the comment block above `timeseries_specs` in the shared config file.
 
 **The older `VRE_MAF2019` processor has been removed.** A config still naming it will fail to load that processor and write no timeseries for it. Switch the spec to `VRE_PECD` as above; its `PECD-MAF2019-wide-*.csv` inputs are no longer read by anything.
 
@@ -506,8 +525,7 @@ Users can create their own config files and store them locally. Editing any of t
 Python functions to build input data is called with syntax `python build_input_data.py <input_folder> <config_file_name>` where
  * `input_folder` is the directory for Excel data, large timeseries files, and GAMS file templates. In the repository, the default folder is `src_files`.
  * `config_file_name` is a list of instruction to generate the data for the scenario. The repository currently shares following config files:
-    * `config_NT2025.ini` for the **National Trends** scenario.
-	* `config_test.ini` for faster testing of the model.
+    * `config_NT2026.ini` for the TYNDP 2026 **National Trends+** scenario, scenario year 2030: [The TYNDP 2026 scenario](docs/tyndp2026-scenario.md).
 	* H2 heavy will be added soon.
 
 Processed input files are written to `c:\Backbone\north_european_model\<output_folder>`, where the output folder name is a combination of `<output_folder_prefix>_<scenario>_<year>_<build>`, defined in the called config file. A build is an entry of the config's `variants`, which chooses between versions of the source data; the build `''` adds no suffix, and `--variant <build>` builds only that one. See [Variants](docs/variants.md).
@@ -541,7 +559,7 @@ See the full list of available command line parameters from Backbone's [document
 ### Examples
 
 Working command line options for `backbone.gms` would be, for example:
-* running the model directly from <output_folder>, full year, climate year 1995: `--input_dir=".\north_european_model\input_tyndp2024_NationalTrends_2030" --input_file_excel=inputData.xlsx --climateYear=1995`
+* running the model directly from <output_folder>, full year, climate year 1995: `--input_dir=".\north_european_model\<output_folder>" --input_file_excel=inputData.xlsx --climateYear=1995`
 * Running the model from `.\backbone\input` with all default assumptions: `--input_file_excel=inputData.xlsx`
 * running the selected climate year, 1 week test: `--input_file_excel=inputData.xlsx --modelledDays=7 --climateYear=1995`
 
@@ -568,7 +586,7 @@ directly, or go through `conda run -n northEuropeanModel python ...`. Both the b
 the tests work that way:
 
 ```
-<path to northEuropeanModel>\python.exe build_input_data.py src_files config_NT2030.ini
+<path to northEuropeanModel>\python.exe build_input_data.py src_files config_NT2026.ini
 <path to northEuropeanModel>\python.exe -m pytest
 ```
 
@@ -579,19 +597,19 @@ that merely finished, and what the Backbone checkout above already covers.
 
 ```
 python run_model.py --list
-python run_model.py input_tyndp2024_NationalTrends_2030 --year 2012 --days 1
+python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 7
 ```
 
 It runs the model through that checkout, which owns GAMS, the solver and the per-run
-isolation; nothing here assembles a `gams` command line of its own. The `run-*.cmd`
-files stay the quick by-hand route, **one at a time** — they end with a `cmd` line that
-opens an interactive shell, which is convenient by hand and a hang that never ends under
-a script.
+isolation; nothing here assembles a `gams` command line of its own. A `run-*.cmd` file of
+your own, calling `gams` directly, stays the quick by-hand route, **one at a time** — one
+that ends with a `cmd` line opens an interactive shell, which is convenient by hand and a
+hang that never ends under a script.
 
-**The check worth automating.** A one-day run is the cheapest thing that proves the whole
-chain end to end — a build, then `python run_model.py <input folder> --year <climate year>
---days 1`. From cold the two take about ten minutes together; with the build cache warm
-the build alone is about two minutes and the solve about twenty seconds. It needs the
+**The check worth automating.** A one-week run is the cheapest thing that proves the whole
+chain end to end — a build, then `python run_model.py input_tyndp2026_NationalTrends2026_2030
+--year 1982 --days 7`. The config solves a week at a time, so that is one solve. The build
+takes about half a minute and the run under a minute. It needs the
 [time series downloaded earlier](#downloading-required-time-series-files) to be in place;
 nothing in the pipeline can produce those.
 

@@ -2,7 +2,7 @@
 
 Hourly `ts_influx` for the `elec` grid, built by `elec_demand_TYNDP2024` by
 scaling a TYNDP 2024 demand profile to each node's annual energy. One profile per
-country, 35 climate years in every shipped config, negative MWh/h.
+country, 35 climate years in the Observed Trends and TYNDP 2024 configs, negative MWh/h.
 
 This describes what the build does **today**, with the TYNDP 2024 workbook it
 reads today. The choice of source, and the decision to use only its 2030 sheets,
@@ -109,8 +109,9 @@ the cache so the new country is actually read.
 
 **Climate years.** Coverage is **ragged, per country and per workbook**. In the
 2030 workbook most countries run 1982–2019 while AT00, ES00, FR00 and SE01–SE04
-stop at 2016; the 2040 workbook disagrees about which. `climate_data = 1982-2016`
-in every shipped config is exactly the intersection.
+stop at 2016; the 2040 workbook disagrees about which. `climate_data = 1982-2016`,
+which the Observed Trends and TYNDP 2024 configs use, is exactly the
+intersection.
 
 That raggedness is data, not a defect, so it is judged only against what a run
 asks for. A country missing 2017 is nothing to a 1982–2016 build. A country
@@ -277,9 +278,8 @@ to defend. Any of them would be worth revisiting given a better source.
 
 ## Where the electricity demand timeseries is defined
 
-- `src_files/data_files/demanddata_elec_own_projection.xlsx` — `demanddata_elec`
-  (annual energy per node and scenario year). `TYNDP-2024_National_Trends.xlsx`
-  supplies the same for the National Trends configs.
+- The workbooks a config lists as `demanddata_files` — a `demanddata` sheet with the
+  annual energy per node and scenario year.
 - `src_files/timeseries/elec_2030_National_Trends.xlsx` — the hourly profiles, one
   sheet per zone, downloaded separately (see the README). `elec_2040_...` may sit
   beside it and is not read.

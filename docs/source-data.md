@@ -145,7 +145,8 @@ wins unless the row's `method` says otherwise. The order that decides "last" has
 two levels, and only the first is visible in the config:
 
 1. **the order the config lists the files** — this is the intended lever, and
-   the three-tier layering the shipped configs use depends on it: a pan-European
+   the three-tier layering the Observed Trends and TYNDP 2024 configs use depends on
+   it: a pan-European
    base workbook, then single-topic overlays, then country overlays last;
 2. **the order the sheets sit in the workbook** — Excel tab order, for the
    sheets one file contributes to one data type.
@@ -193,7 +194,7 @@ is broken.
 ## Removing something that is not there
 
 `method = remove` deletes the record a key already has. A `remove` row whose key
-matches nothing does nothing, and **that is not an error** — the shipped configs
+matches nothing does nothing, and **that is not an error** — the Observed Trends and TYNDP 2024 configs
 run dozens of them, every one deliberate. `ObservedTrends.xlsx` removes offshore
 wind from landlocked countries by writing a `remove` row for every country and
 letting it miss the ones that never had any, which is a reasonable way to write
@@ -223,7 +224,7 @@ node cannot be represented as it stands, and silently converting it into a
 different unit would be a worse answer than removing it.
 
 The build says how many units went, and the count is exact: what the merged
-table would have held, minus what it holds. Measured on the shipped configs:
+table would have held, minus what it holds. Measured on the Observed Trends and TYNDP 2024 configs:
 
 | Config | Units removed |
 |---|---|
@@ -277,8 +278,8 @@ own working material and should say so with `##`, or it names a real Backbone
 parameter this build does not write yet. See
 [Identified gaps](identified-gaps.md) for that last list.
 
-Silent on every sheet the four shipped configs name, and a test sweeps them to
-keep it that way. The workbooks in `src_files/data_files/` that no config lists
+Silent on every sheet a shared config names, and a test sweeps them to keep it
+that way. The workbooks in `src_files/data_files/` that no config lists
 are a different matter: their columns genuinely are unread, and listing one of
 them will say so. [Identified gaps](identified-gaps.md) names which ones those
 currently are.

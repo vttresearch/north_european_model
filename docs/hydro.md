@@ -118,7 +118,7 @@ checked against that inflow rather than against a newer vintage.
 
 **It overwrites whatever sits beneath it, and external capacity vintages are
 cross-checks rather than sources.** Under `config_OT2030` it is the only workbook
-carrying hydro at all — `ObservedTrends.xlsx` has no hydro rows. Under the NT
+carrying hydro at all — `ObservedTrends.xlsx` has no hydro rows. Under the TYNDP 2024
 configs it overwrites `TYNDP-2024_National_Trends.xlsx`, and both builds come out
 with the same 53 hydro units and 38 hydro nodes.
 
@@ -217,7 +217,7 @@ Before the gate, `hydro_inflow_MAF2019` built the cross product of every country
 code and every hydro type and then reported on all of it: 37 lines about 35 nodes
 that do not exist, burying the two that do. It now names what it built, and the
 only nodes it reports are the ones the model has and the source cannot fill —
-`CH00_psOpen` and `FR00_psOpen` on the shipped configuration.
+`CH00_psOpen` and `FR00_psOpen` in an Observed Trends or a TYNDP 2024 build.
 
 ## What is not built, and why
 
@@ -623,8 +623,8 @@ obviously flat one.
 - `src_files/data_files/hydropower-compilation.xlsx` — `nodedata` (reservoir sizes,
   start shares, spill, balance penalties) and `unitdata` (turbining and pumping power, ramps,
   availability, and minimum generation). The only source of hydro
-  under `config_OT2030`; listed after `TYNDP-2024_National_Trends.xlsx` under the NT
-  configs, so its rows win there.
+  under `config_OT2030`; listed after `TYNDP-2024_National_Trends.xlsx` under the
+  TYNDP 2024 configs, so its rows win there.
 - `build_input_summary.py`, section Hydro — whether the fleet matches the water, and
   whether each storage node can carry its minimum and pass its inflow, read from a folder a
   build produced.

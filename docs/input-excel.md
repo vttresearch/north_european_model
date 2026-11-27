@@ -102,7 +102,7 @@ built:
 All three matter. Zero capacity alone is not redundant — a unit Backbone is
 allowed to invest in is meaningful with no capacity today, which is the whole
 point of an investment run. The build reports the count and names the first few;
-on Observed Trends 2030 it drops 4 units, on National Trends 2040 it drops 6.
+on Observed Trends 2030 it drops 4 units, on TYNDP 2024 National Trends 2040 it drops 6.
 
 Dropping is the intended way to switch a unit off for a scenario: give it zero
 capacity and no investment path in the source workbook, and it leaves the model
