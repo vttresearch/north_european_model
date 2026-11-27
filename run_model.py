@@ -99,27 +99,26 @@ difference from the `run-*.cmd` files, which hardcode one.
 
 THREADS, PARALLEL RUNS AND THE PERFORMANCE CORES
 
-Schedule and investment runs are run differently; the init file decides which a
-run is. The input folder's `1_options.gms` gives the solver one thread, which wins
-in schedule runs only: dual simplex, which uses one core, finishes every daily
-solve. So a schedule run's speed is in running several input folders at once,
-unpinned, until memory runs low.
+The input folder's `1_options.gms` gives the solver one thread, for schedule and
+investment runs alike: the parent checkout timed one thread against more on every
+run type, more never won on a single run, and several runs at -1 at once was the
+worst setting it measured. So a run's speed is in running several input folders
+at once, unpinned, until memory runs low.
 
-`--threads` sets the solver's threads for one run, over that setting. An
-investment run, one large solve, can use more and should get them, unpinned
-(`docs/investment.md`). Never set it above the processors `--cpus` lists: CPLEX
-then races LP algorithms on more threads than cores, and the losing ones slow the
-one that finishes. The setting is a mod
+`--threads` sets the solver's threads for one run, over that setting: for timing
+another count on your own model, kept only once it has won there. Never set it
+above the processors `--cpus` lists: CPLEX then races LP algorithms on more
+threads than cores, and the losing ones slow the one that finishes. The setting is a mod
 folder in this run's output folder whose `1_options.gms` sets `option threads`,
 in the highest `--modN_dir` slot the caller left free -- the same layer the
 parent's runner and performance-core probe use.
 
 `--cpus` is the parent's own flag, passed through, and an optional safeguard for
-schedule runs: it holds GAMS and the solver on the listed logical processors, so
+one-thread runs: it holds GAMS and the solver on the listed logical processors, so
 a long run cannot slip onto an efficiency core. Fewer pinned runs than performance cores, and only
 with the list `local-setup.txt` records.
-`../.claude/skills/backbone-scenario-runner/references/threads-and-cores.md` is
-the parent's reasoning.
+`../docs/running-backbone/performance-settings.md`, "One solver thread per run",
+has the parent's measurements.
 """
 
 import argparse
@@ -143,7 +142,6 @@ if str(HERE) not in sys.path:
 LOCK_NAME = ".run_model.lock"
 STALE_HOURS = 24
 THREADS_LAYER = "solver-threads"
-SCHEDULE_INIT = "scheduleInit.gms"
 # Backbone reads --mod1_dir to --mod5_dir, and a later slot's 1_options.gms wins.
 MOD_DIR_SLOTS = 5
 # --tracker: the mod, the plan's folder beside the run's, and the file the plan writes
@@ -371,23 +369,6 @@ def tracker_stages(args, bb_root: Path, tag: str, results: Path) -> list:
     return stages
 
 
-def threads_note(args):
-    """A line for a run on another init file that keeps the one solver thread, or None.
-
-    Schedule and investment runs read the same 1_options.gms, and its one thread
-    wins in schedule runs only, so an investment run left on it solves its one
-    large problem on a single core. The init file is the only sign of which a run
-    is, and a schedule init file of another name is possible too, hence "if".
-    """
-    init = next((a.split("=", 1)[1] for a in args.backbone_args
-                 if a.startswith("--init_file=")), SCHEDULE_INIT)
-    if args.threads is not None or Path(init.strip("'\"")).name.lower() == SCHEDULE_INIT.lower():
-        return None
-    return (f"[note] --init_file={init}: 1_options.gms gives every run one solver thread, "
-            f"which wins in schedule runs only. If this is an investment run, give it more "
-            f"with --threads -1 (docs/investment.md).")
-
-
 def write_threads_layer(layer: Path, threads: int) -> Path:
     """The mod folder whose 1_options.gms caps the solver at `threads`."""
     layer.mkdir(parents=True, exist_ok=True)
@@ -529,12 +510,12 @@ def main(argv=None) -> int:
                         help="Optional safeguard for schedule runs: hold GAMS and the "
                              "solver on these logical processors, e.g. 0-3, so a long run "
                              "stays on the fast cores. Fewer pinned runs than performance "
-                             "cores, with the list local-setup.txt records. Not for "
-                             "investment runs.")
+                             "cores, with the list local-setup.txt records.")
     parser.add_argument("--threads", type=int, default=None, metavar="N",
                         help="Solver threads for this run, over the input folder's "
-                             "1_options.gms, which sets 1 for schedule runs. An investment "
-                             "run can take more, e.g. -1. With --cpus, no more than the "
+                             "1_options.gms, which sets 1 for every run: the measured best "
+                             "for schedule and investment runs alike. Another count only "
+                             "once timed on your model. With --cpus, no more than the "
                              "processors listed")
     parser.add_argument("--tracker", action="store_true",
                         help="Two runs with mod-storage-tracker: a plan of the whole run in "
@@ -572,10 +553,6 @@ def main(argv=None) -> int:
         planned.append((stage_tag, stage_dir, layer,
                         build_argv(stage_args, bb_root, input_folder, stage_dir, layer,
                                    output_dir_flag(runner))))
-    note = threads_note(args)
-    if note:
-        print(note, file=sys.stderr)
-
     if args.show:
         code = 0
         for _, _, layer, runner_argv in planned:

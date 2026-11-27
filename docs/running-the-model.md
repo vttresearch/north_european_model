@@ -23,13 +23,13 @@ model.
   wrote: `python run_model.py input_ObservedTrends_2030`.
 - **The unit of parallelism is the input folder, not the run.** Two input folders
   can run at once; two runs of *the same* folder cannot, and the failure is silent.
-- **Schedule and investment runs are run differently.** The command is the same
-  and the init file differs. The rules on threads, parallel runs and pinning
-  below are for schedule runs, the default.
-- **A schedule run's speed is in running several at once.** Its solver uses one
-  core, so runs side by side, unpinned, finish far more per hour than one at a
-  time. Add runs until memory runs low. Holding runs on the performance cores is
-  an optional safeguard on top.
+- **Schedule and investment runs start the same way.** The command is the same
+  and the init file differs, and with it what is solved and which settings are
+  read. Both run on one solver thread.
+- **A run's speed is in running several at once.** Its solver uses one core, so
+  runs side by side, unpinned, finish far more per hour than one at a time. Add
+  runs until memory runs low. Holding runs on the performance cores is an
+  optional safeguard on top.
 - **Never write to `../input` or `../output`.** Those are shared with the Backbone
   repository and with whatever else is running. A run that fails to apply its
   `--output_dir` lands in `../output` without saying so — see *Traps* below.
@@ -51,11 +51,10 @@ another. They differ in almost everything that decides how to run them:
 | Init file | `scheduleInit.gms`, the default, shipped | your own, such as `investInit.gms`; none is shipped yet |
 | What is solved | one day after another, each solve looking a horizon ahead | one large solve over the periods the init file picks |
 | `--days`, `--forecasts`, horizon, forecast branches | read by `scheduleInit.gms` | not read, unless your init file reads them |
-| Solver threads | one, from `1_options.gms` | more: `--threads -1` |
-| Several at once | the way to go faster, until memory runs low | each wants several cores and holds its whole problem in memory |
-| Performance-core pin | an optional safeguard for a long run | no: it would hold a many-thread solve on a few cores |
 
-The rest of this page is about schedule runs where the two differ.
+Both run on one solver thread, from `1_options.gms`, and several side by side, as
+long as memory holds: [Solver threads](#solver-threads). The rest of this page is
+about schedule runs where the two differ.
 [Starting an investment run](investment.md#starting-an-investment-run) is the
 investment side.
 
@@ -241,8 +240,8 @@ So:
 - One input folder in parallel — only with a copy of it per concurrent run. An
   input folder here is about 456 MB, which is the real price of going wider.
 
-**For schedule runs, several at once is where the speed is.** A schedule run's
-solver uses one core (see [Solver threads](#solver-threads)), so a machine with
+**Several at once is where the speed is.** A run's solver uses one core (see
+[Solver threads](#solver-threads)), so a machine with
 several cores can carry several runs. Each one added slows the others a little, because the cores share a
 power budget and memory, but together they finish far more per hour than one run
 at a time. Leave them unpinned, so the operating system can use every core.
@@ -273,10 +272,10 @@ year run, whose results build up as it goes. Watch free memory as the runs start
 every run slows to a crawl, so start no more runs than fit. On a machine with
 8 GB, that is only a few.
 
-**An investment run does not follow this.** Its one solve uses several cores,
-and it holds the whole problem in memory at once, so a second one beside it
-takes from the first. See
-[Starting an investment run](investment.md#starting-an-investment-run).
+**Investment runs too.** In the Backbone checkout's measurements, eight
+one-thread investment runs side by side did 3.5-3.8 times the work of one
+(`../docs/running-backbone/performance-settings.md`). Each holds its whole
+problem in memory, so memory decides how many.
 
 `run_model.py` takes an advisory lock on the input folder and refuses to start a
 second run against it, naming the one that holds it. The lock is advisory on
@@ -292,19 +291,19 @@ one-toolchain-per-batch enforcement:
 
 ## Solver threads
 
-`1_options.gms` sets `threads = 1`, and one thread wins in schedule runs only.
-Given more, CPLEX races several LP algorithms at once on each daily solve, and
-dual simplex, which uses one core, has finished every schedule solve logged here:
-the other threads only take cores from runs beside it. One thread does the same
-work, with the same iterations and the same objective, in less time.
+`1_options.gms` sets `threads = 1`, for every run. Given more, CPLEX races
+several LP algorithms at once on each daily solve, and dual simplex, which uses
+one core, has finished every schedule solve logged here: the other threads only
+take cores from runs beside it. One thread does the same work, with the same
+iterations and the same objective, in less time.
 
-An investment run is the other case: one large solve, where the solver can put
-several threads to work. The setting is shared by both, because both read the
-input folder's `1_options.gms`, so an investment run raises it for itself with
-`--threads -1`
-([Starting an investment run](investment.md#starting-an-investment-run)).
+Investment runs are no exception. The Backbone checkout timed every run type on
+several solvers: `-1` never beat one thread on a single run, and several runs at
+`-1` at once was the worst setting it measured
+(`../docs/running-backbone/performance-settings.md`, *One solver thread per run*).
 
-`--threads N` changes it for one run, over the input folder's own setting. With
+`--threads N` changes it for one run, over the input folder's own setting: for
+timing another count on your own model, kept only once it has won there. With
 `--cpus`, keep it no larger than the processors listed, or the threads that lose
 the race crowd the one that finishes, and the run is slower than unpinned. It
 writes `option threads = N;` into a mod folder inside the run's own output
@@ -316,9 +315,8 @@ later slot wins, so it overrides the input folder and any mod of yours below it.
 Many recent processors have two kinds of core: fast performance cores and slower
 efficiency cores, where the same solver work takes noticeably longer. The
 operating system usually gives a run a fast one, but not reliably: a run started
-beside other work, on battery or during a virus scan can land on a slow one. This
-section is about long schedule runs. An investment run is not pinned: held on a
-few cores, its many-thread solve loses the rest.
+beside other work, on battery or during a virus scan can land on a slow one. The
+pin is for one-thread runs, which every run here is by default.
 
 `--cpus` holds GAMS and the solver on the logical processors listed, for as long
 as the run lasts:
@@ -347,9 +345,8 @@ python run_model.py input_ObservedTrends_2030 --year 2015 --days 365 --cpus <lis
 
 On such a machine an unpinned run's wall time includes whichever kind of core it
 landed on, so compare runs by solver iterations, not by wall clock.
-`../.claude/skills/backbone-scenario-runner/references/threads-and-cores.md` has
-the Backbone checkout's reasoning, and what to do for each thing a machine's
-record can say.
+`../docs/automation/scripted-and-batch-runs.md`, *`--cpus`, for one-thread runs
+and for every timed run*, has the Backbone checkout's reasoning.
 
 ## Is it still running?
 

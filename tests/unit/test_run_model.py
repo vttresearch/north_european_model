@@ -216,28 +216,6 @@ class TestATrackedRun:
         assert (run_model.HERE / run_model.TRACKER_MOD / "add_new_components.inc").is_file()
 
 
-class TestScheduleAndInvestmentRuns:
-    """1_options.gms gives every run one thread, which wins in schedule runs only."""
-
-    @staticmethod
-    def note(*backbone_args, threads=None):
-        return run_model.threads_note(
-            SimpleNamespace(backbone_args=list(backbone_args), threads=threads))
-
-    def test_a_schedule_run_is_silent(self):
-        assert self.note() is None
-        assert self.note("--init_file=scheduleInit.gms") is None
-
-    def test_another_init_file_on_one_thread_is_told_how_to_raise_it(self):
-        note = self.note("--debug=2", "--init_file=investInit.gms")
-        assert "--init_file=investInit.gms" in note and "--threads -1" in note
-
-    def test_an_init_file_with_threads_set_is_silent(self):
-        # The caller has chosen; the note would only repeat what they did.
-        assert self.note("--init_file=investInit.gms", threads=-1) is None
-        assert self.note("--init_file=investInit.gms", threads=1) is None
-
-
 class TestList:
     def test_built_folders_who_holds_them_and_where_they_come_from(self, tmp_path, capsys):
         with_config(tmp_path)

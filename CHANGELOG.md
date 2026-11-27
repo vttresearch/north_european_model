@@ -404,6 +404,8 @@ not build and why, and has a documentation page of its own.
   parent's `run_backbone.py --cpus`; `--threads <n>` sets one run's solver threads,
   and a run on another `--init_file` without it gets a note.
   [docs/running-the-model.md](docs/running-the-model.md#performance-cores-an-optional-safeguard)
+- One solver thread for investment runs too, as the parent checkout measured;
+  `run_model.py` no longer points another `--init_file` at `--threads -1`.
 - run-*.cmd: the comment claiming unique `scrdir` makes parallel runs safe was
   wrong. Runs sharing an input folder corrupt each other silently; run them one
   at a time.
