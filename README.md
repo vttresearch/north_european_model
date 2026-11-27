@@ -143,8 +143,11 @@ links to it.
 - [Electricity demand timeseries](docs/elec-demand-timeseries.md) — how a TYNDP profile
   becomes each node's hourly demand, why `Constant_share` is blank, which countries and
   climate years exist, and what the parquet cache proves before it is trusted.
-- [EV charging timeseries](docs/ev-charging-timeseries.md) — how the TYNDP 2026 scenario
-  gives electric vehicles the hourly charging that TYNDP's own run decided.
+- [Electric vehicle fleets](docs/ev-fleets.html) — a zone's vehicles as a fixed share and
+  one flexible fleet that charges when the run chooses, as the TYNDP 2026 scenario builds
+  them: the flow drawn part by part, what each part assumes, and how a workbook holds it.
+- [EV charging timeseries](docs/ev-charging-timeseries.md) — the scenario's other option:
+  every vehicle on the hourly charging that TYNDP's own run decided.
 - [TYNDP 2026 weather timeseries](docs/tyndp2026-weather-timeseries.md) — wind, solar and
   demand from TYNDP 2026's own weather scenarios, for comparing a run with TYNDP's results.
 - [The TYNDP 2026 scenario](docs/tyndp2026-scenario.md) — TYNDP 2026's capacities,

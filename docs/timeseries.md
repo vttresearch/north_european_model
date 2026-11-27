@@ -68,6 +68,7 @@ Today:
 - [Wind and solar timeseries](vre-timeseries.md)
 - [Unit availability and minimum by month](unit-limits-timeseries.md)
 - [EV charging timeseries](ev-charging-timeseries.md)
+- [Electric vehicle fleets](ev-fleets.html)
 - [TYNDP 2026 weather timeseries](tyndp2026-weather-timeseries.md)
 
 If a page you expected is missing, its source has probably been retired.

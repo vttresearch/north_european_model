@@ -89,7 +89,8 @@ checks it: weighted as TYNDP weights its three scenarios, a year of the file equ
 the workbook's `TWh/year` for every zone.
 
 - **Electric vehicles are not in it** where they have a demand node of their own.
-  [EV charging](ev-charging-timeseries.md) reads the same weather scenario.
+  In the option `timeseries`, [EV charging](ev-charging-timeseries.md) reads the
+  same weather scenario.
 - **A weather scenario's year differs from the table's by its weather**, by about a
   percent. The build says both numbers.
 

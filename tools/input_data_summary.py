@@ -706,6 +706,21 @@ def state_grids(workbook: Workbook) -> set:
     return set(gn.loc[held, "grid"].dropna().astype(str))
 
 
+def buffered_demand_grids(workbook: Workbook) -> set:
+    """Grids that hold energy which no unit can take out again.
+
+    Units fill such a grid and none draws from it, so what it holds leaves only
+    as its nodes' own demand: the battery of an electric vehicle fleet, which the
+    cars drive from. The unit that fills it consumes its input carrier as any
+    consumer does. Read as the charger of a storage, it left the consumption
+    table and was flagged as capacity no technology group has a home for.
+    """
+    carriers = storage_carriers(workbook)
+    nothing = (frozenset(), frozenset())
+    return {grid for grid in state_grids(workbook)
+            if carriers.get(grid, nothing)[0] and not carriers.get(grid, nothing)[1]}
+
+
 def derive_storage_grids(workbook: Workbook, inflow_grids: Optional[set]) -> set:
     """Grids that hold energy but receive no natural inflow."""
     return state_grids(workbook) - set(inflow_grids or HYDRO_INFLOW_GRIDS_FALLBACK)
@@ -778,7 +793,8 @@ def classify_capacity(
     io = io[active]
 
     inflow = set(inflow_grids) if inflow_grids else set(HYDRO_INFLOW_GRIDS_FALLBACK)
-    states = state_grids(workbook)
+    # A buffer no unit draws from is a demand, and what fills it is no charger.
+    states = state_grids(workbook) - buffered_demand_grids(workbook)
     storage = states - inflow
 
     outputs = io[io["input_output"].astype(str) == "output"].copy()
@@ -4582,8 +4598,9 @@ def build_report(
     hydro_result = hydro_checks(workbook, zone_timeseries, hydro_set)
     capacity_factors = capacity_weighted_cf(timeseries, workbook, zones)
     # Any state that is not itself a carrier is storage, and what fills it is
-    # charging it rather than consuming the carrier.
-    storage = state_grids(workbook) - CARRIER_GRIDS
+    # charging it rather than consuming the carrier -- unless no unit can take
+    # the energy out again, which makes it a demand and its feeder a consumer.
+    storage = state_grids(workbook) - CARRIER_GRIDS - buffered_demand_grids(workbook)
 
     carrier_data: Dict[str, Dict] = {}
     for carrier, title, slug in CARRIERS:

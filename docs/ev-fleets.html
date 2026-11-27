@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electric vehicle fleets</title>
+<style>
+:root {
+  --bg: #f5f7f9; --surface: #ffffff; --fg: #17202a; --muted: #586472; --line: #d6dbe2;
+  --line-strong: #94a0ae; --accent: #0d6c88; --accent-tint: #e1f0f5; --accent-mid: #a9d5e2;
+  --kept: #dfe4ea; --code: #eef1f4;
+  --font-body: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11161c; --surface: #19212a; --fg: #e5eaf0; --muted: #9ba7b5; --line: #2b3541;
+    --line-strong: #5d6b7b; --accent: #62c4de; --accent-tint: #14303a; --accent-mid: #23566a;
+    --kept: #27313c; --code: #202a34; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body);
+  font-size: 15px; line-height: 1.55; padding: 2.5rem max(16px, 4vw) 4rem; }
+.page { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 2.5rem; }
+header { display: flex; flex-direction: column; gap: .6rem; }
+h1 { font-size: 1.9rem; line-height: 1.15; font-weight: 600; margin: 0; }
+h2 { font-size: 1.2rem; font-weight: 600; margin: 0; }
+h3 { font-size: 1rem; font-weight: 600; margin: .4rem 0 0; }
+p { margin: 0; max-width: 72ch; }
+a { color: var(--accent); }
+.lead { font-size: 1.08rem; max-width: 66ch; }
+.crumb { font-family: var(--font-mono); font-size: .78rem; color: var(--muted); }
+section { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+code { font-family: var(--font-mono); font-size: .88em; background: var(--code); padding: .08em .35em; border-radius: 3px; }
+pre { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  padding: .9rem 1rem; overflow-x: auto; font-family: var(--font-mono); font-size: .82rem; line-height: 1.5; }
+ul { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: .45rem; max-width: 76ch; }
+nav ul { gap: .15rem; }
+figure { margin: 0; display: flex; flex-direction: column; gap: .7rem; min-width: 0; }
+figcaption { color: var(--muted); font-size: .88rem; max-width: 82ch; }
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.flow { display: block; width: 100%; min-width: 900px; height: auto; }
+.d-box { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.2; }
+.d-new { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 1.5; }
+.d-line { stroke: var(--line-strong); stroke-width: 1.4; fill: none; }
+.d-line-new { stroke: var(--accent); stroke-width: 1.9; fill: none; }
+.d-off { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 5 4; fill: none; }
+.d-leader { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 2 3; fill: none; }
+.m-fg { fill: var(--line-strong); } .m-new { fill: var(--accent); } .m-off { fill: var(--muted); }
+.t-title { font: 600 12.5px var(--font-body); fill: var(--fg); }
+.t-detail { font: 400 11.5px var(--font-body); fill: var(--muted); }
+.t-arrow { font: 500 11px var(--font-body); fill: var(--muted); text-anchor: middle; }
+.t-arrow-new { fill: var(--accent); }
+.t-head { font: 500 10.5px var(--font-mono); letter-spacing: .09em; fill: var(--muted); text-anchor: middle; }
+.t-row { font: 600 11.5px var(--font-body); fill: var(--muted); }
+.t-row-new { fill: var(--accent); }
+.t-mid { text-anchor: middle; }
+.badge circle { fill: var(--fg); }
+.badge text { font: 600 10px var(--font-body); fill: var(--bg); text-anchor: middle; }
+.g-band { fill: var(--accent-mid); } .g-kept { fill: var(--kept); }
+.g-frame { fill: none; stroke: var(--accent); stroke-width: 1.2; }
+.g-floor { stroke: var(--accent); stroke-width: 2; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 720px; font-size: .9rem; }
+th { text-align: left; font-family: var(--font-mono); font-weight: 500; font-size: .72rem; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--muted); padding: 0 .9rem .5rem 0; border-bottom: 1px solid var(--line-strong); }
+td { vertical-align: top; padding: .6rem .9rem .65rem 0; border-bottom: 1px solid var(--line); }
+td:last-child, th:last-child { padding-right: 0; }
+td.part { font-weight: 600; }
+td.num { width: 2rem; }
+.n { display: inline-flex; align-items: center; justify-content: center; width: 1.35rem; height: 1.35rem; border-radius: 50%;
+  background: var(--fg); color: var(--bg); font-size: .7rem; font-weight: 600; }
+.pill { display: inline-block; font-family: var(--font-mono); font-size: .7rem; padding: .05rem .45rem;
+  border: 1px solid var(--line-strong); border-radius: 999px; color: var(--muted); white-space: nowrap; margin: 0 .2rem .2rem 0; }
+.pill.ours { border-color: var(--accent); color: var(--accent); }
+.from { color: var(--muted); font-size: .84rem; }
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.25rem; max-width: 640px; }
+.option { display: flex; flex-direction: column; gap: .45rem; min-width: 0; }
+.option svg { display: block; width: 100%; height: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.option .name { font-family: var(--font-mono); font-weight: 500; font-size: .95rem; }
+.option p { font-size: .88rem; }
+.t-mini { font: 500 10.5px var(--font-body); fill: var(--fg); text-anchor: middle; }
+.t-mini-note { font: 400 10px var(--font-body); fill: var(--muted); text-anchor: middle; }
+footer { color: var(--muted); font-size: .84rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <p class="crumb">North European model · docs · <a href="timeseries.md">Timeseries</a></p>
+  <h1>Electric vehicle fleets</h1>
+  <p class="lead">A zone's electric cars as two parts: the cars that charge on a fixed profile, and a flexible fleet that is one battery, which its cars drive from and a charger fills when the run chooses. The option <code>1fleet</code> of the source workbook's variant <code>ev</code>, built by the processors <code>EV_fleet_demand</code> and <code>EV_fleet_availability</code>.</p>
+</header>
+
+<section id="one-minute">
+  <h2>In one minute</h2>
+  <ul>
+    <li><strong>A build chooses per country</strong> how its vehicles are modelled, through the variant <code>ev</code>. The option <code>1fleet</code> is this page, and the default of NationalTrends2026. The option <code>timeseries</code> is one charging profile for every car.</li>
+    <li><strong>The fixed share charges on the zone's own shape.</strong> Its node holds nothing, so what its cars take is bought in the same hour.</li>
+    <li><strong>The flexible share is one battery a zone.</strong> The energy leaves it as the cars drive, the same week all year. The run decides when to fill it.</li>
+    <li><strong>The charger is limited by the cars connected</strong>: a share of its capacity by hour of a weekday and of a weekend day.</li>
+    <li><strong>The battery keeps a minimum charge</strong>, one share for every hour, and starts the year at a share of its size. Its end is free.</li>
+    <li><strong>The fleet only charges.</strong> It gives nothing back to the grid.</li>
+    <li><strong>Every number is workbook data</strong> or one of two small files, so another scenario writes its own rows and reuses the processors.</li>
+  </ul>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Quantity</th><th>Comes from</th><th>Unit</th></tr></thead>
+      <tbody>
+        <tr><td>yearly energy of the fixed share and of the fleet</td><td><code>demanddata</code>, grid <code>EV</code>, <code>twh/year</code>, node suffix <code>fixed</code> and <code>fleet</code></td><td>TWh, as bought from the grid</td></tr>
+        <tr><td>hourly shape of the fixed share</td><td><code>fixed_charging.csv</code>, a column a zone</td><td>any: only the shape is read</td></tr>
+        <tr><td>the week a fleet drives in, and its share connected</td><td><code>week_profiles.csv</code>, 24 hours of a weekday and of a weekend day</td><td>share</td></tr>
+        <tr><td>battery, minimum charge, start</td><td><code>nodedata</code>: <code>upwardLimit</code>, <code>downwardLimit</code>, <code>relative</code></td><td>MWh, MWh, share of the band</td></tr>
+        <tr><td>chargers</td><td><code>unitdata</code>: <code>capacity_output1</code>, <code>node_suffix_output1</code></td><td>MW</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<nav aria-label="Contents">
+  <h2>Contents</h2>
+  <ul>
+    <li><a href="#flow">One zone, part by part</a></li>
+    <li><a href="#assumes">What each part assumes</a></li>
+    <li><a href="#run">The run around the fleet</a></li>
+    <li><a href="#options">The options of the variant</a></li>
+    <li><a href="#workbook">How the workbook holds it</a></li>
+    <li><a href="#files">The two files and the two specs</a></li>
+    <li><a href="#says">What a build says</a></li>
+    <li><a href="#not">What this does not model</a></li>
+    <li><a href="#where">Where it is defined</a></li>
+  </ul>
+</nav>
+
+<section id="flow">
+  <h2>One zone, part by part</h2>
+  <figure>
+    <div class="scroll">
+      <svg class="flow" viewBox="0 0 1040 472" role="img" aria-label="Electricity in one zone under the option 1fleet. From the electricity node, a fixed charger serves a node without storage, which carries the fixed share of the cars on the zone's own shape. A second charger, limited by the share of cars connected, fills one battery that the flexible cars drive from. Nothing is given back to the grid.">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="m-fg"/></marker>
+          <marker id="ah-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="m-new"/></marker>
+          <marker id="ah-off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="m-off"/></marker>
+        </defs>
+        <text class="t-head" x="86" y="34">ELECTRICITY</text>
+        <text class="t-head" x="355" y="34">CHARGER</text>
+        <text class="t-head" x="665" y="34">EV NODE</text>
+        <text class="t-head" x="947" y="34">WHAT THE CARS NEED</text>
+
+        <rect class="d-box" x="16" y="84" width="140" height="312" rx="5"/>
+        <text class="t-title t-mid" x="86" y="232">Electricity node</text>
+        <text class="t-detail t-mid" x="86" y="254">FI00_elec</text>
+
+        <text class="t-row" x="250" y="72">Fixed share</text>
+        <line class="d-line" x1="156" y1="124" x2="249" y2="124" marker-end="url(#ah)"/>
+        <text class="t-arrow" x="203" y="116">by the shape</text>
+        <rect class="d-box" x="250" y="84" width="210" height="80" rx="5"/>
+        <text class="t-title" x="264" y="108">Fixed charger</text>
+        <text class="t-detail" x="264" y="127">unit type EVcharger</text>
+        <text class="t-detail" x="264" y="143">sized above the shape's peak</text>
+        <line class="d-line" x1="460" y1="124" x2="549" y2="124" marker-end="url(#ah)"/>
+        <text class="t-arrow" x="505" y="116">no loss</text>
+        <rect class="d-box" x="550" y="84" width="230" height="80" rx="5"/>
+        <text class="t-title" x="564" y="108">FI00_EV_fixed</text>
+        <text class="t-detail" x="564" y="127">no storage: what the cars take</text>
+        <text class="t-detail" x="564" y="143">is bought in the same hour</text>
+        <line class="d-line" x1="780" y1="124" x2="869" y2="124" marker-end="url(#ah)"/>
+        <text class="t-arrow" x="825" y="116">as charged</text>
+        <rect class="d-box" x="870" y="84" width="154" height="80" rx="5"/>
+        <text class="t-title" x="884" y="108">Fixed charging</text>
+        <text class="t-detail" x="884" y="127">the zone's own shape,</text>
+        <text class="t-detail" x="884" y="143">8,760 hours</text>
+        <g class="badge"><circle cx="1010" cy="98" r="9"/><text x="1010" y="101.5">2</text></g>
+
+        <line class="d-line" x1="947" y1="164" x2="947" y2="177"/>
+        <g class="badge"><circle cx="947" cy="187" r="9"/><text x="947" y="190.5">1</text></g>
+        <text class="t-detail t-mid" x="947" y="213">the zone's cars, split by</text>
+        <text class="t-detail t-mid" x="947" y="228">the flexible share</text>
+        <line class="d-line-new" x1="947" y1="237" x2="947" y2="256"/>
+
+        <text class="t-row t-row-new" x="250" y="226">Flexible share</text>
+        <line class="d-line-new" x1="156" y1="316" x2="249" y2="316" marker-end="url(#ah-new)"/>
+        <text class="t-arrow t-arrow-new" x="203" y="308">when cheapest</text>
+        <rect class="d-new" x="250" y="256" width="210" height="120" rx="5"/>
+        <text class="t-title" x="264" y="280">Fleet charger</text>
+        <text class="t-detail" x="264" y="300">unit type EVfleetCharger</text>
+        <text class="t-detail" x="264" y="316">7.58 kW a flexible car</text>
+        <text class="t-detail" x="264" y="332">× share of cars connected:</text>
+        <text class="t-detail" x="264" y="348">10 % weekday day, 59 % night</text>
+        <g class="badge"><circle cx="446" cy="270" r="9"/><text x="446" y="273.5">3</text></g>
+        <line class="d-line-new" x1="460" y1="316" x2="549" y2="316" marker-end="url(#ah-new)"/>
+        <text class="t-arrow t-arrow-new" x="505" y="308">no loss</text>
+
+        <rect class="d-new" x="550" y="236" width="230" height="160" rx="5"/>
+        <text class="t-title" x="564" y="260">FI00_EV_fleet</text>
+        <text class="t-detail" x="564" y="280">one battery: 79 kWh a car,</text>
+        <text class="t-detail" x="564" y="296">about 10 days of driving</text>
+        <g class="badge"><circle cx="766" cy="250" r="9"/><text x="766" y="253.5">4</text></g>
+        <rect class="g-kept" x="744" y="348.4" width="18" height="33.6"/>
+        <rect class="g-band" x="744" y="270" width="18" height="78.4"/>
+        <rect class="g-frame" x="744" y="270" width="18" height="112"/>
+        <line class="g-floor" x1="739" y1="348.4" x2="767" y2="348.4"/>
+        <line class="d-leader" x1="692" y1="326" x2="767" y2="326"/>
+        <g class="badge"><circle cx="573" cy="326" r="9"/><text x="573" y="329.5">6</text></g>
+        <text class="t-detail" x="588" y="330">starts at 50 %</text>
+        <g class="badge"><circle cx="573" cy="350" r="9"/><text x="573" y="353.5">5</text></g>
+        <text class="t-detail" x="588" y="354">minimum, flat: 30 %</text>
+        <line class="d-leader" x1="704" y1="348.4" x2="738" y2="348.4"/>
+
+        <line class="d-line-new" x1="780" y1="316" x2="869" y2="316" marker-end="url(#ah-new)"/>
+        <text class="t-arrow t-arrow-new" x="825" y="308">as driven</text>
+        <rect class="d-new" x="870" y="256" width="154" height="120" rx="5"/>
+        <text class="t-title" x="884" y="280">Driving</text>
+        <text class="t-detail" x="884" y="300">the flexible cars'</text>
+        <text class="t-detail" x="884" y="316">year on one week,</text>
+        <text class="t-detail" x="884" y="332">repeated</text>
+        <text class="t-detail" x="884" y="354">energy ÷ 0.94</text>
+        <g class="badge"><circle cx="1010" cy="270" r="9"/><text x="1010" y="273.5">7</text></g>
+        <g class="badge"><circle cx="1010" cy="350" r="9"/><text x="1010" y="353.5">8</text></g>
+
+        <path class="d-off" d="M665 396 V438 H86 V399" marker-end="url(#ah-off)"/>
+        <g class="badge"><circle cx="665" cy="418" r="9"/><text x="665" y="421.5">9</text></g>
+        <text class="t-arrow" x="375" y="457">Giving back to the grid: no unit draws from the fleet.</text>
+      </svg>
+    </div>
+    <figcaption>One zone under the option <code>1fleet</code>, Finland as the example. The values are TYNDP 2026's for 2030, which the scenario NationalTrends2026 carries. The circled numbers are the rows of the table below.</figcaption>
+  </figure>
+</section>
+
+<section id="assumes">
+  <h2>What each part assumes</h2>
+  <p>The values are those of NationalTrends2026. <span class="pill">TYNDP</span> is TYNDP 2026's own parameter; <span class="pill ours">ours</span> is a choice of this model, with what it replaces.</p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th></th><th>Part</th><th>What is built</th><th>From</th><th>Worth knowing</th></tr></thead>
+      <tbody>
+        <tr><td class="num"><span class="n">1</span></td><td class="part">Flexible share</td>
+          <td>Per zone and year, 15 to 70 % of the cars. All zones together 32 % in 2030 and 45 % in 2050.</td>
+          <td class="from"><span class="pill">TYNDP</span></td>
+          <td>The largest lever in the model: it is scenario data, a row a zone and year.</td></tr>
+        <tr><td class="num"><span class="n">2</span></td><td class="part">Fixed share</td>
+          <td>The other cars charge on the zone's own shape, 8,760 hours of a target year. Their node holds nothing.</td>
+          <td class="from"><span class="pill">TYNDP</span> its fixed fleets' hourly charging</td>
+          <td>The shape is the same in every weather scenario of a year. It has the zone's season where TYNDP's has one: Finland's months run from 0.93 to 1.10 of the mean.</td></tr>
+        <tr><td class="num"><span class="n">3</span></td><td class="part">Fleet charger</td>
+          <td>7.58 kW a flexible car: 7.4 at home for 70 % of them, 8 at a street charger for 30 %. Times the share connected: on weekdays about 59 % at night, 10 % from 06 to 16 and 41 to 57 % in the evening; at weekends 25 to 55 %.</td>
+          <td class="from"><span class="pill">TYNDP</span> its four flexible fleets, pooled by charger capacity</td>
+          <td>The chargers add up to about 21 times the fleet's mean load, so power seldom limits. Nothing stands for the local grid.</td></tr>
+        <tr><td class="num"><span class="n">4</span></td><td class="part">One battery a zone</td>
+          <td>Home and street cars, commuters and the others in one fleet. 79 kWh a car in 2030, 81 in 2035, 83 in 2040, 100 in 2050: about 10 days of driving, and 11 to 14 hours of its charger.</td>
+          <td class="from"><span class="pill">TYNDP</span> the battery<br><span class="pill ours">ours</span> one fleet for TYNDP's four</td>
+          <td>Pooling the four moves cost by 1 to 5 % of what the flexibility is worth, measured fleet by fleet against TYNDP's own prices.</td></tr>
+        <tr><td class="num"><span class="n">5</span></td><td class="part">Minimum charge</td>
+          <td>One share for every hour: 30 % in 2030 and 2035, 25 % in 2040, 15 % in 2050.</td>
+          <td class="from"><span class="pill ours">ours</span> the week's mean of TYNDP's hourly values, home and street 70 to 30</td>
+          <td>TYNDP's change by the hour, 25 to 39 % in 2030, in steps larger than an hour of charging.</td></tr>
+        <tr><td class="num"><span class="n">6</span></td><td class="part">Start and end</td>
+          <td>The fleet starts the year at 50 % of its battery. Its end is free.</td>
+          <td class="from"><span class="pill">TYNDP</span> the start<br><span class="pill ours">ours</span> the free end</td>
+          <td>A storage's end is pinned from a week of its unit's full power on. A fleet's battery holds half a day of its charger.</td></tr>
+        <tr><td class="num"><span class="n">7</span></td><td class="part">Driving</td>
+          <td>The flexible cars' yearly energy on one week, repeated: hour by hour, a weekend day at 43 % of a weekday. The same week in every zone.</td>
+          <td class="from"><span class="pill">TYNDP</span></td>
+          <td>No season, unlike the fixed share.</td></tr>
+        <tr><td class="num"><span class="n">8</span></td><td class="part">Charging loss</td>
+          <td>6 %, carried in the fleet's energy: the fleet's node counts energy as bought from the grid, and its charger loses nothing. The battery and its minimum are stated the same way.</td>
+          <td class="from"><span class="pill ours">ours</span> the same energy and cost as TYNDP's charger at 0.94</td>
+          <td>It keeps the order of the dummies' prices. Through a charger at 0.94, electricity at the price of lost load, 3,000 EUR/MWh, costs 3,191 in the battery, above the 3,010 a fault costs on an EV node, and a lack of electricity would be booked on the cars.</td></tr>
+        <tr><td class="num"><span class="n">9</span></td><td class="part">No giving back</td>
+          <td>The fleet only charges.</td>
+          <td class="from"><span class="pill ours">ours</span></td>
+          <td>TYNDP's cars give back 5.5 TWh in 2030, all of it from home chargers, where it saves the household's grid charge.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="run">
+  <h2>The run around the fleet</h2>
+  <ul>
+    <li><strong>It plans further ahead than TYNDP's fleets.</strong> A run steers the fleet with all its horizon shows. TYNDP's fleets act as if they saw about two days, so this fleet moves more energy between days.</li>
+    <li><strong>A week's first day is a setting.</strong> TYNDP 2026's hours start on a Monday whatever a climate year is labelled, so its specs say <code>'first_weekday': 'monday'</code>. Without the key a day is the weekday its date has in the calendar.</li>
+    <li><strong>A shortage stays on the electricity node.</strong> Both EV nodes take the fault penalty, above the price of lost load, and neither charger loses energy.</li>
+    <li><strong>The storage tracker leaves the fleet alone.</strong> <a href="mod-storage-tracker.md">It</a> holds a storage by the units that draw from it, and no unit draws from a fleet.</li>
+  </ul>
+</section>
+
+<section id="options">
+  <h2>The options of the variant</h2>
+  <p>The workbook declares the variant <code>ev</code> on its <code>variantdata</code> sheet, and a build chooses an option per country: see <a href="variants.md">Variants</a>. A country without vehicles of its own has no rows in either option.</p>
+  <div class="options">
+    <div class="option">
+      <svg viewBox="0 0 220 124" role="img" aria-label="timeseries: the electricity node serves one EV node that carries all cars on one charging profile.">
+        <rect class="d-box" x="6" y="50" width="40" height="24" rx="3"/><text class="t-mini" x="26" y="66">elec</text>
+        <path class="d-line" d="M46 62 H126"/><polygon class="m-fg" points="121,58 128,62 121,66"/>
+        <text class="t-mini-note" x="87" y="54">one profile</text>
+        <rect class="d-box" x="128" y="50" width="82" height="24" rx="3"/><text class="t-mini" x="169" y="66">all cars</text>
+      </svg>
+      <span class="name">timeseries</span>
+      <p>One demand row and one charger a zone: <code>FI00_EV</code>. In NationalTrends2026 the profile is the hours TYNDP's own run chose: <a href="ev-charging-timeseries.md">EV charging timeseries</a>.</p>
+    </div>
+    <div class="option">
+      <svg viewBox="0 0 220 124" role="img" aria-label="1fleet: the electricity node serves a node for the fixed share and fills one fleet battery.">
+        <rect class="d-box" x="6" y="50" width="40" height="24" rx="3"/><text class="t-mini" x="26" y="66">elec</text>
+        <path class="d-line" d="M46 56 H86 V30 H126"/><polygon class="m-fg" points="121,26 128,30 121,34"/>
+        <rect class="d-box" x="128" y="18" width="82" height="24" rx="3"/><text class="t-mini" x="169" y="34">fixed share</text>
+        <path class="d-line-new" d="M46 68 H86 V94 H126"/><polygon class="m-new" points="121,90 128,94 121,98"/>
+        <rect class="d-new" x="128" y="82" width="82" height="24" rx="3"/><text class="t-mini" x="169" y="98">fleet</text>
+      </svg>
+      <span class="name">1fleet</span>
+      <p>The default. Two demand rows, two chargers and a storage node a zone: <code>FI00_EV_fixed</code> and <code>FI00_EV_fleet</code>.</p>
+    </div>
+  </div>
+  <p>The check of the variant is <code>none</code>. The options hold different nodes, and <code>1fleet</code> carries a little less energy than <code>timeseries</code>, whose profile includes what TYNDP's cars lose when they give back: 46.3 against 46.6 TWh in Germany in 2030.</p>
+  <p>Three builds of a config: a fleet in every zone, the charging profile in every zone, and the profile in Finland with a fleet everywhere else.</p>
+  <pre>variants = {'': {},
+            'ev-timeseries': {'ev': 'timeseries'},
+            'fi-timeseries': {'ev': {'FI00': 'timeseries'}}
+            }</pre>
+</section>
+
+<section id="workbook">
+  <h2>How the workbook holds it</h2>
+  <p>Every row of the option is tagged <code>ev:1fleet</code> in its sheet's <code>variant</code> column, and the other option's rows <code>ev:timeseries</code>. A node's suffix says what it is: the processors read <code>fixed</code> and <code>fleet</code>, and leave the zone's plain node to the charging profile's processor.</p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>In the model</th><th>Sheet and columns</th><th>What NationalTrends2026 writes there</th></tr></thead>
+      <tbody>
+        <tr><td class="part">Fixed share's charging</td><td><code>demanddata</code>: grid <code>EV</code>, <code>Node_suffix</code> <code>fixed</code>, <code>TWh/year</code></td><td>(1 − flexible share) × the cars' driving energy ÷ 0.94</td></tr>
+        <tr><td class="part">Fleet's driving</td><td><code>demanddata</code>: grid <code>EV</code>, <code>Node_suffix</code> <code>fleet</code>, <code>TWh/year</code></td><td>flexible share × the cars' driving energy ÷ 0.94</td></tr>
+        <tr><td class="part">Battery, minimum, start</td><td><code>nodedata</code>, the fleet's node: <code>upwardLimit</code>, <code>downwardLimit</code>, <code>relative</code></td><td>flexible cars × kWh ÷ 0.94; its minimum share of that; the start as a share of the band between the two</td></tr>
+        <tr><td class="part">Fixed share's node</td><td><code>nodedata</code>: <code>nodeBalance</code> 1</td><td>a row, so that every node of the grid is on the node sheets</td></tr>
+        <tr><td class="part">Fixed charger</td><td><code>unitdata</code>: unit type <code>EVcharger</code>, <code>node_suffix_output1</code> <code>fixed</code>, <code>capacity_output1</code></td><td>1.1 times the shape's highest hour</td></tr>
+        <tr><td class="part">Fleet charger</td><td><code>unitdata</code>: unit type <code>EVfleetCharger</code>, <code>node_suffix_output1</code> <code>fleet</code>, <code>capacity_output1</code></td><td>flexible cars × 7.58 kW</td></tr>
+        <tr><td class="part">The chargers' types</td><td><code>unittypedata</code>: from <code>elec</code> to <code>EV</code>, efficiency 1</td><td>1.2 EUR/MWh each, spread by zone as every cost is</td></tr>
+        <tr><td class="part">The options</td><td><code>variantdata</code>: variant <code>ev</code>, options <code>1fleet</code> (default) and <code>timeseries</code>, check <code>none</code></td><td></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Neither EV node sets a <code>balancePenalty</code>: each takes the run's base penalty, which marks a dummy there as a fault. The workbook's sheet <code>electric vehicles</code> lists a zone's cars, shares, energies and sizes beside each other, for reading.</p>
+</section>
+
+<section id="files">
+  <h2>The two files and the two specs</h2>
+  <p>Both files sit in the folder the specs name as <code>input_sub_folder</code>.</p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>File</th><th>Rows and columns</th><th>Read as</th></tr></thead>
+      <tbody>
+        <tr><td class="part"><code>week_profiles.csv</code></td><td>24 rows, <code>hour</code> 1 to 24, hour 1 being 00:00 to 01:00. <code>driving_weekday</code>, <code>driving_weekend</code>, <code>connected_weekday</code>, <code>connected_weekend</code></td><td>Driving: the share of a week's driving in that hour; only the shape is read. Connected: the share of a fleet's charger capacity with a car at it, 0 to 1.</td></tr>
+        <tr><td class="part"><code>fixed_charging.csv</code></td><td>A row an hour, <code>hour</code> 1 to 8760, and a column a zone. With a <code>year</code> column, a block of hours a scenario year.</td><td>Only the shape is read. A row block of the build's year wins over one without a year. A leap year takes the last day twice.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <pre>'EV fleets': {
+    'processor_name': 'EV_fleet_demand',
+    'bb_parameter': 'ts_influx',
+    'bb_parameter_dimensions': ['grid', 'node', 'f', 't'],
+    'demand_grid': 'EV',
+    'gdx_name_suffix': 'EV_fleets',
+    'input_sub_folder': '&lt;folder&gt;/',
+    'first_weekday': 'monday',
+    'rounding_precision': 1,
+    },
+'EV fleet chargers': {
+    'processor_name': 'EV_fleet_availability',
+    'bb_parameter': 'ts_unit',
+    'bb_parameter_dimensions': ['unit', 'param_unit', 'f', 't'],
+    'gdx_name_suffix': 'EV_connected',
+    'input_sub_folder': '&lt;folder&gt;/',
+    'first_weekday': 'monday',
+    'rounding_precision': 4,
+    },</pre>
+  <ul>
+    <li><strong><code>EV_fleet_demand</code></strong> writes negative <code>ts_influx</code> for both kinds of node. A node's yearly energy is its <code>twh/year</code> in the mean calendar year of the run, as for electricity demand.</li>
+    <li><strong><code>EV_fleet_availability</code></strong> writes the connected share as <code>ts_unit</code> availability for every unit on a fleet's node, one that feeds it or one that draws from it, and tells <code>unitdata</code> that each reads a series: <code>useTimeseriesAvailability = 1</code>. A flag written in a workbook wins.</li>
+    <li><strong>Give <code>rounding_precision</code>.</strong> Its default, 0, rounds a share to 0 or 1 and a small zone's night driving to whole megawatts.</li>
+    <li><strong>The same week is written for every climate year</strong>: a fleet's habits are a plan, not weather.</li>
+    <li><strong><code>first_weekday</code></strong> makes 1 January of every climate year that weekday. Give it to both specs or to neither, so that driving and connection share their weekends. With it every climate year is the same, so forecast branches carry the realized series; on calendar weekdays a branch is a mix of the years' weekdays and weekends.</li>
+    <li><strong>Other names.</strong> <code>fleet_suffix</code> and <code>fixed_suffix</code> rename the two node suffixes, and <code>fleet_grid</code> the grid for the charger spec, which has no <code>demand_grid</code>.</li>
+  </ul>
+</section>
+
+<section id="says">
+  <h2>What a build says</h2>
+  <ul>
+    <li><strong>What was built</strong>: one line with the number of nodes on a fixed profile and of fleets, one with the number of chargers that got their share connected.</li>
+    <li><strong>A build without a fleet</strong>: nothing to build, at info. The same from the charging profile's processor in a build where every zone is a fleet. An option nobody chose is not a defect.</li>
+    <li><strong>A node that cannot be built</strong>: a warning naming the first three and counting the rest. That is a fixed share whose zone has no column in the file, a column that is empty or negative, or a <code>twh/year</code> that is not a number.</li>
+    <li><strong>A file that is missing or cannot be read</strong>: a warning or an error saying what is not built. Without the week table a fleet's charger is available in every hour.</li>
+  </ul>
+</section>
+
+<section id="not">
+  <h2>What this does not model</h2>
+  <ul>
+    <li><strong>No giving back to the grid.</strong></li>
+    <li><strong>No fleets apart.</strong> Home and street cars, commuters and the others share one battery and one connected share, so a home charger can fill a street car in the model.</li>
+    <li><strong>No season in the fleet's driving.</strong> Cold weeks cost a flexible car what any week costs.</li>
+    <li><strong>No use-of-system charge.</strong> TYNDP's 30 and 35 EUR/MWh on charging is the same sum whenever a car charges, so it moves no hour.</li>
+    <li><strong>No local grid.</strong> A fleet can charge at the full capacity of its connected chargers in one hour.</li>
+    <li><strong>No vehicles but passenger cars</strong>, as in TYNDP 2026.</li>
+  </ul>
+</section>
+
+<section id="where">
+  <h2>Where it is defined</h2>
+  <ul>
+    <li><code>src/timeseries/processors/EV_fleet_demand.py</code> and <code>EV_fleet_availability.py</code>: the processors. <code>base_EV_fleets.py</code>: the week they share.</li>
+    <li><code>src/timeseries/processors/EV_charging_TYNDP2026.py</code>: the charging profile of the option <code>timeseries</code>, which leaves a fleet's nodes alone.</li>
+    <li><code>src_files/data_files/TYNDP-2026_National_Trends.xlsx</code>: the rows of both options, and the sheet <code>electric vehicles</code>.</li>
+    <li><code>src_files/timeseries/TYNDP2026-EV/</code>: the two files of NationalTrends2026.</li>
+    <li><code>src_files/config_NT2026.ini</code>: the two specs, and the build <code>ev-timeseries</code> for the other option.</li>
+    <li><code>tests/unit/timeseries/processors/test_ev_fleets.py</code>: what the tests pin.</li>
+  </ul>
+  <p>See also <a href="tyndp2026-scenario.md">The TYNDP 2026 scenario</a>, <a href="variants.md">Variants</a>, <a href="timeseries.md">Timeseries</a> and <a href="input-excel.md#storage-start-levels">storage start levels</a>.</p>
+</section>
+
+<footer>
+  <p>Data: TYNDP 2026 Scenarios, ENTSO-E and ENTSOG, CC BY 4.0.</p>
+</footer>
+
+</div>
+</body>
+</html>

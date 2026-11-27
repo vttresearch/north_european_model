@@ -18,6 +18,11 @@ class EV_charging_TYNDP2026(WeatherScenarioDemand):
     one of TYNDP's projected weather years, so it carries that year's wind and
     sun, not the climate year's own.
 
+    It serves a zone's plain EV node, `<zone>_EV`. A node of the grid with a suffix,
+    `<zone>_EV_fixed` or `<zone>_EV_fleet`, belongs to a zone built as a fleet, which
+    `EV_fleet_demand` serves: it is left alone here, and a build with nothing but
+    fleets has nothing for this processor to do.
+
     Reading the file, the weather scenario, the climate years and the walk over
     the demand table are the family's, `base_TYNDP2026.WeatherScenarioDemand`.
     docs/ev-charging-timeseries.md is the documentation and carries the reasoning:
@@ -39,6 +44,36 @@ class EV_charging_TYNDP2026(WeatherScenarioDemand):
         super().__init__(**kwargs_processor)
         #: Zones where `build_zone` met hours of vehicles giving back, for `report_built`.
         self._giving_back = []
+
+    def demand_rows_by_country(self):
+        """The family's rows, less the nodes with a suffix: those are a fleet's."""
+        grouped = super().demand_rows_by_country()
+        if grouped is None:
+            return None
+        plain = {}
+        for country, rows in grouped.items():
+            own = [row for row in rows
+                   if row['node'].strip().lower() == f"{country}_{self.demand_grid}".lower()]
+            if own:
+                plain[country] = own
+        if grouped and not plain:
+            self._only_fleets = True
+        return plain
+
+    def process(self) -> pd.DataFrame:
+        self._only_fleets = False
+        rows = self.demand_rows_by_country()
+        if rows is None:    # said why already
+            return pd.DataFrame(columns=['grid', 'node', 'time', 'value'])
+        if self._only_fleets:
+            self.logger.log_status(
+                f"Every {self.demand_grid} node of the configured countries is a fleet's. "
+                f"Nothing to build.",
+                level="info",
+            )
+            self.nothing_to_build = True
+            return pd.DataFrame(columns=['grid', 'node', 'time', 'value'])
+        return super().process()
 
     def build_zone(self, country, nodes, values, unbuilt) -> dict:
         """Each node's yearly charging energy in the zone's hourly shape.

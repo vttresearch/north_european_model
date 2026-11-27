@@ -21,12 +21,12 @@ is built, run and checked.
 - **30 zones.** TYNDP's nodes are folded into the model's zones; Norway is TYNDP's
   five. Slovenia, Hungary, Slovakia and the countries beyond are outside the model.
 - **It runs on TYNDP's own weather**: one of a scenario year's three weather
-  scenarios gives the wind, sun, demand, EV charging and water of a run. PECD 4.2's
-  history years are the second weather set, for more climate years than three.
+  scenarios gives the wind, sun, demand and water of a run. PECD 4.2's history years
+  are the second weather set, for more climate years than three.
 - **No forecast branches.** TYNDP 2026 runs on perfect foresight, so every solve sees
   the realized weather to the end of its horizon.
 - **Hydrogen and electric vehicles are modelled**, not folded into electricity
-  demand.
+  demand. A zone's flexible cars are one fleet that charges when the run chooses.
 - **Synthetic fuels pause when hydrogen is dear**, as in TYNDP's run: they sell at
   TYNDP's import price, under its yearly cap on biogenic CO2.
 - **Large storages end the year where they start**, hydrogen and hydro alike, as in
@@ -59,7 +59,7 @@ is built, run and checked.
 | Unit type costs and outages | TYNDP 2026 common data | `unittypedata` |
 | Thermal availability and must-run by month | TYNDP 2026 values per zone and class | a table, two time series specs |
 | Demand response | TYNDP 2026 price bands | `unitdata_demandResponse` |
-| Electric vehicles | TYNDP 2026 results, hourly | `unitdata_EV`, `demanddata`, a profile file |
+| Electric vehicles | TYNDP 2026 results, hourly, and its vehicle parameters | `unitdata_EV`, `demanddata`, `nodedata_demand`, a profile file and two small tables |
 | Hydrogen | TYNDP 2026 capacities, results, hydrogen grid | `*_hydrogen` sheets |
 | Storage end levels, the CO2 cap of synthetic fuels | the level each storage starts from; TYNDP 2026's cap | `userconstraintdata` |
 | Wind, solar and demand shapes | TYNDP 2026 weather scenarios | time series specs |
@@ -280,10 +280,20 @@ largest zone: demand, storage, gas reforming, imports and pipelines.
 
 ## Electric vehicles
 
-Each zone has an EV node that carries the zone's charging as a demand, and a charger
-unit from the electricity node that serves it. The yearly energy is TYNDP's charging
-less what vehicles give back, and the hourly shape is the one TYNDP's run decided:
-[EV charging timeseries](ev-charging-timeseries.md).
+A zone's vehicles are built in one of two ways, the options of the workbook's variant
+`ev`, which a build chooses per country:
+
+- **`1fleet`**, the default. The cars TYNDP has on a fixed profile charge on the
+  zone's fixed shape, on a node of their own. TYNDP's flexible cars, four fleets a
+  zone there, are one battery here, which the cars drive from and a charger fills
+  when the run chooses, as far as cars are connected. It keeps TYNDP's battery and a
+  minimum charge, and gives nothing back to the grid:
+  [Electric vehicle fleets](ev-fleets.html).
+- **`timeseries`**. Each zone has an EV node that carries the zone's charging as a
+  demand, and a charger unit from the electricity node that serves it. The yearly
+  energy is TYNDP's charging less what vehicles give back, and the hourly shape is
+  the one TYNDP's run decided, in the weather scenario its spec names:
+  [EV charging timeseries](ev-charging-timeseries.md).
 
 The United Kingdom, Norway and Latvia have no EV node. TYNDP keeps their vehicles
 inside ordinary demand.
@@ -324,7 +334,7 @@ Each is a user constraint in the workbook's `userconstraintdata` sheet: the stat
 
 A build stands on one weather set.
 
-| Weather set | Wind, solar, demand, EV charging | Water | Climate years |
+| Weather set | Wind, solar, demand | Water | Climate years |
 |---|---|---|---|
 | A TYNDP 2026 weather scenario, `WS###` | TYNDP's own series of that scenario | PECD 4.2, the projected year the scenario is | one label, see below |
 | PECD 4.2 history, `PECD42` | PECD 4.2 wind and solar, TYNDP 2024 demand profiles scaled to the new yearly demand | PECD 4.2 history | 1982-2016 |
@@ -339,6 +349,9 @@ A build stands on one weather set.
   about the weather. The config names 1983 as well, with the same hours: that is
   what a solve's look-ahead sees past the year's end.
 - **PECD 4.2 is for more climate years than TYNDP's three.**
+- **Vehicles do not follow the weather set.** A fleet drives the same week all year,
+  and the fixed share's shape is the same in a year's three weather scenarios. The
+  option `timeseries` is the exception: its charging is one weather scenario's.
 
 [TYNDP 2026 weather timeseries](tyndp2026-weather-timeseries.md) has the processors.
 
@@ -357,7 +370,7 @@ none of the four is a candidate to drop.
 | Other non-renewables have a yearly energy | a storage node per band with a steady inflow and a year of storage, pinned back to its start at the year's end |
 | Start costs, minimum up and down times | none: the build is linear |
 | A zone's units can each have a biofuel price | one biomass price a zone: the mean of TYNDP's own prices, weighted by capacity. Denmark's two zones have them |
-| Vehicles give back more than they take in some hours | such an hour counts as no charging; the year's energy is kept |
+| In the option `timeseries`, vehicles give back more than they take in some hours | such an hour counts as no charging; the year's energy is kept |
 | A yearly cap on the biogenic CO2 of synthetic fuels | a cap over each solve's 52-week horizon: Backbone has no yearly limit in a rolling run |
 | Two EU-wide synthetic fuel nodes with a flat demand and an import | a price node per country at the import price, the same while TYNDP's nodes import in every hour; synthetic methane in 2030 has 0.50 GW of demand against 0.54 GW of capacity, the one exception |
 
@@ -395,6 +408,7 @@ none of the four is a candidate to drop.
 | Hydrogen import bands that TYNDP offers at zero | 2 EUR/MWh, so that the decision to import has a cost |
 | Battery round trip | 0.90 in every zone, all of the loss on charging, the model's unit types. TYNDP's is the zone's own, 0.71 to 0.95; weighted by capacity over the model's zones it is 0.90 to 0.91 in every year. One round trip for all avoids fitting each zone |
 | Battery storage | a battery can use all of its storage. TYNDP's run uses 80 % of it, in every zone and year: its batteries hold a fifth less than their stated size |
+| Flexible vehicles | one fleet a zone for TYNDP's four, a minimum charge that is one share for every hour instead of a value an hour, and nothing given back to the grid. The run steers the fleet with all its horizon shows, where TYNDP's fleets act as if they saw about two days. [Electric vehicle fleets](ev-fleets.html#assumes) has each part beside TYNDP's |
 | Where hydro storage starts | the zone's measured filling, its typical share of the band on 1 January (`hydro-start` `typical`), because the build serves other scenarios too, and the runs set beside TYNDP's results take it as well. TYNDP's run starts at half the storage, which in Norway and Sweden is the dry end of 2015-2025's 1 January |
 | France's reservoir floor | a week ahead of TYNDP's: each week's floor is the higher of its own and the next week's, so that a solve averaging a rising week meets it at the week's end |
 | How a year is run | a plan of the year in one solve of 8 h steps, then the rolling run held to its weekly storage levels (`--tracker`). TYNDP's own run solves its year in one go |
@@ -413,7 +427,8 @@ kept on purpose:
 hold them:
 
 - **Electricity demand per zone**, and with it the electricity of hybrid heat pumps.
-- **When vehicles charge.**
+- **When the cars on a fixed profile charge**, and every car's hours in the option
+  `timeseries`.
 - **Hydrogen burnt for heat**, per country.
 - **The electrolysers' efficiency**, one value a year. PEMMDB has a value per zone,
   and TYNDP's run does not use it.
@@ -437,33 +452,41 @@ hold them:
 
 The workbook `src_files/data_files/TYNDP-2026_National_Trends.xlsx` and the config
 `src_files/config_NT2026.ini`, 2030 on `WS003`, are in the repository. The time series
-the config reads are not yet: about 117 MB in `src_files/timeseries/` (the folders
-`TYNDP2026-*` and `PECD42-hydro-projection/`, and `elec_demand_TYNDP2026.csv` and
-`EV_charging_TYNDP2026.csv`), to be published with the scripts that make them. Where
-they are, from the model folder:
+the config reads are not yet: about 123 MB in `src_files/timeseries/`, to be published
+with the scripts that make them. They are eight folders, `TYNDP2026-CSP-noStorage/`,
+`TYNDP2026-EV/`, `TYNDP2026-PV-fleet/`, `TYNDP2026-hydro-levels/`,
+`TYNDP2026-offshore-fleet/`, `TYNDP2026-onshore-fleet/`, `TYNDP2026-unit-limits/` and
+`PECD42-hydro-projection/`, and two files, `elec_demand_TYNDP2026.csv` and
+`EV_charging_TYNDP2026.csv`. Where they are, from the model folder:
 
 ```
 python build_input_data.py src_files config_NT2026.ini
 python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364 --tracker
 ```
 
+- **The config has two builds**, and the first command writes both. The folder above
+  is the default, a zone's vehicles as a fixed share and one flexible fleet.
+  `input_tyndp2026_NationalTrends2026_2030_ev-timeseries` has every vehicle on TYNDP's
+  charging profile, and runs with the same command. `--variant ev-timeseries` after
+  the config's name builds that one alone, and `--variant ""` the default alone.
 - **`--tracker` makes the year two runs**: the plan into
   `results/input_tyndp2026_NationalTrends2026_2030-1982-364d-plan`, then the run into
   `results/input_tyndp2026_NationalTrends2026_2030-1982-364d`. Without it the run is a
   plain rolling run, whose storages follow its weekly far horizon. [The
   mod's page](mod-storage-tracker.md) has the settings and the commands for GAMS alone.
 - **The hydro storages start at their measured typical filling**, the workbook's
-  default. TYNDP's start, half the storage: add
-  `variants = {'': {'hydro-start': {'all': 'half'}}}` to the config.
+  default. TYNDP's start, half the storage: give a build of the config's `variants`
+  the choice `'hydro-start': {'all': 'half'}`.
 - **Another scenario year** is the same config with its `scenario_years` and the
   `weather_scenario` of every spec changed to the year's weather scenario: 2035
   `WS037`, 2040 `WS077`, 2050 `WS092`. Its header says so.
 
 The workbook and the time series are made from the TYNDP 2026 package by scripts in
 `TYNDP2026-scenario/`, which is not yet part of the repository. Its build helper,
-`TYNDP2026-NT-build.py <year | all> [--weather WS### | PECD42]`, writes the config of
-any year and weather set into `input-<weather>_NationalTrends2026_<year>`, the same
-folder `build_input_data.py` writes from that config.
+`TYNDP2026-NT-build.py <year | all> [--weather WS### | PECD42] [--variant <build>]`,
+writes the config of any year and weather set and builds one of its builds into
+`input-<weather>_NationalTrends2026_<year>[_<build>]`, the same folder
+`build_input_data.py` writes from that config.
 
 ## Checking a build and a run
 
@@ -496,9 +519,12 @@ python run_model.py <input folder> --year 1982 --days 364 -- --diag=yes
   `TYNDP2026-*/`: TYNDP's own weather scenarios, its level limits for hydro, and the
   thermal units' availability and must-run by month (`TYNDP2026-unit-limits/`).
 - `src_files/timeseries/PECD42-*/`: PECD 4.2, fetched by `copernicusAPI/`.
-- `src/timeseries/processors/`: `EV_charging_TYNDP2026.py`, `VRE_TYNDP2026.py`,
-  `elec_demand_TYNDP2026.py`, `hydro_inflow_PECD42.py`,
-  `hydro_storage_limits_shares.py` and `unit_limits_monthly.py`.
+- `src_files/timeseries/TYNDP2026-EV/`: the fixed fleets' charging shape per zone and
+  year, and the week a flexible fleet drives and is connected in.
+- `src/timeseries/processors/`: `EV_charging_TYNDP2026.py`, `EV_fleet_demand.py`,
+  `EV_fleet_availability.py`, `VRE_TYNDP2026.py`, `elec_demand_TYNDP2026.py`,
+  `hydro_inflow_PECD42.py`, `hydro_storage_limits_shares.py` and
+  `unit_limits_monthly.py`.
 - `TYNDP2026-scenario/nt2026/`: what the workbook's script decides, each table with
   its reason: `zones.py` for the zones, `rules.py` for the rest.
 
@@ -510,7 +536,8 @@ Service, PECD, CC BY 4.0. ENTSO-E Transparency Platform. NVE, reservoir statisti
 - [Timeseries](timeseries.md): the shared pipeline, and zone folding
 - [TYNDP 2026 weather timeseries](tyndp2026-weather-timeseries.md)
 - [Hydro inflow from PECD 4.2](hydro-pecd42.md)
-- [EV charging timeseries](ev-charging-timeseries.md)
+- [Electric vehicle fleets](ev-fleets.html): the option `1fleet`, the default
+- [EV charging timeseries](ev-charging-timeseries.md): the option `timeseries`
 - [Wind and solar timeseries](vre-timeseries.md): the PECD folders
 - [Source workbook conventions](source-workbook-conventions.md): how the workbook is
   read

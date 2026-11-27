@@ -5,6 +5,11 @@ the [TYNDP 2026 scenario](tyndp2026-scenario.md). The yearly energy comes from t
 demand table; the hours come from TYNDP 2026's own run. See
 [Timeseries](timeseries.md) for the parts shared by every source.
 
+This is the option `timeseries` of the workbook's variant `ev`, which a build has to
+name: the build `ev-timeseries` of `config_NT2026.ini` has it in every zone. The
+default, `1fleet`, gives a zone a flexible fleet in its place:
+[Electric vehicle fleets](ev-fleets.html).
+
 ## One minute summary
 
 - **The shape is TYNDP's decision, not ours.** TYNDP 2026's run decides when
@@ -24,7 +29,9 @@ demand table; the hours come from TYNDP 2026's own run. See
 | which block of the file | the scenario year, and `weather_scenario` in the spec | - |
 | node name | the demand row's node, `ZONE_EV` | - |
 
-Output is negative `ts_influx` on grid `EV`, one series per node.
+Output is negative `ts_influx` on grid `EV`, one series per node. A node of the grid
+with a suffix, `ZONE_EV_fixed` or `ZONE_EV_fleet`, is a fleet's and is left to
+`EV_fleet_demand`.
 
 ## Contents
 
@@ -67,12 +74,13 @@ TYNDP zones folded into the model zone.
 
 The build says which block it read and how many nodes it built. It warns about a
 node whose zone has no column, and about a file that lacks the scenario year, and
-names the script that writes it.
+names the script that writes it. In a build where every zone's vehicles are a fleet
+it has nothing to build, and says so without a warning.
 
 ## What this does not model
 
-- **No flexibility.** Charging follows the profile hour by hour. A storage on the
-  EV node would turn the charger into flexible charging; none is built.
+- **No flexibility.** Charging follows the profile hour by hour. The default
+  option, `1fleet`, has it: [Electric vehicle fleets](ev-fleets.html).
 - **No link to the climate year.** TYNDP's charging follows its own prices, which
   follow its own wind and sun for that weather scenario. A build on that weather
   scenario has the same weather; a build on history years has another.

@@ -89,6 +89,9 @@ not build and why, and has a documentation page of its own.
 - `hydro_inflow_PECD42` and `hydro_storage_limits_shares` processors: inflow from
   PECD 4.2's weekly files, and level limits from a table of shares.
   [docs/hydro-pecd42.md](docs/hydro-pecd42.md)
+- `EV_fleet_demand` and `EV_fleet_availability` processors: a zone's vehicles as a
+  fixed share and one flexible fleet. `EV_charging_TYNDP2026` leaves a fleet's nodes
+  alone. [docs/ev-fleets.html](docs/ev-fleets.html)
 - `hydro_inflow_PECD42`: `zone_factors`, one factor per zone of the files. Norway's
   five zones take their observed water of 2015-2025 in `NationalTrends2026`.
   [docs/hydro-pecd42.md](docs/hydro-pecd42.md#zone-factors)
@@ -105,7 +108,9 @@ not build and why, and has a documentation page of its own.
   `TYNDP-2026_National_Trends.xlsx`. Hydro storages start at their measured typical
   filling; the variant `hydro-start: half` starts them as TYNDP does. Other
   non-renewables store a year of their energy, pinned at the year's end; France's
-  reservoir floor looks a week ahead in its level limits.
+  reservoir floor looks a week ahead in its level limits. A zone's vehicles are a
+  fixed share and one flexible fleet (variant `ev`: `1fleet`, the default); the
+  build `ev-timeseries` has them as a charging profile.
   [docs/tyndp2026-scenario.md](docs/tyndp2026-scenario.md)
 
 ### Source workbooks
@@ -343,7 +348,8 @@ not build and why, and has a documentation page of its own.
 - `tools/check_marginal_costs.py`: the unit types of a built folder that share a
   marginal cost.
 - `tools/input_data_summary.py` knows carbon capture fuel grids, hydrogen storage,
-  import units and solar thermal power.
+  import units and solar thermal power. A grid that holds energy no unit draws from,
+  an EV fleet's battery, is demand, and what fills it a consumer.
 - `check_marginal_costs.py` and `input_data_summary.py` read a unit burning two fuels
   in a fixed ratio (`cb` on an input): costed on the mix, listed under its main fuel.
 - `tools/check_hydro_sources.py`: whether a hydro fleet, its inflow and its limits fit

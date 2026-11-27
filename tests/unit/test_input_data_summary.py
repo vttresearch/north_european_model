@@ -1403,6 +1403,56 @@ class TestEachMegawattIsCountedOnceInAChapter:
         assert costs == {"DRcutofftier1": (400.0, 400.0)}
 
 
+class TestABufferNoUnitDrawsFromIsDemand:
+    """An EV fleet's battery: a charger fills it and only the cars' driving empties it."""
+
+    def _workbook(self, v2g=False):
+        rows = [
+            ("elec", "DE00_elec", "DE00_EVfleetCharger", "input", 80.0),
+            ("EV", "DE00_EV_fleet", "DE00_EVfleetCharger", "output", 80.0),
+            ("elec", "DE00_elec", "DE00_EVcharger", "input", 30.0),
+            ("EV", "DE00_EV_fixed", "DE00_EVcharger", "output", 30.0),
+            ("battery4h", "DE00_battery4h", "DE00_Charge", "output", 50.0),
+            ("elec", "DE00_elec", "DE00_Charge", "input", 50.0),
+            ("battery4h", "DE00_battery4h", "DE00_Disch", "input", 50.0),
+            ("elec", "DE00_elec", "DE00_Disch", "output", 50.0),
+        ]
+        if v2g:
+            rows += [("EV", "DE00_EV_fleet", "DE00_EVgiveBack", "input", 20.0),
+                     ("elec", "DE00_elec", "DE00_EVgiveBack", "output", 20.0)]
+        return make_workbook(
+            p_gnu_io=_io(rows),
+            p_gn=pd.DataFrame({"grid": ["EV", "EV", "battery4h"],
+                               "node": ["DE00_EV_fleet", "DE00_EV_fixed", "DE00_battery4h"],
+                               "energyStoredPerUnitOfState": [1.0, 0.0, 1.0]}),
+        )
+
+    def test_it_holds_energy_and_is_not_a_storage(self):
+        workbook = self._workbook()
+        assert summary.state_grids(workbook) == {"EV", "battery4h"}
+        assert summary.buffered_demand_grids(workbook) == {"EV"}
+
+    def test_what_fills_it_is_a_consumer(self):
+        workbook = self._workbook()
+        storage = (summary.state_grids(workbook) - summary.CARRIER_GRIDS
+                   - summary.buffered_demand_grids(workbook))
+        consumers, charging = summary.split_consumption(
+            summary.consumption_capacity(workbook, "elec", True), storage)
+        assert dict(zip(consumers["label"], consumers["capacity"])) == {"to EV": 110.0}
+        assert list(charging["label"]) == ["to battery4h"]
+
+    def test_no_capacity_is_left_without_a_technology_group(self):
+        assert summary.classify_capacity(self._workbook()).unlabelled.empty
+
+    def test_a_unit_that_draws_from_it_makes_it_a_storage(self):
+        assert summary.buffered_demand_grids(self._workbook(v2g=True)) == set()
+
+    def test_a_state_nothing_is_connected_to_is_left_as_it_is(self):
+        workbook = make_workbook(p_gn=pd.DataFrame({
+            "grid": ["battery"], "node": ["DE00_battery"], "energyStoredPerUnitOfState": [1.0]}))
+        assert summary.buffered_demand_grids(workbook) == set()
+
+
 class TestAStoreIsReportedWhereItGivesItsEnergyBack:
     """A battery under electricity, a heat pit under district heat, inflow hydro under neither."""
 

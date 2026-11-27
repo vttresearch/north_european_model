@@ -44,6 +44,17 @@ REQUIRED_KWARGS = {
         "input_folder", "country_codes", "start_year", "end_year", "scenario_year",
         "df_annual_demands", "demand_grid",
     ),
+    # No scenario_year: it only picks a block of the fixed charging file, and only
+    # when that file has a year column.
+    "EV_fleet_demand": (
+        "input_folder", "country_codes", "start_year", "end_year",
+        "df_annual_demands", "demand_grid",
+    ),
+    # The fleets' units come from unitdata, by the node each is on.
+    "EV_fleet_availability": (
+        "input_folder", "country_codes", "start_year", "end_year",
+        "df_unitdata",
+    ),
     "hydro_inflow_MAF2019": (
         "input_folder", "country_codes", "start_year", "end_year",
         "df_nodedata",
