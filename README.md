@@ -112,6 +112,11 @@ Contact the authors.
 Pages in [docs/](docs/). Add a new page here as well as in the folder, or nothing
 links to it.
 
+Several pages take their examples and their measured sizes and times from the Observed
+Trends scenario: `config_OT2030.ini`, `ObservedTrends.xlsx`, `input_ObservedTrends_2030`.
+That scenario is not part of the repository. The mechanisms those pages show are the
+same for the configs that are; the numbers are that scenario's.
+
 - [Source workbook conventions](docs/source-workbook-conventions.md) — how the builder
   reads the Excel files in `src_files/data_files/`: marking rows and columns as not
   input, where a sheet ends, what happens to a cell that should be a number and is not,
@@ -536,7 +541,7 @@ See the full list of available command line parameters from Backbone's [document
 ### Examples
 
 Working command line options for `backbone.gms` would be, for example:
-* running the model directly from <output_folder>, full year, climate year 1995: `--input_dir=".\north_european_model\input_ObservedTrends_2030" --input_file_excel=inputData.xlsx --climateYear=1995`
+* running the model directly from <output_folder>, full year, climate year 1995: `--input_dir=".\north_european_model\input_tyndp2024_NationalTrends_2030" --input_file_excel=inputData.xlsx --climateYear=1995`
 * Running the model from `.\backbone\input` with all default assumptions: `--input_file_excel=inputData.xlsx`
 * running the selected climate year, 1 week test: `--input_file_excel=inputData.xlsx --modelledDays=7 --climateYear=1995`
 
@@ -574,7 +579,7 @@ that merely finished, and what the Backbone checkout above already covers.
 
 ```
 python run_model.py --list
-python run_model.py input_ObservedTrends_2030 --year 1998 --days 1
+python run_model.py input_tyndp2024_NationalTrends_2030 --year 2012 --days 1
 ```
 
 It runs the model through that checkout, which owns GAMS, the solver and the per-run
@@ -583,9 +588,9 @@ files stay the quick by-hand route, **one at a time** — they end with a `cmd` 
 opens an interactive shell, which is convenient by hand and a hang that never ends under
 a script.
 
-**The check worth automating.** A one-day run on OT2030 is the cheapest thing that proves
-the whole chain end to end — a build, then `python run_model.py input_ObservedTrends_2030
---year 1998 --days 1`. From cold the two take about ten minutes together; with the build cache warm
+**The check worth automating.** A one-day run is the cheapest thing that proves the whole
+chain end to end — a build, then `python run_model.py <input folder> --year <climate year>
+--days 1`. From cold the two take about ten minutes together; with the build cache warm
 the build alone is about two minutes and the solve about twenty seconds. It needs the
 [time series downloaded earlier](#downloading-required-time-series-files) to be in place;
 nothing in the pipeline can produce those.
@@ -628,7 +633,7 @@ there before writing a throwaway script.
 time, with results close to a run without it. Load it after the bare `--`:
 
 ```
-python run_model.py input_ObservedTrends_2030 --year 1998 --days 3 -- --mod1_dir=north_european_model/mod-simplify-NEBB
+python run_model.py <input folder> --year <climate year> --days 3 -- --mod1_dir=north_european_model/mod-simplify-NEBB
 ```
 
 By hand, add `--mod1_dir="./north_european_model/mod-simplify-NEBB"` to the `backbone.gms`

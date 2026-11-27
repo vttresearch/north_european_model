@@ -77,14 +77,17 @@ __pycache__/
 *.tmp*
 *~lock*
 
-# Run scripts. The four listed here are shared: two scenarios, a one-day and a
-# three-day run each. Every other run-*.cmd is somebody's own -- another climate
+# Run scripts. The two listed here are shared: a one-day and a three-day run of
+# NT2030. Every other run-*.cmd is somebody's own -- another scenario or climate
 # year, a longer horizon, a different solver -- and stays on their machine.
 /*.cmd
 !/run-NT2030-2012-1d.cmd
 !/run-NT2030-2013-3d.cmd
-!/run-OT2030-1998-1d.cmd
-!/run-OT2030-1998-3d.cmd
+
+# Observed Trends is not shared: its configs and workbooks stay on the machine that
+# has them, beside the shared ones, so that it still builds there.
+/src_files/config_OT*.ini
+/src_files/data_files/ObservedTrends*.xlsx
 
 # personal notes
 todo.txt
