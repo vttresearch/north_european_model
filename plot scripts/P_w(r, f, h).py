@@ -1,55 +1,57 @@
 import matplotlib.pyplot as plt
 import os
-import pandas as pd
-from plot_utils import path, fuel, fuel_metadata, regionCodes, data_processing
 import gams.transfer as gt
 
 os.system('cls')
 
+# Initialization _______________________________________________________________________________________________________
+
+from plot_utils import path, fuel, fuel_metadata, data_processing
+
+regions_FI         = ['FIN0', 'FIW0', 'FIC0', 'FIE0', 'FISW', 'FISE', 'FIUU']  # FIN0 and FIW0 are net producers
+regions_conneceted = ['SE01', 'SE03', 'EE00']
+regions_all        = regions_FI + regions_conneceted
+
+flow_colors   = [(0.0, 0.8, 1.0), (0.5, 0.8, 1.0),
+                 (0.5, 0.8, 0.7), (0.5, 0.8, 0.4), (0.4, 0.6, 0.4), (0.3, 0.5, 0.3), (0.2, 0.4, 0.2),
+                 (0.6, 0.6, 0.0), (0.5, 0.5, 0.0), (0.4, 0.4, 0.0)]
+flow_hatches  = ['|||', '|||', '---', '---', '---', '---', '---', 'xxx', 'xxx', 'xxx']
+flow_metadata = {r: {'color': c, 'hatch': h} for r, c, h in zip(regions_all, flow_colors, flow_hatches)}
+
 t0 = 0*7*24#(31+28+31+30+31+30)*24
-inflowCodes = regionCodes + ['SE01', 'SE03', 'EE00']
 
 # Plot settings ________________________________________________________________________________________________________
 
-def region_subplots(axs, gen_rft, inflow_rft, fuel_color, inflow_colors, i, region, t0):
+def stack_flows(ax, flow, base, flow_metadata): 
+    # Stacks regional flows above aggregated generation/consumption base.
     
-    ax = axs[i, 0]
+    cumulative = base
 
-    gen = gen_rft.loc[region]
-    gen.plot.area(
-        stacked=True,
-        ax=ax,
-        legend=False,
-        xlim=[t0, t0 + 168],
-        color=fuel_color,
-        linewidth=0
-    )
-
-    # Stack hatched imports above the generation total.
-    inflow = inflow_rft.loc[region]
-    cumulative = gen.sum(axis=1)
-    for source, color in zip(inflowCodes, inflow_colors):
-        if source in regionCodes[:2]:
-            hatch_pattern = '|' * 3
-        elif source in regionCodes[2:]:
-            hatch_pattern = '-' * 3
-        else:
-            hatch_pattern = 'x' * 3
-
-        next_cumulative = cumulative + inflow[source]
+    for f in flow.columns:
+        style = flow_metadata[f]
+        next_cumulative = cumulative + flow[f]
         ax.fill_between(
-            inflow.index,
+            flow.index,
             cumulative,
             next_cumulative,
-            facecolor=color,
+            facecolor=style['color'],
             edgecolor='white',
-            hatch=hatch_pattern,
+            hatch=style['hatch'],
             linewidth=0.1,
-            label=source
+            label=f
         )
         cumulative = next_cumulative
 
-    ax.text(0.5, 0.85, region, transform=ax.transAxes)
+
+def subplot(ax, local, flow, fuel_metadata, flow_metadata, t0):
+
+    colors = [fuel_metadata[code]['color'] for code in local.columns]
+    names  = [fuel_metadata[code]['name']  for code in local.columns]
+    
+    local.set_axis(names, axis=1).plot.area(
+        stacked=True, ax=ax, legend=False, xlim=[t0, t0 + 168], color=colors, linewidth=0)
+
+    stack_flows(ax, flow, local.sum(axis=1), flow_metadata)
 
 
 def format_axes(axs, t0):
@@ -64,28 +66,25 @@ def format_axes(axs, t0):
             
             ax.set_xticks(day_end, [])
             
-            xlabel_y = ax.get_ylim()[0] - (ax.get_ylim()[1] - ax.get_ylim()[0]) * 0.05
+            # y = -0.05 in axes units: independent of the OY range
             for mid, label in zip(day_mid, ['1', '2', '3', '4', '5', '6', '7']):
-                ax.text(mid, xlabel_y, label, ha='center', va='top')
+                ax.text(mid, -0.05, label, ha='center', va='top', transform=ax.get_xaxis_transform())
 
             ax.set_xlabel('days', labelpad=8)
 
-            # OY: uniform tick number (not always work) without excesive labels
+            # OY: range is shared by both columns of a row (sharey='row'), tick labels only in the first column
 
-            if columnNr == 1:
-                ax.yaxis.tick_right()
+            ax.set_ylim(0, 24 if rowNR < 2 else 8)
 
-            ax.yaxis.set_major_locator(plt.MaxNLocator(4))
-            
-            if rowNR < 2:
-                ax.set_ylim(0, 24)
+            if columnNr == 0:
+                ax.yaxis.set_major_locator(plt.MaxNLocator(4))
+
+                tick_labels = ax.get_yticklabels()
+                for idx in [0, 1, 3]:
+                    if idx < len(tick_labels):
+                        tick_labels[idx].set_visible(False)
             else:
-                ax.set_ylim(0, 8)
-
-            tick_labels = ax.get_yticklabels()
-            for idx in [0, 1, 3]:
-                if idx < len(tick_labels):
-                    tick_labels[idx].set_visible(False)
+                ax.tick_params(labelleft=False)
 
             # Gridlines
 
@@ -93,37 +92,43 @@ def format_axes(axs, t0):
             ax.grid(True, which='minor', axis='y'   , linestyle=':', color='black', linewidth=0.5)
 
 
-def legend_and_labels(fig, axs, fuel_name):
-    handles, labels = axs[0, 0].get_legend_handles_labels()
-    leg = fig.legend(handles[::-1], fuel_name[::-1], loc='lower center', ncol=6, handlelength=1, handleheight=1, columnspacing=0.6)
+def legend_and_labels(fig, axs):
+
+    handles, labels = [], []
+    for ax in axs[0]:
+        ax_handles, ax_labels = ax.get_legend_handles_labels()
+        for handle, label in zip(ax_handles, ax_labels):
+            if label not in labels:
+                handles.append(handle)
+                labels.append(label)
+
+    leg = fig.legend(handles[::-1], labels[::-1], loc='lower center', ncol=6, handlelength=1, handleheight=1, columnspacing=0.6)
     leg.get_frame().set_edgecolor('none')
 
-    plt.suptitle('Generation and imports [GW]', fontsize=9)
-    plt.subplots_adjust(top=0.96, bottom=0.15, left=0.05, right=0.95, wspace=0, hspace=0)
+    axs[0, 0].set_title('Generation and imports [GW]',   fontsize=9)
+    axs[0, 1].set_title('Consumption and exports [GW]', fontsize=9)
+    plt.subplots_adjust(top=0.94, bottom=0.17, left=0.05, right=0.95, wspace=0, hspace=0)
 
 
-def plot_generation(gen_rft, inflow_rft, fuel_metadata, regionCodes, t0, path):
+def plot_regional_balance(gen, con, inflow, outflow, fuel_metadata, flow_metadata, regions_FI, t0, path):
 
     # Layout
     plt.rcParams['font.size'] = 9
     plt.rcParams['hatch.linewidth'] = 0.5
-    fig, axs = plt.subplots(7, 1, figsize=(17/2.54, 23/2.54), squeeze=False)
-
-    # Legend labels and colors
-    supply_names  = [fuel_metadata[code]['name']  for code in gen_rft.columns] + inflowCodes
-    supply_colors = [fuel_metadata[code]['color'] for code in gen_rft.columns]
-    flow_colors   = pd.Series([(0.0, 0.8, 1.0), (0.5, 0.8, 1.0), (0.5, 0.8, 0.7), (0.5, 0.8, 0.4),
-                               (0.4, 0.6, 0.4), (0.3, 0.5, 0.3), (0.2, 0.4, 0.2), 
-                               (0.6, 0.6, 0.0), (0.5, 0.5, 0.0), (0.4, 0.4, 0.0)])
+    fig, axs = plt.subplots(7, 2, figsize=(17/2.54, 23/2.54), squeeze=False, sharey='row')
 
     # Plot
-    for i, region in enumerate(regionCodes):
-        region_subplots(axs, gen_rft, inflow_rft, supply_colors, flow_colors, i, region, t0)
+    for i, region in enumerate(regions_FI):
+        subplot(axs[i, 0], gen.loc[region], inflow.loc[region],  fuel_metadata, flow_metadata, t0)
+        subplot(axs[i, 1], con.loc[region], outflow.loc[region], fuel_metadata, flow_metadata, t0)
+
+        axs[i, 1].text(0.96, 0.85, region, transform=axs[i, 0].transAxes, fontweight='bold')
 
     format_axes(axs, t0)
-    legend_and_labels(fig, axs, supply_names)
+    legend_and_labels(fig, axs)
 
     plt.savefig(os.path.join(path.output_dir, 'P(r, f, h).png'))
+
 
 # Data processing ______________________________________________________________________________________________________
 
@@ -137,6 +142,7 @@ def move_shortages(gen, con):
     con = con.reindex(gen.index, fill_value=0).join(shortage)
 
     return gen, con
+
 
 def flowdata(path):
 
@@ -166,11 +172,14 @@ def flowdata(path):
 
     return tr_nnt
 
-def flow_table(tr, gen, regionCodes, node1, node2):
+
+def flow_table(tr, gen, regions_FI, regions_all, node1, node2):
 
     # Filtering and pivoting
-    flow = tr[tr[node1].isin(regionCodes)]
+    flow = tr[tr[node1].isin(regions_FI)]
     flow = flow.pivot(index=[node1, 't'], columns=node2, values='value' ).fillna(0)
+
+    flow = flow[sorted(flow.columns, key=regions_all.index)]
 
     # Reformating to match gen
     flow.index = flow.index.set_names(['node', 't'])
@@ -179,13 +188,14 @@ def flow_table(tr, gen, regionCodes, node1, node2):
 
     return flow
 
+
 # Main _________________________________________________________________________________________________________________
 
-gen, con, _ = data_processing(path, fuel, regionCodes, 't')
+gen, con, _ = data_processing(path, fuel, regions_FI, 't')
 gen, con    = move_shortages(gen, con)
 
 tr      = flowdata(path)
-inflow  = flow_table(tr, gen, regionCodes, 'to_node', 'from_node')
-outflow = flow_table(tr, gen, regionCodes, 'from_node', 'to_node')
+inflow  = flow_table(tr, gen, regions_FI, regions_all, 'to_node', 'from_node')
+outflow = flow_table(tr, gen, regions_FI, regions_all, 'from_node', 'to_node')
 
-plot_generation(gen, inflow, fuel_metadata, regionCodes, t0, path)
+plot_regional_balance(gen, con, inflow, outflow, fuel_metadata, flow_metadata, regions_FI, t0, path)

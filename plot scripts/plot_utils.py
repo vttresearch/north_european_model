@@ -30,7 +30,8 @@ fuel = Fuels(
                           'Biomass', 'ror', 'reservoir',                  # Flexible RE
                           'onshore', 'offshore', 'PV',                    # VRE
                           'psClosed', 'psOpen', 'batterystor', 'hydrogen',# Storage
-                          'Elshortage', 'H2shortage', 'curtailment']),    # Disbalance
+                          'Elshortage', 'H2shortage', 'curtailment',      # Disbalance
+                          'consumption']),
     name =    pd.Series(['Nuclear',
                           'Lignite', 'Hard coal', 'Oil shale', 'Gas',     # Fossil
                           'Biomass', 'Ror hydro', 'Reservoir hydro',      # Flexible RE
@@ -43,14 +44,14 @@ fuel = Fuels(
                          (0.0, 0.5, 0.0), (0.0, 0.0, 0.8), (0.0, 0.4, 1.0),
                          (0.0, 0.8, 1.0), (0.4, 1.0, 1.0), (1.0, 1.0, 0.0),
                          (0.5, 0.3, 0.0), (0.8, 0.5, 0.0), (1.0, 0.7, 0.3), (0.0, 0.5, 0.5),
-                         (1.0, 0.0, 0.0), (1.0, 0.5, 0.5), (0.8, 0.4, 1.0)])
+                         (1.0, 0.0, 0.0), (1.0, 0.5, 0.5), (0.8, 0.4, 1.0),
+                         (0.2, 0.2, 0.2)])
 )
 
 fuel_metadata = {gn: {'name': n, 'color': c} for gn, n, c in zip(fuel.gdx_name, fuel.name, fuel.color)}
 
 countryCodes = ['DE', 'FR', 'UK', 'ES', 'PL', 'NL', 'BE', 'SE', 'DK', 'FI', 'NO', 'LT', 'LV', 'EE']
                                                                             # Sorted by population size
-regionCodes  = ['FIN0', 'FIW0', 'FIC0', 'FIE0', 'FISW', 'FISE', 'FIUU']     # Sorted geographically from north to south
 
 # Data processing ______________________________________________________________________________________________________
 
