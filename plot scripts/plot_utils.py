@@ -31,21 +31,21 @@ fuel = Fuels(
                           'onshore', 'offshore', 'PV',                    # VRE
                           'psClosed', 'psOpen', 'batterystor', 'hydrogen',# Storage
                           'Elshortage', 'H2shortage', 'curtailment',      # Disbalance
-                          'consumption']),
+                          'consumption', 'P2H']),
     name =    pd.Series(['Nuclear',
                           'Lignite', 'Hard coal', 'Oil shale', 'Gas',     # Fossil
                           'Biomass', 'Ror hydro', 'Reservoir hydro',      # Flexible RE
                           'Onshore wind', 'Offshore wind', 'Solar PV',    # VRE
                           'Closed PHS', 'Open PHS', 'Battery', 'hydrogen',# Storage
                           'El. shortage', 'H2 shortage', 'Curtailment',   # Disbalance
-                          'Consumption']),
+                          'El. load', 'P2H load']),
     color =   pd.Series([(0.5, 0.0, 0.6),
                          (0.0, 0.0, 0.0), (0.4, 0.4, 0.4), (0.6, 0.6, 0.6), (0.8, 0.8, 0.8),
                          (0.0, 0.5, 0.0), (0.0, 0.0, 0.8), (0.0, 0.4, 1.0),
                          (0.0, 0.8, 1.0), (0.4, 1.0, 1.0), (1.0, 1.0, 0.0),
                          (0.5, 0.3, 0.0), (0.8, 0.5, 0.0), (1.0, 0.7, 0.3), (0.0, 0.5, 0.5),
                          (1.0, 0.0, 0.0), (1.0, 0.5, 0.5), (0.8, 0.4, 1.0),
-                         (0.2, 0.2, 0.2)])
+                         (0.0, 0.0, 0.0), (0.4, 0.4, 0.4)])
 )
 
 fuel_metadata = {gn: {'name': n, 'color': c} for gn, n, c in zip(fuel.gdx_name, fuel.name, fuel.color)}
@@ -55,7 +55,7 @@ countryCodes = ['DE', 'FR', 'UK', 'ES', 'PL', 'NL', 'BE', 'SE', 'DK', 'FI', 'NO'
 
 # Data processing ______________________________________________________________________________________________________
 
-def load_data(path):
+def load_data(path, h2_load):
 
     result_gdx    = gt.Container(path.result_gdx)
     gen_gnfFt     = result_gdx['r_genByFuel_gnft'   ].records
@@ -68,10 +68,16 @@ def load_data(path):
     influx_elec   = influx['node'].str.contains('elec')
     influx_f00    = influx['f'] == 'f00'
     con_gnfFt     = influx[influx_elec & influx_f00].copy()
-    
-    return gen_gnfFt, curtail_gnft, shortage_gnft, con_gnfFt
 
-def account_special_fuels(gen_gnfFt, curtail_gnft, shortage_gnft):
+    # Electricity consumed by power-to-hydrogen units (H2 load), read only on request
+    P2H_gnft = None
+    if h2_load:
+        unittype_gnft = debug_gdx['r_genByUnittype_gnft'].records
+        P2H_gnft      = unittype_gnft[unittype_gnft.grid.str.contains('elec') & (unittype_gnft.unittype == 'P2H')].copy()
+    
+    return gen_gnfFt, curtail_gnft, shortage_gnft, con_gnfFt, P2H_gnft
+
+def account_special_fuels(gen_gnfFt, curtail_gnft, shortage_gnft, P2H_gnft):
     
     curtail_gnft['uni'] = 'curtailment'
     gen_gnfFt = pd.concat([gen_gnfFt, curtail_gnft])
@@ -84,6 +90,12 @@ def account_special_fuels(gen_gnfFt, curtail_gnft, shortage_gnft):
         Elshortage_gnft['uni'] = 'Elshortage'
 
         gen_gnfFt = pd.concat([gen_gnfFt, H2shortage_gnft, Elshortage_gnft])
+
+    if P2H_gnft is not None:
+        P2H_gnft = P2H_gnft.rename(columns={'unittype': 'uni'})
+        P2H_gnft['value'] = -P2H_gnft.value             # Consumption is negative in the input data
+
+        gen_gnfFt = pd.concat([gen_gnfFt, P2H_gnft])
 
     gen_gnfFt.loc[gen_gnfFt.value < 0, 'value'] = 0  # For unknown reasons there are tiny negative values
     
@@ -117,12 +129,11 @@ def filter_fuels(gen_nft, fuel):
     
     fuelsPresent = gen_nft.fuel.unique()
     iPresent     = fuel.gdx_name.isin(fuelsPresent)
+    iLoad        = fuel.gdx_name == 'consumption'
 
+    fuel.name     = fuel.name[iPresent | iLoad]    # Legend labels: present fuels followed by El. load
     fuel.gdx_name = fuel.gdx_name[iPresent]
     fuel.color    = fuel.color[iPresent]
-    
-    iPresent = pd.concat([iPresent, pd.Series([True])], ignore_index=True)
-    fuel.name     = fuel.name[iPresent]
 
     return fuel
 
@@ -162,17 +173,17 @@ def pivot_and_order(gen_nft, con_nt, fuel, locationCodes, time_column):
     
     return gen_nft, con_nt
 
-def data_processing(path, fuel, locationCodes, t_resolution):
+def data_processing(path, fuel, locationCodes, t_resolution, h2_load=False):
 
-    gen_gnfFt, curtail_gnft, shortage_gnft, con_gnfFt = load_data(path)
-    gen_gnfFt       = account_special_fuels(gen_gnfFt, curtail_gnft, shortage_gnft)
+    gen_gnfFt, curtail_gnft, shortage_gnft, con_gnfFt, P2H_gnft = load_data(path, h2_load)
+    gen_gnfFt       = account_special_fuels(gen_gnfFt, curtail_gnft, shortage_gnft, P2H_gnft)
 
     if len(locationCodes[0]) == 4:      # if region / not country
         gen_gnfFt = gen_gnfFt[gen_gnfFt.node.str.startswith('FI')].copy()
         con_gnfFt = con_gnfFt[con_gnfFt.node.str.startswith('FI')].copy()
 
-    gen_nft, con_nt = reindex_and_filter   (gen_gnfFt, con_gnfFt)
-    fuel            = filter_fuels         (gen_nft, fuel)
+    gen_nft, con_nt = reindex_and_filter(gen_gnfFt, con_gnfFt)
+    fuel            = filter_fuels      (gen_nft, fuel)
 
     if len(locationCodes[0]) == 2:      # if country / not region
         gen_nft, con_nt = aggregate_by_country (gen_nft, con_nt)
@@ -184,5 +195,12 @@ def data_processing(path, fuel, locationCodes, t_resolution):
 
     gen_nft /= 1e3   # MW →  GW
     con_nt /= -1e3   # consumption values in input data are negative
+
+    # H2 load is a consumption: it travels with the generation until here, then moves to the consumption table
+    if h2_load and 'P2H' in gen_nft:
+        con_nt['P2H'] = gen_nft.pop('P2H')
+
+        i_P2H = fuel.gdx_name.index[fuel.gdx_name == 'P2H']
+        fuel.gdx_name, fuel.color, fuel.name = (s.drop(i_P2H) for s in (fuel.gdx_name, fuel.color, fuel.name))
 
     return gen_nft, con_nt, fuel

@@ -74,22 +74,20 @@ def format_axes(axs, t0):
 
             # OY: range is shared by both columns of a row (sharey='row'), tick labels only in the first column
 
-            ax.set_ylim(0, 24 if rowNR < 2 else 8)
+            ymax    = 24 if rowNR < 2 else 8
+            yticks  = [ymax * k / 4 for k in range(5)]                          # 0, 1/4, 1/2, 3/4, 1 of the range
+            ylabels = [f'{y:g}' if k in (2, 4) else '' for k, y in enumerate(yticks)]
 
-            if columnNr == 0:
-                ax.yaxis.set_major_locator(plt.MaxNLocator(4))
+            ax.set_ylim(0, ymax)
+            ax.set_yticks(yticks, ylabels)
+            ax.yaxis.set_minor_locator(plt.NullLocator())
 
-                tick_labels = ax.get_yticklabels()
-                for idx in [0, 1, 3]:
-                    if idx < len(tick_labels):
-                        tick_labels[idx].set_visible(False)
-            else:
+            if columnNr == 1:
                 ax.tick_params(labelleft=False)
 
             # Gridlines
 
             ax.grid(True, which='major', axis='both', linestyle=':', color='black', linewidth=0.5)
-            ax.grid(True, which='minor', axis='y'   , linestyle=':', color='black', linewidth=0.5)
 
 
 def legend_and_labels(fig, axs):
@@ -191,7 +189,7 @@ def flow_table(tr, gen, regions_FI, regions_all, node1, node2):
 
 # Main _________________________________________________________________________________________________________________
 
-gen, con, _ = data_processing(path, fuel, regions_FI, 't')
+gen, con, _ = data_processing(path, fuel, regions_FI, 't', h2_load=True)
 gen, con    = move_shortages(gen, con)
 
 tr      = flowdata(path)
