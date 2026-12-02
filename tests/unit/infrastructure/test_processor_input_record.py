@@ -17,10 +17,15 @@ from src.infrastructure.processor_input_record import (
     file_manifest,
     files_still_match,
     frame_record,
+    undeclared_files,
 )
 
+#: A processor that declared its files, with none on disk yet. The default of
+#: `record`, because a record with no declaration never compares as unchanged.
+DECLARED = {"folder": "timeseries", "patterns": ["*.csv"], "entries": {}}
 
-def record(frame: pd.DataFrame, scalars: dict | None = None, files=None) -> dict:
+
+def record(frame: pd.DataFrame, scalars: dict | None = None, files=DECLARED) -> dict:
     return build_record({"unitdata": frame}, scalars or {}, files)
 
 
@@ -56,7 +61,7 @@ class TestStability:
 
 class TestMissingIsNotZero:
     """`0` and `pd.NA` are distinct in SourceDataPipeline frames, unlike at the
-    GDX boundary, and `method=replace` depends on the difference."""
+    GDX boundary, and `method=replace-partial` depends on the difference."""
 
     @pytest.mark.parametrize("value", [0, 0.0, ""])
     def test_a_present_value_is_not_recorded_as_missing(self, value):
@@ -137,6 +142,59 @@ class TestInputFiles:
         assuming "no files" would serve the old GDX after a new download."""
         assert file_manifest(tmp_path, ()) is None
         assert not files_still_match(None)
+
+    def test_two_records_that_declare_nothing_are_not_an_unchanged_input(self):
+        """Both hold no files, so they compare equal, and "equal" once spared a
+        processor whose files nobody was watching."""
+        frame = pd.DataFrame({"country": ["FI"], "twh/year": [100.0]})
+        undeclared = record(frame, files=None)
+        assert describe_difference(undeclared, record(frame, files=None)) == (
+            "it does not say which input files it reads, so it always reruns"
+        )
+
+    def test_a_changed_file_is_the_reason_given(self, tmp_path):
+        frame = pd.DataFrame({"country": ["FI"], "twh/year": [100.0]})
+        (tmp_path / "a.csv").write_text("x", encoding="utf-8")
+        was = record(frame, files=file_manifest(tmp_path, ("*.csv",)))
+        (tmp_path / "a.csv").write_text("xx", encoding="utf-8")
+        now = record(frame, files=file_manifest(tmp_path, ("*.csv",)))
+        assert describe_difference(was, now) == "its input files changed"
+
+
+class TestFilesReadButNotDeclared:
+    """The declaration is written by hand beside the code that opens the files.
+    A file read and not declared is watched by nobody."""
+
+    def test_a_declared_file_is_covered(self, tmp_path):
+        (tmp_path / "a.csv").write_text("x", encoding="utf-8")
+        manifest = file_manifest(tmp_path, ("*.csv",))
+        assert undeclared_files(manifest, [tmp_path / "a.csv"]) == []
+
+    def test_a_file_the_patterns_miss_is_named_once(self, tmp_path):
+        for name in ("a.csv", "table.txt"):
+            (tmp_path / name).write_text("x", encoding="utf-8")
+        manifest = file_manifest(tmp_path, ("*.csv",))
+        read = [tmp_path / "a.csv", tmp_path / "table.txt", tmp_path / "table.txt"]
+        assert undeclared_files(manifest, read) == [str(tmp_path / "table.txt")]
+
+    def test_a_file_in_the_second_folder_is_covered(self, tmp_path):
+        first, second = tmp_path / "first", tmp_path / "second"
+        for folder in (first, second):
+            folder.mkdir()
+            (folder / "a.csv").write_text("1", encoding="utf-8")
+        manifest = file_manifest(first, ("*.csv",), more_folders=(second,))
+        assert undeclared_files(manifest, [second / "a.csv"]) == []
+
+    def test_a_file_of_the_same_name_elsewhere_is_not(self, tmp_path):
+        inside, outside = tmp_path / "inside", tmp_path / "outside"
+        for folder in (inside, outside):
+            folder.mkdir()
+            (folder / "a.csv").write_text("1", encoding="utf-8")
+        manifest = file_manifest(inside, ("*.csv",))
+        assert undeclared_files(manifest, [outside / "a.csv"]) == [str(outside / "a.csv")]
+
+    def test_with_nothing_declared_every_file_read_is_undeclared(self, tmp_path):
+        assert undeclared_files(None, [tmp_path / "a.csv"]) == [str(tmp_path / "a.csv")]
 
 
 class TestASecondFolderInTheManifest:

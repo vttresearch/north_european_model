@@ -189,6 +189,19 @@ class TestTheInventoryIsComplete:
             f"Add a row naming the kwargs they refuse to start without."
         )
 
+    def test_every_processor_declares_the_files_it_reads(self):
+        """A processor that declared none would rerun every build. In this
+        repository every processor reads files, so a missing declaration is
+        drift rather than a choice."""
+        undeclared = [
+            name for name in sorted(REQUIRED_KWARGS)
+            if not _load(name).reads_input_files
+        ]
+        assert not undeclared, (
+            f"processor(s) {undeclared} declare no reads_input_files. Name the "
+            f"files each opens, as glob patterns under its input folder."
+        )
+
     def test_every_module_defines_a_class_of_the_same_name(self):
         # ProcessorRunner loads by name and reports a warning otherwise; this
         # catches the mismatch in the suite instead of at build time.

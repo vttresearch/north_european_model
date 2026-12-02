@@ -131,6 +131,12 @@ class BaseProcessor(ABC):
         old GDX after a new download with nothing saying so. The cost is visible
         rather than silent, which is the point.
 
+        The declaration is written by hand, so it is held against what the
+        processor is seen to read: `read_input_csv` and `read_input_excel` note
+        each file in `files_read`, and ProcessorRunner warns about one the
+        declaration does not cover. A file opened by code of the processor's own
+        is not seen, and has to be declared all the same.
+
         Name only what you read. A file the build itself writes into the input
         folder -- `elec_demand_TYNDP2024`'s parquet cache is the one shipped
         example -- would otherwise change the record after every cold build and
@@ -184,10 +190,23 @@ class BaseProcessor(ABC):
         self.main_result: Optional[pd.DataFrame] = None
         self.frames: dict[str, pd.DataFrame] = {}
         self.nothing_to_build: bool = False
+        self.files_read: list[str] = []
 
     # ------------------------------------------------------------------
     # Reading input files
     # ------------------------------------------------------------------
+
+    def _note_read(self, path) -> None:
+        """Remember a file a reader was asked for.
+
+        ProcessorRunner holds the list against `reads_input_files`. Through
+        `__dict__`, because a subclass that never called `super().__init__` has
+        no list yet, and that is no reason to stop it reading.
+        """
+        read = self.__dict__.setdefault("files_read", [])
+        if str(path) not in read:
+            read.append(str(path))
+
     #
     # Nothing forces a processor through these, but ProcessorRunner is no
     # substitute: it checks output *values*, while a malformed input file also
@@ -276,6 +295,7 @@ class BaseProcessor(ABC):
                 "every column. Set an index on the returned frame if you need one."
             )
 
+        self._note_read(path)
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             df = pd.read_csv(path, index_col=False, na_values=na_values, **kwargs)
@@ -310,6 +330,7 @@ class BaseProcessor(ABC):
             If any column mixes real numbers with values that look like numbers
             but do not parse.
         """
+        self._note_read(path)
         df = pd.read_excel(path, **kwargs)
         sheet = kwargs.get("sheet_name")
         source = f"{path}:{sheet}" if sheet is not None else str(path)

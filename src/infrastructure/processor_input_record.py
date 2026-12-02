@@ -21,7 +21,7 @@ cell becomes a string token by one rule.
 Three rules earn their place:
 
 - **`pd.NA` and `0` stay distinct.** These are SourceDataPipeline frames, where
-  the distinction is live -- `method=replace` depends on it -- unlike the
+  the distinction is live -- `method=replace-partial` depends on it -- unlike the
   BBExcel and GDX boundaries where `0 = NA = "not set"`. `MISSING` is a token no
   cell can produce, rather than an empty string, which a cell can.
 - **Floats round-trip.** `repr` rather than any formatting, so 0.1 does not
@@ -31,6 +31,7 @@ Three rules earn their place:
   processor when a workbook is renamed and nothing else changed.
 """
 
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -141,6 +142,35 @@ def files_still_match(files: dict | None) -> bool:
     )
 
 
+def undeclared_files(files: dict | None, read) -> list[str]:
+    """The paths in ``read`` that the manifest ``files`` does not watch.
+
+    A processor reads whatever its code opens, and ``reads_input_files`` is a
+    list its author writes by hand: nothing else ties the two together. This is
+    the tie, for the files a processor is seen to read. A file it opens that the
+    manifest does not hold can be replaced without the cache noticing.
+
+    ``files`` of None, a processor that declared nothing, watches no file at
+    all, so every path read comes back.
+    """
+    def key(path) -> str:
+        return os.path.normcase(os.path.abspath(str(path)))
+
+    watched = set()
+    if files:
+        folders = [files] + list(files.get("more", ()))
+        for part in folders:
+            root = part.get("folder", "")
+            watched.update(key(os.path.join(root, name)) for name in part.get("entries", {}))
+
+    missing, seen = [], set()
+    for path in read:
+        if key(path) not in watched and key(path) not in seen:
+            seen.add(key(path))
+            missing.append(str(path))
+    return missing
+
+
 def build_record(frames: dict, scalars: dict, files: dict | None) -> dict:
     """The whole input to one spec's run, ready to store and compare."""
     return {
@@ -230,9 +260,12 @@ def describe_difference(old: dict | None, new: dict) -> str | None:
     if old is None:
         return "nothing was recorded for it yet"
 
+    # Before the comparison, not inside it: two records that both declare no
+    # files compare equal, and "equal" would spare a processor whose files
+    # nobody is watching.
+    if new.get("files") is None:
+        return "it does not say which input files it reads, so it always reruns"
     if old.get("files") != new.get("files"):
-        if new.get("files") is None:
-            return "it does not say which input files it reads, so it always reruns"
         return "its input files changed"
 
     old_scalars, new_scalars = old.get("scalars", {}), new.get("scalars", {})

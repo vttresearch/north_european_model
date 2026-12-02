@@ -357,6 +357,52 @@ class ProcessorRunner:
                     level="warn",
                 )
 
+    def _warn_on_undeclared_reads(
+        self, processor_name: str, processor_instance, files: dict | None, input_folder
+    ) -> None:
+        """Name the files a processor read that its `reads_input_files` does not cover.
+
+        The declaration is a list written by hand beside the code that opens the
+        files, and nothing else holds the two together. A file read and not
+        declared is watched by nobody: replace it, and the cache serves the series
+        built from the old one.
+
+        Only what went through `read_input_csv` and `read_input_excel` is seen. A
+        processor that opens files with code of its own, or that is not a
+        BaseProcessor at all, is not checked, and one that reads no file is not
+        warned about: the check answers for the files it saw, never for silence.
+        """
+        missing = processor_input_record.undeclared_files(
+            files, getattr(processor_instance, "files_read", ())
+        )
+        if not missing:
+            return
+
+        def shown(path: str) -> str:
+            # Inside the processor's own folder a name is enough; a file from
+            # anywhere else, another drive included, is shown as it was given.
+            try:
+                relative = os.path.relpath(path, input_folder)
+            except ValueError:
+                return path
+            return path if relative.startswith("..") else relative
+
+        names = summarise(sorted(shown(path) for path in missing))
+        if files is None:
+            message = (
+                f"Processor '{processor_name}' declares no reads_input_files, so it reruns "
+                f"every build. It read {names}: name them in reads_input_files, and it "
+                f"reruns only when one of them changes."
+            )
+        else:
+            message = (
+                f"Processor '{processor_name}' read {len(missing)} file(s) its "
+                f"reads_input_files does not name: {names}. A replaced one would go "
+                f"unnoticed, and the series built from it would stand. Add them to "
+                f"reads_input_files."
+            )
+        self.logger.log_status(message, level="warn")
+
     def _abandon(
         self, message: str, *, level: str, processor_file: Path
     ) -> ProcessorRunResult:
@@ -579,6 +625,11 @@ class ProcessorRunner:
                 f"No GDX output will be written.",
                 level="warn", processor_file=processor_file,
             )
+
+        self._warn_on_undeclared_reads(
+            processor_name, processor_instance, input_record["files"],
+            processor_kwargs["input_folder"],
+        )
 
         main_result = processor_result.main_result
 

@@ -46,7 +46,8 @@ not build and why, and has a documentation page of its own.
   works and delivers the whole frame.
   [docs/timeseries.html](docs/timeseries.html)
 - `reads_input_files` declares the files a processor opens, so a replaced PECD
-  download is noticed. A processor declaring none is rerun every build.
+  download is noticed. A processor declaring none is rerun every build, and a
+  file read through the shared readers without being declared is warned about.
   [docs/timeseries.html](docs/timeseries.html)
 - The annual summary CSVs are removed; the `annual_summary` spec field is
   retired and a config still setting it is ignored.

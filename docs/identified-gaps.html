@@ -166,13 +166,13 @@
 </dl>
 </article>
 
-<article class="lk-item gap" id="undeclared-input-files-are-not-watched" data-tags="ts" data-k="reads_input_files cache rerun spared record processor files">
-<h4>A processor that declares no input files is not rerun when they change&nbsp;<span class="lv" data-level="info">info</span></h4>
+<article class="lk-item gap" id="undeclared-input-files-are-not-watched" data-tags="ts" data-k="reads_input_files cache rerun record processor files open undeclared own reader">
+<h4>A file a processor opens with code of its own is watched only if it is declared&nbsp;<span class="lv" data-level="silent">silent</span></h4>
 <dl>
-<div><dt>Today</dt><dd>The run plan says such a processor always reruns, but with no files to compare it is spared whenever its settings and tables are unchanged. Every processor in git declares its files.</dd></div>
-<div><dt>Code</dt><dd><a class="ref" href="../src/infrastructure/processor_input_record.py#L234"><code>processor_input_record.py:234</code></a>; the plan's line, <a class="ref" href="../src/infrastructure/cache_manager.py#L846"><code>cache_manager.py:846</code></a></dd></div>
-<div><dt>Would take</dt><dd>No files counted as a difference, or a plan line that says what happens.</dd></div>
-<div><dt>Page</dt><dd><a href="timeseries.html#what-is-cached-and-what-forces-a-rebuild">What is cached</a></dd></div>
+<div><dt>Today</dt><dd>The cache watches the files a processor's <code>reads_input_files</code> names. The shared readers note what they read, and a file read and not named is warned about; a file opened any other way is not seen. Left out of the declaration, it can be replaced and the old series stand.</dd></div>
+<div><dt>Code</dt><dd><code>_warn_on_undeclared_reads</code>, <a class="ref" href="../src/timeseries/timeseries_processor.py#L360"><code>timeseries_processor.py:360</code></a>; <code>undeclared_files</code>, <a class="ref" href="../src/infrastructure/processor_input_record.py#L145"><code>processor_input_record.py:145</code></a>; <code>_note_read</code>, <a class="ref" href="../src/timeseries/processors/base_processor.py#L199"><code>base_processor.py:199</code></a></dd></div>
+<div><dt>Would take</dt><dd>Every read going through the shared readers, which a processor written elsewhere need not use.</dd></div>
+<div><dt>Page</dt><dd><a href="timeseries.html#what-a-processor-declares">Adding a source</a></dd></div>
 </dl>
 </article>
 
