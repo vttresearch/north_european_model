@@ -1,8 +1,8 @@
 """
 Run one built input folder through the Backbone checkout this model is installed in.
 
-    python run_model.py input_ObservedTrends_2030 --year 1998 --days 1
-    python run_model.py input_ObservedTrends_2030_sens1 --year 2015 --days 7 --show
+    python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 7
+    python run_model.py input_tyndp2026_NationalTrends2026_2030_ev-timeseries --year 1982 --days 7 --show
     python run_model.py --list
 
 The argument is the folder `build_input_data.py` wrote, so every build of a config
@@ -66,7 +66,7 @@ defaults and this one deliberately does not repeat them, because a second copy
 goes stale without anyone noticing. `--year` and `--days` are surfaced here
 because every run sets them; anything else goes through after a bare `--`:
 
-    python run_model.py input_ObservedTrends_2030 --year 1998 --days 7 -- --debug=2 --diag=yes
+    python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 7 -- --debug=2 --diag=yes
 
 `../.claude/skills/backbone-scenario-runner/` covers the four ways a Backbone run
 can be varied, and `../docs/running-backbone/command-line-parameters.md` the
@@ -214,7 +214,7 @@ def config_folders(here: Path = HERE) -> dict:
 def resolve_input_folder(name: str, here: Path = HERE) -> Path:
     """The built input folder `name` names: relative to this project, or a full path.
 
-    A name that is no folder but a config's scenario (`OT2030`, the <x> of
+    A name that is no folder but a config's scenario (`NT2026`, the <x> of
     src_files/config_<x>.ini) is answered with the folders that config builds, since
     one config can build several.
     """
@@ -489,7 +489,8 @@ def main(argv=None) -> int:
                "-- --debug=2 --diag=yes",
     )
     parser.add_argument("input_folder", nargs="?",
-                        help="The built input folder to run, e.g. input_ObservedTrends_2030: "
+                        help="The built input folder to run, e.g. "
+                             "input_tyndp2026_NationalTrends2026_2030: "
                              "a name in this project, or a path inside the Backbone checkout")
     parser.add_argument("--year", "--climate-year", dest="year", type=int, default=1998,
                         help="Climate year, passed as --climateYear (default: 1998)")

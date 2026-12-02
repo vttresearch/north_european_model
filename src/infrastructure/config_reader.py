@@ -948,9 +948,9 @@ def build_name(scenario: str, year: Any, variant: str = "") -> str:
     """
     One build's name: scenario, year and the build name, without the folder prefix.
 
-    Joined with underscores and with spaces removed from each part, so 'Observed
-    Trends' becomes ObservedTrends_2030, and the build 'sens1' adds _sens1. The
-    build '' adds nothing.
+    Joined with underscores and with spaces removed from each part, so a scenario
+    'National Trends' becomes NationalTrends_2030, and the build 'ev-timeseries'
+    adds _ev-timeseries. The build '' adds nothing.
     """
     parts = [scenario, str(year)] + ([variant] if variant else [])
     return "_".join(part.replace(" ", "") for part in parts)
@@ -965,8 +965,10 @@ def output_folder_name(
     """
     Name the folder one (scenario, year, build) combination builds into.
 
-    The rule is prefix, then build_name: input_ObservedTrends_2030 for the build
-    '' of config_OT2030.ini, input_ObservedTrends_2030_sens1 for the build 'sens1'.
+    The rule is prefix, then build_name: input_tyndp2026_NationalTrends2026_2030
+    for the build '' of config_NT2026.ini, and
+    input_tyndp2026_NationalTrends2026_2030_ev-timeseries for the build
+    'ev-timeseries'.
 
     This is the single statement of that rule. `build_input_data.py` uses it to
     decide where to write, and `run_model.py` uses it to say which config and build

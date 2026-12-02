@@ -89,7 +89,7 @@ def force_utf8_output() -> None:
     redirecting output raised UnicodeEncodeError on the very first log line and
     killed the run before any work started:
 
-        python build_input_data.py src_files config_OT2030.ini > build.log
+        python build_input_data.py src_files config_NT2026.ini > build.log
 
     The prefixes are deliberate -- warnings get missed without them -- so the
     encoding is what gives way, not the message.
