@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hydro · North European model docs</title>
+<!-- Edited by hand: the hydro page. What a build's hydro is (four kinds, each a node, a storage,
+     turbines and pumps), and the two processors that give it water and a seasonal band:
+     hydro_inflow_PECD42 and hydro_storage_limits_shares. The page holds what a person reads: the
+     mechanism, the files and how to fetch them, the zone factors and their derivation, the share
+     table, the fleet's rows, the traps, and what the log leaves out. The code holds the rest, every
+     message and check included; "Where it is defined" is the index into it.
+     Promises in the code: both processors' docstrings say this page carries the reasoning (where
+     the files come from, what a week is in them, why nothing is repaired, what a leap year gets;
+     where a scenario's shares come from, why the weeks are joined by straight lines);
+     src/timeseries/timeseries_helpers.py quotes "Which nodes get built" and
+     src_files/config_NT2026.ini quotes "Zone factors": keep both titles word for word.
+     Other pages and CHANGELOG.md link #the-four-types, #inflow-is-electricity, #start-levels,
+     #minimum-generation, #fetching, #history-and-weather-scenarios, #zone-factors,
+     #what-is-not-done-to-the-inflow (a paragraph in #what-this-does-not-model),
+     #level-limits-from-shares, #does-the-fleet-match-its-water and #zeros. #units sits on the
+     table of a fleet's numbers, #one-minute-summary on the strip, #see-also on the footer,
+     #where-hydro-is-defined on the file list.
+     Two figures, each with a numbered key under it: renumber a figure's circles and its key
+     together. Both are drawn from NationalTrends2026's data for Austria: the small bands of the
+     first and the whole of the second are AT00's rows of TYNDP2026-hydro-levels/hydro_level_limits.csv,
+     the water of the second is AT00's HRI files of CMR5 for 2027 and 2028 in
+     PECD42-hydro-projection/, the start share is nodedata_plants' relative. Redraw them if those
+     files change. Shared looks and behaviour, and the list of pages: assets/docs.css and
+     assets/docs.js. -->
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-toc-depth="3">
+<header class="bar"><a class="brand" href="index.html">North European model <small>docs</small></a>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+<button class="theme" id="theme" type="button">Theme</button></header>
+<div class="layout">
+<aside class="side" id="side"><div class="search"><input id="q" type="search" placeholder="Search this page and the page list" aria-label="Search this page and the page list" autocomplete="off"><div class="qc" id="qc"></div></div>
+<nav class="nav" id="nav" aria-label="Pages"></nav></aside>
+<main id="main">
+<header class="page-head"><p class="crumb" id="crumb"><a href="index.html">Docs</a></p>
+<h1>Hydro</h1>
+<p class="lede">Where a hydro plant's water and a storage's seasonal band come from, and what the workbook rows of a hydro fleet mean. The water is Copernicus's PECD 4.2 inflow <strong>as it is served</strong>, a week's energy spread evenly over the week's hours. The band is a floor and a ceiling for each week, written as <strong>shares of the storage's size</strong>. Two processors write them; they were made for the TYNDP 2026 scenario and serve any other.</p>
+<dl class="strip" id="one-minute-summary">
+<div><dt>Processors</dt><dd><code>hydro_inflow_PECD42</code> <span class="badge param">ts_influx</span><br><code>hydro_storage_limits_shares</code> <span class="badge param">ts_node</span></dd></div>
+<div><dt>Reads</dt><dd>Copernicus's weekly inflow files; <code>hydro_level_limits.csv</code>, a table of weekly shares; the hydro rows of <code>nodedata</code></dd></div>
+<div><dt>Data in git</dt><dd>the workbook rows <span class="badge ok">in git</span><br>the inflow files <span class="badge warn">downloaded</span> <a href="#fetching">how</a>; the share table <span class="badge warn">not yet</span></dd></div>
+<div><dt>Weather years</dt><dd>history: the config's climate years; a weather scenario: one projected year under every label. The band: the same 52 weeks in every year</dd></div>
+<div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026.ini</code> runs both: the water of <code>WS003</code>, and <a href="#zone-factors">Norway's five zone factors</a></dd></div>
+<div><dt>A zero means</dt><dd>a dry week, as the source says it: written as it is. <a href="#zeros">What a zero means here</a></dd></div>
+</dl>
+</header>
+
+<section id="abstract" class="abstract">
+<div class="anatomy under">
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 1000 380" style="--min:760px" role="img" aria-label="Austria's hydro in one build. Four rows, one a kind of plant. Reservoir: Copernicus's HRI series, divided by 168 to an hour and multiplied by a zone factor where one is given, fills the node AT00_reservoir, a storage of size upwardLimit with a seasonal band of weekly shares, which a reservoir turbine converting at 1 empties into the electricity node. Run-of-river: the HRR and HPI series, added, reach AT00_ror, which stores nothing or a small pond, and a run-of-river turbine. Open-loop pumped storage: the HOL series fills AT00_psOpen, a storage with a seasonal band, which has a turbine at 1 and a pump at 0.75. Closed-loop pumped storage: no water; AT00_psClosed is a storage with a flat band, a turbine at 1 and a pump at 0.75. Each numbered circle is a part of the key under the figure.">
+<defs>
+<marker id="ah-hy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="ah-hy-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head-hi" d="M0 0 L10 5 L0 10 z"/></marker>
+</defs>
+<text class="dg-h" x="0" y="16">WATER · PECD 4.2</text>
+<a href="#the-inflow-files"><g class="dg-badge"><circle cx="130" cy="12" r="9"/><text x="130" y="15.5">1</text></g></a>
+<text class="dg-h" x="262" y="16">NODES · NODEDATA</text>
+<a href="#which-nodes-get-built"><g class="dg-badge"><circle cx="392" cy="12" r="9"/><text x="392" y="15.5">4</text></g></a>
+<text class="dg-h" x="628" y="16">UNITS · UNITDATA</text>
+<a href="#inflow-is-electricity"><g class="dg-badge"><circle cx="756" cy="12" r="9"/><text x="756" y="15.5">7</text></g></a>
+<text class="dg-h dg-mid" x="910" y="16">ELECTRICITY</text>
+
+<rect class="dg-box" x="830" y="34" width="160" height="338" rx="6"/>
+<text class="dg-t dg-mid" x="910" y="198">AT00_elec</text>
+<text class="dg-s dg-mid" x="910" y="216">electricity node</text>
+
+<rect class="dg-box" x="0" y="44" width="168" height="52" rx="6"/>
+<text class="dg-mb" x="12" y="65">HRI</text>
+<text class="dg-s" x="12" y="83">reservoir inflow</text>
+<path class="dg-l-hi" d="M168 70 H258" marker-end="url(#ah-hy-hi)"/>
+<a href="#from-weeks-to-hours"><text class="dg-a-hi dg-mid" x="198" y="62">÷ 168</text>
+<g class="dg-badge"><circle cx="230" cy="57" r="9"/><text x="230" y="60.5">2</text></g></a>
+<a href="#zone-factors"><text class="dg-a-hi dg-mid" x="198" y="89">× factor</text>
+<g class="dg-badge"><circle cx="238" cy="85" r="9"/><text x="238" y="88.5">3</text></g></a>
+<a href="#level-limits-from-shares"><rect class="dg-hi" x="262" y="34" width="300" height="72" rx="6"/>
+<text class="dg-t" x="276" y="56">AT00_reservoir</text>
+<text class="dg-s" x="276" y="75">size: upwardLimit, MWh</text>
+<text class="dg-s" x="276" y="92">band: weekly shares × size</text>
+<g transform="translate(474 48)">
+<polygon class="dg-kept" points="0.0,36.3 1.2,36.5 2.3,36.7 3.5,36.9 4.6,37.1 5.8,38.0 6.9,39.0 8.1,40.0 9.2,40.9 10.4,41.6 11.5,42.1 12.7,42.8 13.8,43.4 15.0,44.0 16.2,43.4 17.3,42.8 18.5,42.2 19.6,41.6 20.8,39.0 21.9,36.5 23.1,33.9 24.2,31.3 25.4,28.8 26.5,26.4 27.7,24.1 28.8,21.7 30.0,19.4 31.2,18.3 32.3,17.2 33.5,16.0 34.6,14.9 35.8,14.6 36.9,14.3 38.1,14.0 39.2,13.6 40.4,13.3 41.5,14.6 42.7,15.9 43.8,17.2 45.0,18.5 46.2,19.2 47.3,20.1 48.5,20.8 49.6,21.6 50.8,22.9 51.9,24.1 53.1,25.3 54.2,26.5 55.4,27.8 56.5,29.5 57.7,31.2 58.8,32.9 60.0,36.3 60.0,48.0 0.0,48.0"/>
+<polygon class="dg-band" points="0.0,17.1 1.2,18.6 2.3,20.2 3.5,21.7 4.6,23.2 5.8,25.2 6.9,27.1 8.1,29.0 9.2,31.0 10.4,31.3 11.5,31.8 12.7,32.2 13.8,32.6 15.0,33.0 16.2,31.5 17.3,30.0 18.5,28.6 19.6,27.2 20.8,24.9 21.9,22.6 23.1,20.4 24.2,18.1 25.4,15.8 26.5,14.0 27.7,12.1 28.8,10.3 30.0,8.4 31.2,7.3 32.3,6.1 33.5,4.9 34.6,3.7 35.8,3.7 36.9,3.6 38.1,3.6 39.2,3.6 40.4,3.6 41.5,3.8 42.7,4.0 43.8,4.3 45.0,4.5 46.2,5.1 47.3,5.8 48.5,6.4 49.6,7.1 50.8,8.1 51.9,9.0 53.1,10.0 54.2,11.0 55.4,12.0 56.5,13.0 57.7,14.0 58.8,15.0 60.0,17.1 60.0,36.3 58.8,32.9 57.7,31.2 56.5,29.5 55.4,27.8 54.2,26.5 53.1,25.3 51.9,24.1 50.8,22.9 49.6,21.6 48.5,20.8 47.3,20.1 46.2,19.2 45.0,18.5 43.8,17.2 42.7,15.9 41.5,14.6 40.4,13.3 39.2,13.6 38.1,14.0 36.9,14.3 35.8,14.6 34.6,14.9 33.5,16.0 32.3,17.2 31.2,18.3 30.0,19.4 28.8,21.7 27.7,24.1 26.5,26.4 25.4,28.8 24.2,31.3 23.1,33.9 21.9,36.5 20.8,39.0 19.6,41.6 18.5,42.2 17.3,42.8 16.2,43.4 15.0,44.0 13.8,43.4 12.7,42.8 11.5,42.1 10.4,41.6 9.2,40.9 8.1,40.0 6.9,39.0 5.8,38.0 4.6,37.1 3.5,36.9 2.3,36.7 1.2,36.5 0.0,36.3"/>
+<polyline class="dg-frame" points="0.0,17.1 1.2,18.6 2.3,20.2 3.5,21.7 4.6,23.2 5.8,25.2 6.9,27.1 8.1,29.0 9.2,31.0 10.4,31.3 11.5,31.8 12.7,32.2 13.8,32.6 15.0,33.0 16.2,31.5 17.3,30.0 18.5,28.6 19.6,27.2 20.8,24.9 21.9,22.6 23.1,20.4 24.2,18.1 25.4,15.8 26.5,14.0 27.7,12.1 28.8,10.3 30.0,8.4 31.2,7.3 32.3,6.1 33.5,4.9 34.6,3.7 35.8,3.7 36.9,3.6 38.1,3.6 39.2,3.6 40.4,3.6 41.5,3.8 42.7,4.0 43.8,4.3 45.0,4.5 46.2,5.1 47.3,5.8 48.5,6.4 49.6,7.1 50.8,8.1 51.9,9.0 53.1,10.0 54.2,11.0 55.4,12.0 56.5,13.0 57.7,14.0 58.8,15.0 60.0,17.1"/>
+<polyline class="dg-frame" points="0.0,36.3 1.2,36.5 2.3,36.7 3.5,36.9 4.6,37.1 5.8,38.0 6.9,39.0 8.1,40.0 9.2,40.9 10.4,41.6 11.5,42.1 12.7,42.8 13.8,43.4 15.0,44.0 16.2,43.4 17.3,42.8 18.5,42.2 19.6,41.6 20.8,39.0 21.9,36.5 23.1,33.9 24.2,31.3 25.4,28.8 26.5,26.4 27.7,24.1 28.8,21.7 30.0,19.4 31.2,18.3 32.3,17.2 33.5,16.0 34.6,14.9 35.8,14.6 36.9,14.3 38.1,14.0 39.2,13.6 40.4,13.3 41.5,14.6 42.7,15.9 43.8,17.2 45.0,18.5 46.2,19.2 47.3,20.1 48.5,20.8 49.6,21.6 50.8,22.9 51.9,24.1 53.1,25.3 54.2,26.5 55.4,27.8 56.5,29.5 57.7,31.2 58.8,32.9 60.0,36.3"/>
+<rect class="dg-axis" x="0" y="0" width="60" height="48"/>
+</g>
+<g class="dg-badge"><circle cx="548" cy="48" r="9"/><text x="548" y="51.5">5</text></g></a>
+<a href="#start-levels"><g class="dg-badge"><circle cx="458" cy="74" r="9"/><text x="458" y="77.5">6</text></g>
+<g class="dg-badge"><circle cx="474" cy="73.7" r="3"/></g></a>
+<path class="dg-l" d="M562 70 H624" marker-end="url(#ah-hy)"/>
+<rect class="dg-box" x="628" y="44" width="180" height="52" rx="6"/>
+<text class="dg-t" x="640" y="65">reservoirTurbine</text>
+<text class="dg-s" x="640" y="83">converts at 1</text>
+<path class="dg-l" d="M808 70 H826" marker-end="url(#ah-hy)"/>
+
+<rect class="dg-box" x="0" y="132" width="168" height="52" rx="6"/>
+<text class="dg-mb" x="12" y="153">HRR + HPI</text>
+<text class="dg-s" x="12" y="171">river and pondage, added</text>
+<path class="dg-l" d="M168 158 H258" marker-end="url(#ah-hy)"/>
+<a href="#the-four-types"><rect class="dg-box" x="262" y="122" width="300" height="72" rx="6"/>
+<text class="dg-t" x="276" y="144">AT00_ror</text>
+<text class="dg-s" x="276" y="163">no storage, or a small pond:</text>
+<text class="dg-s" x="276" y="180">upwardLimit where the fleet gives one</text>
+<g class="dg-badge"><circle cx="548" cy="136" r="9"/><text x="548" y="139.5">8</text></g></a>
+<path class="dg-l" d="M562 158 H624" marker-end="url(#ah-hy)"/>
+<rect class="dg-box" x="628" y="132" width="180" height="52" rx="6"/>
+<text class="dg-t" x="640" y="153">rorTurbine</text>
+<text class="dg-s" x="640" y="171">converts at 1</text>
+<path class="dg-l" d="M808 158 H826" marker-end="url(#ah-hy)"/>
+
+<rect class="dg-box" x="0" y="220" width="168" height="52" rx="6"/>
+<text class="dg-mb" x="12" y="241">HOL</text>
+<text class="dg-s" x="12" y="259">open-loop inflow</text>
+<path class="dg-l" d="M168 246 H258" marker-end="url(#ah-hy)"/>
+<a href="#level-limits-from-shares"><rect class="dg-hi" x="262" y="210" width="300" height="72" rx="6"/>
+<text class="dg-t" x="276" y="232">AT00_psOpen</text>
+<text class="dg-s" x="276" y="251">size: upwardLimit, MWh</text>
+<text class="dg-s" x="276" y="268">band: weekly shares × size</text>
+<g transform="translate(474 224)">
+<polygon class="dg-kept" points="0.0,36.3 1.2,36.5 2.3,36.7 3.5,36.9 4.6,37.1 5.8,38.0 6.9,39.0 8.1,40.0 9.2,40.9 10.4,41.6 11.5,42.1 12.7,42.8 13.8,43.4 15.0,44.0 16.2,43.4 17.3,42.8 18.5,42.2 19.6,41.6 20.8,39.0 21.9,36.5 23.1,33.9 24.2,31.3 25.4,28.8 26.5,26.4 27.7,24.1 28.8,21.7 30.0,19.4 31.2,18.3 32.3,17.2 33.5,16.0 34.6,14.9 35.8,14.6 36.9,14.3 38.1,14.0 39.2,13.6 40.4,13.3 41.5,14.6 42.7,15.9 43.8,17.2 45.0,18.5 46.2,19.2 47.3,20.1 48.5,20.8 49.6,21.6 50.8,22.9 51.9,24.1 53.1,25.3 54.2,26.5 55.4,27.8 56.5,29.5 57.7,31.2 58.8,32.9 60.0,36.3 60.0,48.0 0.0,48.0"/>
+<polygon class="dg-band" points="0.0,17.1 1.2,18.6 2.3,20.2 3.5,21.7 4.6,23.2 5.8,25.2 6.9,27.1 8.1,29.0 9.2,31.0 10.4,31.3 11.5,31.8 12.7,32.2 13.8,32.6 15.0,33.0 16.2,31.5 17.3,30.0 18.5,28.6 19.6,27.2 20.8,24.9 21.9,22.6 23.1,20.4 24.2,18.1 25.4,15.8 26.5,14.0 27.7,12.1 28.8,10.3 30.0,8.4 31.2,7.3 32.3,6.1 33.5,4.9 34.6,3.7 35.8,3.7 36.9,3.6 38.1,3.6 39.2,3.6 40.4,3.6 41.5,3.8 42.7,4.0 43.8,4.3 45.0,4.5 46.2,5.1 47.3,5.8 48.5,6.4 49.6,7.1 50.8,8.1 51.9,9.0 53.1,10.0 54.2,11.0 55.4,12.0 56.5,13.0 57.7,14.0 58.8,15.0 60.0,17.1 60.0,36.3 58.8,32.9 57.7,31.2 56.5,29.5 55.4,27.8 54.2,26.5 53.1,25.3 51.9,24.1 50.8,22.9 49.6,21.6 48.5,20.8 47.3,20.1 46.2,19.2 45.0,18.5 43.8,17.2 42.7,15.9 41.5,14.6 40.4,13.3 39.2,13.6 38.1,14.0 36.9,14.3 35.8,14.6 34.6,14.9 33.5,16.0 32.3,17.2 31.2,18.3 30.0,19.4 28.8,21.7 27.7,24.1 26.5,26.4 25.4,28.8 24.2,31.3 23.1,33.9 21.9,36.5 20.8,39.0 19.6,41.6 18.5,42.2 17.3,42.8 16.2,43.4 15.0,44.0 13.8,43.4 12.7,42.8 11.5,42.1 10.4,41.6 9.2,40.9 8.1,40.0 6.9,39.0 5.8,38.0 4.6,37.1 3.5,36.9 2.3,36.7 1.2,36.5 0.0,36.3"/>
+<polyline class="dg-frame" points="0.0,17.1 1.2,18.6 2.3,20.2 3.5,21.7 4.6,23.2 5.8,25.2 6.9,27.1 8.1,29.0 9.2,31.0 10.4,31.3 11.5,31.8 12.7,32.2 13.8,32.6 15.0,33.0 16.2,31.5 17.3,30.0 18.5,28.6 19.6,27.2 20.8,24.9 21.9,22.6 23.1,20.4 24.2,18.1 25.4,15.8 26.5,14.0 27.7,12.1 28.8,10.3 30.0,8.4 31.2,7.3 32.3,6.1 33.5,4.9 34.6,3.7 35.8,3.7 36.9,3.6 38.1,3.6 39.2,3.6 40.4,3.6 41.5,3.8 42.7,4.0 43.8,4.3 45.0,4.5 46.2,5.1 47.3,5.8 48.5,6.4 49.6,7.1 50.8,8.1 51.9,9.0 53.1,10.0 54.2,11.0 55.4,12.0 56.5,13.0 57.7,14.0 58.8,15.0 60.0,17.1"/>
+<polyline class="dg-frame" points="0.0,36.3 1.2,36.5 2.3,36.7 3.5,36.9 4.6,37.1 5.8,38.0 6.9,39.0 8.1,40.0 9.2,40.9 10.4,41.6 11.5,42.1 12.7,42.8 13.8,43.4 15.0,44.0 16.2,43.4 17.3,42.8 18.5,42.2 19.6,41.6 20.8,39.0 21.9,36.5 23.1,33.9 24.2,31.3 25.4,28.8 26.5,26.4 27.7,24.1 28.8,21.7 30.0,19.4 31.2,18.3 32.3,17.2 33.5,16.0 34.6,14.9 35.8,14.6 36.9,14.3 38.1,14.0 39.2,13.6 40.4,13.3 41.5,14.6 42.7,15.9 43.8,17.2 45.0,18.5 46.2,19.2 47.3,20.1 48.5,20.8 49.6,21.6 50.8,22.9 51.9,24.1 53.1,25.3 54.2,26.5 55.4,27.8 56.5,29.5 57.7,31.2 58.8,32.9 60.0,36.3"/>
+<rect class="dg-axis" x="0" y="0" width="60" height="48"/>
+</g></a>
+<a href="#start-levels"><g class="dg-badge"><circle cx="474" cy="249.7" r="3"/></g></a>
+<rect class="dg-box" x="628" y="208" width="180" height="34" rx="6"/>
+<text class="dg-t" x="640" y="230">psOpenTurbine</text>
+<text class="dg-s dg-end" x="796" y="230">at 1</text>
+<rect class="dg-box" x="628" y="250" width="180" height="34" rx="6"/>
+<text class="dg-t" x="640" y="272">psOpenPump</text>
+<text class="dg-s dg-end" x="796" y="272">0.75</text>
+<path class="dg-l" d="M562 225 H624" marker-end="url(#ah-hy)"/>
+<path class="dg-l" d="M808 225 H826" marker-end="url(#ah-hy)"/>
+<path class="dg-l" d="M830 267 H812" marker-end="url(#ah-hy)"/>
+<path class="dg-l" d="M628 267 H566" marker-end="url(#ah-hy)"/>
+
+<rect class="dg-ext" x="0" y="308" width="168" height="52" rx="6"/>
+<text class="dg-mb" x="12" y="329">none</text>
+<text class="dg-s" x="12" y="347">closed loop: no water</text>
+<rect class="dg-box" x="262" y="298" width="300" height="72" rx="6"/>
+<text class="dg-t" x="276" y="320">AT00_psClosed</text>
+<text class="dg-s" x="276" y="339">size: upwardLimit, MWh</text>
+<text class="dg-s" x="276" y="356">flat band: 0 to the size</text>
+<rect class="dg-band" x="474" y="310" width="60" height="48"/>
+<rect class="dg-axis" x="474" y="310" width="60" height="48"/>
+<g class="dg-badge"><circle cx="474" cy="324.4" r="3"/></g>
+<rect class="dg-box" x="628" y="296" width="180" height="34" rx="6"/>
+<text class="dg-t" x="640" y="318">psClosedTurbine</text>
+<text class="dg-s dg-end" x="796" y="318">at 1</text>
+<rect class="dg-box" x="628" y="338" width="180" height="34" rx="6"/>
+<text class="dg-t" x="640" y="360">psClosedPump</text>
+<text class="dg-s dg-end" x="796" y="360">0.75</text>
+<path class="dg-l" d="M562 313 H624" marker-end="url(#ah-hy)"/>
+<path class="dg-l" d="M808 313 H826" marker-end="url(#ah-hy)"/>
+<path class="dg-l" d="M830 355 H812" marker-end="url(#ah-hy)"/>
+<path class="dg-l" d="M628 355 H566" marker-end="url(#ah-hy)"/>
+</svg></div>
+<figcaption>Austria's hydro in the shipped build, NationalTrends2026: one node a kind, a turbine for each and a pump for each pumped storage. The small charts are the band of the reservoir and of the open loop over a year, both from the shipped share table; a dot is where the storage starts. Each number leads to its part.</figcaption></figure>
+<ol class="key">
+<li><a href="#the-inflow-files">The water is Copernicus's</a>: four series a zone in PECD 4.2, each a week's energy in MWh. Downloaded, not in git.</li>
+<li><a href="#from-weeks-to-hours">An hour takes a 168th of its week</a>, so the inflow is even within a week and steps at Monday midnight.</li>
+<li><a href="#zone-factors">A zone factor</a>, where the spec gives one, moves a zone's water to where its plants are: Norway's five zones in the shipped config.</li>
+<li><a href="#which-nodes-get-built">Only the nodes <code>nodedata</code> has are built.</a> Water for a kind a zone has no plant of is passed over; a plant with no water is named.</li>
+<li><a href="#level-limits-from-shares">A seasonal band</a>: a floor and a ceiling for each week, shares of the storage's size, <code>upwardLimit</code>. A storage the share table does not name keeps 0 to its size.</li>
+<li><a href="#start-levels">A storage starts at a share of its band</a> at the run's first hour, whatever the date.</li>
+<li><a href="#inflow-is-electricity">Turbines convert at 1 and pumps at 0.75</a>, because the inflow is electricity already.</li>
+<li><a href="#the-four-types">Run-of-river stores nothing, or a small pond; a closed loop gets no water.</a> What each kind leaves out.</li>
+</ol>
+</div>
+</section>
+
+<p class="group-h" data-toc="Hydro in a build"><b>Hydro in a build</b> · the four kinds, a fleet's rows, and which nodes a build makes</p>
+
+<section id="the-four-types"><h2>The four kinds of plant</h2>
+<p>A build knows hydro as four kinds, the convention of pan-European data. Each kind is a grid of its own, and a zone's plants of one kind are <strong>one node and one turbine</strong>, named from the zone and the kind: <code>AT00_reservoir</code> and <code>AT00_reservoirTurbine</code>.</p>
+<div class="tw"><table><thead><tr><th>Kind, grid</th><th>Water</th><th>Storage</th><th>Pump</th><th>It leaves out</th></tr></thead><tbody>
+<tr><td>Reservoir, <code>reservoir</code></td><td><code>HRI</code></td><td>yes; a seasonal band where the share table has one</td><td>no</td><td>the zone's reservoirs apart: they are one storage behind one turbine</td></tr>
+<tr><td>Run-of-river, <code>ror</code></td><td><code>HRR</code> and <code>HPI</code>, added</td><td>none, or a small pond where the fleet gives one an <code>upwardLimit</code></td><td>no</td><td>a river's hours to days of pondage, unless a pond is given</td></tr>
+<tr><td>Open-loop pumped storage, <code>psOpen</code></td><td><code>HOL</code></td><td>yes; a seasonal band where the share table has one</td><td>yes</td><td>the lower reservoir: pumped and natural water fill one storage</td></tr>
+<tr><td>Closed-loop pumped storage, <code>psClosed</code></td><td>none</td><td>yes; a flat band, 0 to its size</td><td>yes</td><td>the lower reservoir</td></tr>
+</tbody></table></div>
+<p><strong>A plant's kind is a source's classification, not physics.</strong> The same plants can be reservoir in one source and run-of-river in another: NationalTrends2026, as TYNDP 2026, has all of Finland's hydro as reservoir, so Copernicus's Finnish run-of-river water has no plant, and the build passes it over without a line.</p>
+
+<section id="inflow-is-electricity" data-cited="CHANGELOG.md"><h3>Inflow is electricity</h3>
+<p>Copernicus gives a week's inflow as energy, and this project reads it as electricity: a MWh of inflow is a MWh the turbines can make. A pump stores at 0.75 and its turbine gives back at 1, so the pump carries the whole round trip. Every number of a fleet's workbook rows follows:</p>
+<div class="tw" id="units"><table><thead><tr><th>Number</th><th>Sheet and column</th><th>Unit</th></tr></thead><tbody>
+<tr><td>storage size</td><td><code>nodedata</code> <code>upwardLimit</code>, a row a zone and kind</td><td>MWh of electricity</td></tr>
+<tr><td>spill</td><td><code>nodedata</code> <code>maxSpill</code></td><td>MWh an hour</td></tr>
+<tr><td>turbine power</td><td><code>unitdata</code> <code>capacity_output1</code></td><td>MW of electricity</td></tr>
+<tr><td>pump power</td><td><code>unitdata</code> <code>capacity_input1</code></td><td>MW drawn from the grid</td></tr>
+<tr><td>efficiency</td><td><code>unittypedata</code> <code>eff00</code></td><td>1 for a turbine, 0.75 for a pump</td></tr>
+</tbody></table></div>
+<p><strong><code>capacity</code> always means a unit's power, in MW.</strong> A storage's size is energy, in <code>upwardLimit</code>, and counted like the water that fills it: a size in other units goes unnoticed, since nothing in a build can tell.</p>
+<ul class="rules">
+<li><strong>Every hydro turbine converts at 1</strong><p>The four turbine types have <code>eff00</code> 1 in <code>unittypedata_compilation.xlsx</code>: their losses are inside the inflow already.</p><p class="if"><b>If not</b> the losses count twice, and the fleet makes less from the water than the source says it can.</p><p class="by"><span class="badge warn">yours</span> any workbook that redefines a hydro type.</p></li>
+</ul>
+</section>
+
+<section id="minimum-generation"><h3>Minimum generation</h3>
+<p><strong>No hydro turbine of NationalTrends2026 has a minimum generation</strong>, a ramp limit or an availability below one: its hydro is flexible (<a href="tyndp2026-scenario.html#hydro">the TYNDP 2026 scenario</a>). A minimum is <code>minGen</code>, in MW, on the turbine's <code>unitdata</code> row, or a monthly series from <a href="unit-limits-timeseries.html">Unit limits by month</a>; Backbone's rules are in <code>../docs/features/minimum-generation.md</code>.</p>
+<ul>
+<li><strong>Availability does not scale it.</strong> Backbone holds the output at or above it in every step: with part of a fleet out, the whole minimum still holds. A shortfall costs <code>minGenPenalty</code> a MWh.</li>
+<li><strong>It asks for water</strong>, which the inflow may not carry without the storage falling below its floor: <a href="#does-the-fleet-match-its-water">does the fleet match its water</a>.</li>
+</ul>
+</section>
+</section>
+
+<section id="which-nodes-get-built" data-cited="src/timeseries/timeseries_helpers.py"><h2>Which nodes get built</h2>
+<p><code>nodedata</code> is the statement of what the model has. By the time a processor reads it, the build has applied its scenario, year and countries, so a node that is not there is not in the model: not missing, not broken, and nothing to report. Water or shares for a node the model does not have are passed over without a line.</p>
+<p><strong>The inflow asks only that the row is there</strong>, so an <code>upwardLimit</code> left blank by mistake does not leave a plant dry. A <code>reservoir</code>, <code>ror</code> or <code>psOpen</code> node the files have no water for is named. <strong>The level limits ask for a size as well</strong>, because a share of no size is nothing: a node the share table names, a closed loop's included, with no <code>upwardLimit</code> above zero keeps its constant bounds and is named.</p>
+</section>
+
+<p class="group-h" data-toc="The water and the band"><b>The water and the band</b> · from Copernicus's weeks and a table of shares to a storage's hours</p>
+
+<section id="from-weeks-to-hours"><h2>From weeks to hours</h2>
+<p>Both processors start from weeks: Copernicus gives a week's energy, the share table a floor and a ceiling at the beginning of each week. The build turns both into hours; the figure is one storage's year as the shipped build writes it.</p>
+<div class="anatomy under">
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 760 318" style="--min:600px; --max:860px" role="img" aria-label="One year of AT00_reservoir in the shipped build. Top: its inflow in MWh an hour, flat within each week and stepping at each Monday; low in winter, with one week of zero in January, rising to about 630 MWh an hour in late June and July and falling through autumn. Bottom: its level limits as shares of the storage's size. The floor and the ceiling are set at the start of each week counted from 1 January and joined by straight lines; both fall to their lowest in early April, a floor of 8 per cent and a ceiling of 31, and rise to their highest in early September, 72 and 93 per cent; after week 52 they return to week 1's values by 31 December. The storage starts at 0.55 of its band on 1 January.">
+<defs><marker id="kn-hy" viewBox="0 0 4 4" refX="2" refY="2" markerWidth="4" markerHeight="4" markerUnits="userSpaceOnUse"><circle class="dg-head-hi" cx="2" cy="2" r="1.7"/></marker></defs>
+<text class="dg-h" x="70" y="14">WATER · MWh AN HOUR</text>
+<text class="dg-a dg-end" x="730" y="14">AT00_reservoir · WS003, Copernicus's CMR5 in 2027</text>
+<line class="dg-tick" x1="70" y1="44.3" x2="730" y2="44.3"/>
+<line class="dg-tick" x1="70" y1="87.1" x2="730" y2="87.1"/>
+<text class="dg-a dg-end" x="62" y="47.8">600</text>
+<text class="dg-a dg-end" x="62" y="90.6">300</text>
+<text class="dg-a dg-end" x="62" y="133.5">0</text>
+<path class="dg-soft" d="M70.0 124.1 V124.1 H75.4 V130.0 H88.1 V129.4 H100.7 V129.6 H113.4 V128.0 H126.1 V127.6 H138.7 V127.2 H151.4 V126.1 H164.0 V123.8 H176.7 V123.1 H189.3 V123.5 H202.0 V127.2 H214.7 V127.4 H227.3 V124.0 H240.0 V120.3 H252.6 V114.7 H265.3 V107.7 H277.9 V101.5 H290.6 V83.2 H303.3 V84.0 H315.9 V85.7 H328.6 V63.6 H341.2 V46.2 H353.9 V53.1 H366.5 V68.3 H379.2 V39.7 H391.9 V39.6 H404.5 V39.5 H417.2 V43.2 H429.8 V53.2 H442.5 V60.8 H455.2 V66.2 H467.8 V74.1 H480.5 V78.1 H493.1 V83.6 H505.8 V76.9 H518.4 V84.4 H531.1 V87.2 H543.8 V88.7 H556.4 V84.7 H569.1 V88.6 H581.7 V96.0 H594.4 V97.5 H607.0 V105.4 H619.7 V99.6 H632.4 V97.6 H645.0 V105.8 H657.7 V113.9 H670.3 V119.5 H683.0 V121.9 H695.6 V123.8 H708.3 V125.8 H721.0 V125.2 H730.0 V130.0 H70.0 Z"/>
+<path class="dg-frame" d="M70.0 124.1 V124.1 H75.4 V130.0 H88.1 V129.4 H100.7 V129.6 H113.4 V128.0 H126.1 V127.6 H138.7 V127.2 H151.4 V126.1 H164.0 V123.8 H176.7 V123.1 H189.3 V123.5 H202.0 V127.2 H214.7 V127.4 H227.3 V124.0 H240.0 V120.3 H252.6 V114.7 H265.3 V107.7 H277.9 V101.5 H290.6 V83.2 H303.3 V84.0 H315.9 V85.7 H328.6 V63.6 H341.2 V46.2 H353.9 V53.1 H366.5 V68.3 H379.2 V39.7 H391.9 V39.6 H404.5 V39.5 H417.2 V43.2 H429.8 V53.2 H442.5 V60.8 H455.2 V66.2 H467.8 V74.1 H480.5 V78.1 H493.1 V83.6 H505.8 V76.9 H518.4 V84.4 H531.1 V87.2 H543.8 V88.7 H556.4 V84.7 H569.1 V88.6 H581.7 V96.0 H594.4 V97.5 H607.0 V105.4 H619.7 V99.6 H632.4 V97.6 H645.0 V105.8 H657.7 V113.9 H670.3 V119.5 H683.0 V121.9 H695.6 V123.8 H708.3 V125.8 H721.0 V125.2 H730.0"/>
+<line class="dg-axis" x1="70" y1="130" x2="730" y2="130"/>
+<g class="dg-badge"><circle cx="446" cy="32" r="9"/><text x="446" y="35.5">1</text></g>
+<text class="dg-a" x="460" y="36">a week's MWh ÷ 168, in each hour of it</text>
+<g class="dg-badge"><circle cx="82" cy="111" r="9"/><text x="82" y="114.5">2</text></g>
+<text class="dg-a" x="96" y="115">a week of zero</text>
+<g class="dg-badge"><circle cx="721" cy="108" r="9"/><text x="721" y="111.5">3</text></g>
+
+<text class="dg-h" x="70" y="162">LEVEL LIMITS · SHARE OF THE SIZE</text>
+<text class="dg-a dg-end" x="730" y="162">100 % = upwardLimit, 796,837 MWh</text>
+<polygon class="dg-kept" points="70.0,262.7 82.7,263.2 95.3,263.7 108.0,264.2 120.6,264.6 133.3,267.0 145.9,269.6 158.6,272.0 171.3,274.4 183.9,275.9 196.6,277.4 209.2,278.9 221.9,280.5 234.5,282.0 247.2,280.5 259.9,279.0 272.5,277.5 285.2,275.9 297.8,269.6 310.5,263.2 323.2,256.7 335.8,250.4 348.5,244.0 361.1,238.1 373.8,232.2 386.4,226.4 399.1,220.6 411.8,217.7 424.4,215.0 437.1,212.1 449.7,209.3 462.4,208.5 475.0,207.6 487.7,206.9 500.4,206.1 513.0,205.4 525.7,208.5 538.3,211.7 551.0,215.0 563.6,218.2 576.3,220.1 589.0,222.2 601.6,224.1 614.3,226.1 626.9,229.2 639.6,232.2 652.2,235.4 664.9,238.4 677.6,241.5 690.2,245.7 702.9,250.0 715.5,254.2 728.2,262.7 730.0,262.7 730.0,292.0 70.0,292.0"/>
+<polygon class="dg-band" points="70.0,214.7 82.7,218.6 95.3,222.4 108.0,226.2 120.6,230.1 133.3,234.9 145.9,239.8 158.6,244.6 171.3,249.4 183.9,250.4 196.6,251.4 209.2,252.4 221.9,253.5 234.5,254.4 247.2,250.8 259.9,247.1 272.5,243.5 285.2,239.9 297.8,234.2 310.5,228.5 323.2,222.9 335.8,217.2 348.5,211.5 361.1,206.9 373.8,202.4 386.4,197.8 399.1,193.1 411.8,190.2 424.4,187.2 437.1,184.2 449.7,181.4 462.4,181.2 475.0,181.1 487.7,181.1 500.4,181.0 513.0,180.9 525.7,181.5 538.3,182.1 551.0,182.7 563.6,183.3 576.3,184.8 589.0,186.5 601.6,188.1 614.3,189.6 626.9,192.2 639.6,194.6 652.2,197.1 664.9,199.5 677.6,202.0 690.2,204.5 702.9,207.0 715.5,209.6 728.2,214.7 730.0,214.7 730.0,262.7 728.2,262.7 715.5,254.2 702.9,250.0 690.2,245.7 677.6,241.5 664.9,238.4 652.2,235.4 639.6,232.2 626.9,229.2 614.3,226.1 601.6,224.1 589.0,222.2 576.3,220.1 563.6,218.2 551.0,215.0 538.3,211.7 525.7,208.5 513.0,205.4 500.4,206.1 487.7,206.9 475.0,207.6 462.4,208.5 449.7,209.3 437.1,212.1 424.4,215.0 411.8,217.7 399.1,220.6 386.4,226.4 373.8,232.2 361.1,238.1 348.5,244.0 335.8,250.4 323.2,256.7 310.5,263.2 297.8,269.6 285.2,275.9 272.5,277.5 259.9,279.0 247.2,280.5 234.5,282.0 221.9,280.5 209.2,278.9 196.6,277.4 183.9,275.9 171.3,274.4 158.6,272.0 145.9,269.6 133.3,267.0 120.6,264.6 108.0,264.2 95.3,263.7 82.7,263.2 70.0,262.7"/>
+<polyline class="dg-frame" marker-start="url(#kn-hy)" marker-mid="url(#kn-hy)" points="70.0,214.7 82.7,218.6 95.3,222.4 108.0,226.2 120.6,230.1 133.3,234.9 145.9,239.8 158.6,244.6 171.3,249.4 183.9,250.4 196.6,251.4 209.2,252.4 221.9,253.5 234.5,254.4 247.2,250.8 259.9,247.1 272.5,243.5 285.2,239.9 297.8,234.2 310.5,228.5 323.2,222.9 335.8,217.2 348.5,211.5 361.1,206.9 373.8,202.4 386.4,197.8 399.1,193.1 411.8,190.2 424.4,187.2 437.1,184.2 449.7,181.4 462.4,181.2 475.0,181.1 487.7,181.1 500.4,181.0 513.0,180.9 525.7,181.5 538.3,182.1 551.0,182.7 563.6,183.3 576.3,184.8 589.0,186.5 601.6,188.1 614.3,189.6 626.9,192.2 639.6,194.6 652.2,197.1 664.9,199.5 677.6,202.0 690.2,204.5 702.9,207.0 715.5,209.6 728.2,214.7 730.0,214.7"/>
+<polyline class="dg-frame" marker-start="url(#kn-hy)" marker-mid="url(#kn-hy)" points="70.0,262.7 82.7,263.2 95.3,263.7 108.0,264.2 120.6,264.6 133.3,267.0 145.9,269.6 158.6,272.0 171.3,274.4 183.9,275.9 196.6,277.4 209.2,278.9 221.9,280.5 234.5,282.0 247.2,280.5 259.9,279.0 272.5,277.5 285.2,275.9 297.8,269.6 310.5,263.2 323.2,256.7 335.8,250.4 348.5,244.0 361.1,238.1 373.8,232.2 386.4,226.4 399.1,220.6 411.8,217.7 424.4,215.0 437.1,212.1 449.7,209.3 462.4,208.5 475.0,207.6 487.7,206.9 500.4,206.1 513.0,205.4 525.7,208.5 538.3,211.7 551.0,215.0 563.6,218.2 576.3,220.1 589.0,222.2 601.6,224.1 614.3,226.1 626.9,229.2 639.6,232.2 652.2,235.4 664.9,238.4 677.6,241.5 690.2,245.7 702.9,250.0 715.5,254.2 728.2,262.7 730.0,262.7"/>
+<rect class="dg-axis" x="70" y="172" width="660" height="120"/>
+<line class="dg-tick" x1="70" y1="232" x2="730" y2="232"/>
+<text class="dg-a dg-end" x="62" y="175.5">100 %</text>
+<text class="dg-a dg-end" x="62" y="295.5">0</text>
+<g class="dg-badge"><circle cx="70" cy="236.3" r="3.5"/></g>
+<g class="dg-badge"><circle cx="88" cy="236" r="9"/><text x="88" y="239.5">6</text></g>
+<g class="dg-badge"><circle cx="202" cy="232" r="9"/><text x="202" y="235.5">4</text></g>
+<g class="dg-badge"><circle cx="716" cy="190" r="9"/><text x="716" y="193.5">5</text></g>
+<line class="dg-tick" x1="70" y1="292" x2="70" y2="297"/><line class="dg-tick" x1="126.1" y1="292" x2="126.1" y2="297"/><line class="dg-tick" x1="176.7" y1="292" x2="176.7" y2="297"/><line class="dg-tick" x1="232.7" y1="292" x2="232.7" y2="297"/><line class="dg-tick" x1="287" y1="292" x2="287" y2="297"/><line class="dg-tick" x1="343" y1="292" x2="343" y2="297"/><line class="dg-tick" x1="397.3" y1="292" x2="397.3" y2="297"/><line class="dg-tick" x1="453.3" y1="292" x2="453.3" y2="297"/><line class="dg-tick" x1="509.4" y1="292" x2="509.4" y2="297"/><line class="dg-tick" x1="563.6" y1="292" x2="563.6" y2="297"/><line class="dg-tick" x1="619.7" y1="292" x2="619.7" y2="297"/><line class="dg-tick" x1="673.9" y1="292" x2="673.9" y2="297"/><line class="dg-tick" x1="730" y1="292" x2="730" y2="297"/>
+<text class="dg-a dg-mid" x="98" y="310">Jan</text><text class="dg-a dg-mid" x="151.4" y="310">Feb</text><text class="dg-a dg-mid" x="204.7" y="310">Mar</text><text class="dg-a dg-mid" x="259.9" y="310">Apr</text><text class="dg-a dg-mid" x="315" y="310">May</text><text class="dg-a dg-mid" x="370.2" y="310">Jun</text><text class="dg-a dg-mid" x="425.3" y="310">Jul</text><text class="dg-a dg-mid" x="481.4" y="310">Aug</text><text class="dg-a dg-mid" x="536.5" y="310">Sep</text><text class="dg-a dg-mid" x="591.7" y="310">Oct</text><text class="dg-a dg-mid" x="646.8" y="310">Nov</text><text class="dg-a dg-mid" x="702" y="310">Dec</text>
+</svg></div>
+<figcaption><code>AT00_reservoir</code> in the shipped build: the water of <code>WS003</code>, Copernicus's CMR5 projection of 2027, and TYNDP 2026's shares from the share table. The inflow's weeks start on Mondays and the table's on 1 January, a Friday in 2027, so the steps of the water and the corners of the band do not line up. Shaded grey under the floor is water the storage must keep.</figcaption></figure>
+<ol class="key">
+<li><strong>A week's water, divided by 168, is each of its hours.</strong> Copernicus's weeks run Monday to Sunday, so the inflow steps at Monday midnight. A storage smooths the step; a river plant follows it.</li>
+<li><strong>A week of zero is the source's own</strong>, and it stays zero: here the week from Monday 4 January. Nothing is repaired (<a href="#what-is-not-done-to-the-inflow">what is not done to the inflow</a>).</li>
+<li><strong>A calendar year is cut from the weeks, not from one file.</strong> Its first three days belong to the week that began on Monday 28 December, which the year's own file starts with; its last five are the next year's first week. Where the next year's file is not in the folder, those days, six at most, take the last week's value.</li>
+<li><strong>The floor and the ceiling are set at the beginning of each of the table's 52 weeks</strong>, counted from 1 January: week <var>k</var> begins 7 × (<var>k</var> − 1) days into the year, and each share times the storage's size is stored energy.</li>
+<li><strong>Between two weeks the limits move in a straight line</strong>, and after week 52 back to week 1's values, reached on 31 December, so a year ends where the next begins. A band that stepped once a week would ask a full storage to give up a week's change in one hour.</li>
+<li><strong>The storage starts at a share of its band</strong> at the first hour: 0.55 here, NationalTrends2026's default (<a href="#start-levels">start levels</a>).</li>
+</ol>
+</div>
+<p><strong>The band's 52 weeks are the same in every climate year</strong>: a band is a way of operating a storage, not weather. The water is not (<a href="#history-and-weather-scenarios">history or a weather scenario</a>).</p>
+</section>
+
+<section id="the-inflow-files"><h2>The inflow files</h2>
+<p>PECD 4.2, the Pan-European Climate Database on the Copernicus Climate Data Store, has four hydro inflow series a zone, each a week's energy in MWh: <code>HRI</code> reservoir, <code>HRR</code> run-of-river, <code>HPI</code> run-of-river with pondage and <code>HOL</code> open-loop pumped storage. One file is one series and one year. The model has no pondage kind, so <code>HPI</code> is added to <code>HRR</code>: such a plant is a river plant, with a small storage where the fleet gives it one.</p>
+<p><strong>The zones are Copernicus's</strong>, one column each. A model zone the files know as several is their sum, by the spec's <code>zone_folding</code> (<a href="timeseries.html#a-model-zone-made-of-several-source-zones">a model zone made of several source zones</a>): the shipped config folds five Italian zones into <code>ITS0</code>, and Luxembourg into <code>DE00</code>. A week is summed over the zones that report it, so a zone with no plant of a kind does not blank the sum.</p>
+
+<section id="fetching"><h3>Fetching them</h3>
+<p>The files are not in git: <code>copernicusAPI/</code> fetches them with a free Climate Data Store key, and <a class="ref" href="../copernicusAPI/README.md"><code>copernicusAPI/README.md</code></a> has the account, the licence and every option. One request brings all four series. From <code>copernicusAPI/</code>, history for every year you will build:</p>
+<div class="cmd"><code>python -I query-pecd.py hydro_inflow - szon 1980-2025 &lt;out_dir&gt;</code></div>
+<p>Or a climate model's year, for a weather scenario (<code>WS003</code> of 2030 is CMR5's 2027), with <code>weather_scenarios.csv</code> beside the files:</p>
+<div class="cmd"><code>python -I query-pecd.py hydro_inflow - szon 2027 &lt;out_dir&gt; --model CMR5</code></div>
+<p>Put the folder in <code>src_files/timeseries/</code> and name it in the spec's <code>input_sub_folder</code>. On Windows keep the path short: a file's name alone is 125 characters, and a path stops at 260.</p>
+<ul class="rules">
+<li><strong>One folder may hold several streams; never one series and year twice</strong><p>A file's name says its stream: <code>H_</code> for history, <code>P_</code> for a projection, with the climate model as the fourth part, <code>CMR5</code> in <code>P_CMI6_CMCC_CMR5_HRI_…</code>. So history and several models can share a folder.</p><p class="if"><b>If not</b> two files of the same series and year, a second download say, are both read and added: twice the water, and no line says so.</p><p class="by"><span class="badge warn">yours</span> one download a year.</p></li>
+</ul>
+<ul class="rules trap">
+<li><strong>A folder that lacks one series of one year</strong><p class="looks"><b>Looks like</b> a build that ran: the ordinary line and no warning.</p><p>A series missing for a year takes the week before for its first week, and then has no water to the end of that year: its nodes get none. The build names a climate year only when it has no file at all.</p><p class="by"><span class="badge warn">yours</span> count the files: four for every year of history, four for every projected year.</p></li>
+</ul>
+</section>
+
+<section id="history-and-weather-scenarios"><h3>History or a weather scenario</h3>
+<p>The spec's <code>weather_scenario</code>, per spec in its entry of <code>timeseries_specs</code>, says which stream the processor reads.</p>
+<div class="pair choice">
+<div class="hi"><span class="fk">The default · no <code>weather_scenario</code></span><strong>History</strong>
+<p>The reanalysis files laid on the calendar for the config's climate years, 1982 to 2016 at most: climate year 1996 holds the weeks of 1996, and a leap year its 366 days.</p></div>
+<div><span class="fk"><code>config_NT2026.ini</code></span><strong>A weather scenario</strong>
+<p>A weather scenario such as <code>'WS003'</code> is one projected year of one climate model, written for every climate year of the config; a leap climate year takes the last day twice. A climate year is then a label: <a href="tyndp2026-weather-timeseries.html#water-of-the-same-year">TYNDP 2026 weather</a>.</p></div>
+</div>
+<p><strong><code>weather_scenarios.csv</code></strong>, beside the files, names the model and year: one row must match the spec's <code>weather_scenario</code> and the scenario year, in the columns <code>target_year</code> (<code>2030</code>), <code>weather_scenario</code> (<code>WS003</code>), <code>climate_model</code> as in the file names (<code>CMR5</code>) and <code>year</code> (<code>2027</code>). NationalTrends2026's table travels with its folder.</p>
+</section>
+</section>
+
+<section id="zone-factors" data-cited="src_files/config_NT2026.ini, CHANGELOG.md, docs/tyndp2026-scenario.html"><h2>Zone factors</h2>
+<p><strong>A spec may give a zone of the files one factor</strong>, in <a href="#set-zone-factors"><code>zone_factors</code></a> on the inflow's entry of <code>timeseries_specs</code>. It multiplies everything the files hold for that zone, as the files name it: every kind, week and year, history and weather scenarios alike, before any folding. A zone without a factor is as served.</p>
+<p><strong>It is for water booked in another zone than the plants that use it.</strong> Copernicus places water where it falls, and a mountain plateau's water can run through tunnels to plants in the next zone: one zone then has more water than its plants can pass, and its neighbour too little for its storage, in every year alike. A factor moves the zone's mean and keeps the source's weeks and its wet and dry years. <strong>It cannot change the timing within a year</strong>: water the source places in summer instead of winter stays in summer, and the zone's storage carries it.</p>
+<p><strong>A factor is the zone's observed water over Copernicus's, over the same years.</strong> The observed water of a zone and year is what its plants used:</p>
+<pre><code>hydro generation − pumping × 0.75 + change in stored energy over the year</code></pre>
+<div class="tw"><table class="kv"><thead><tr><th>Zone</th><th>Bidding zone</th><th>Factor</th></tr></thead><tbody>
+<tr><td><code>NOS1</code></td><td>NO1, east</td><td>0.746</td></tr>
+<tr><td><code>NOS2</code></td><td>NO2, south-west</td><td>1.029</td></tr>
+<tr><td><code>NOS3</code></td><td>NO5, west</td><td>1.380</td></tr>
+<tr><td><code>NOM1</code></td><td>NO3, middle</td><td>1.211</td></tr>
+<tr><td><code>NON1</code></td><td>NO4, north</td><td>1.023</td></tr>
+</tbody></table></div>
+<p>The shipped config gives these five, from 2015 to 2025. They belong to the water and the bidding zones, not to a fleet or a target year, so <strong>the same five numbers serve every scenario</strong>.</p>
+<details class="fold"><summary>How the five factors were derived</summary>
+<div class="tw"><table><thead><tr><th>Zone</th><th>Observed water, TWh a year</th><th>Copernicus, TWh a year</th><th>Ratio, lowest to highest year</th></tr></thead><tbody>
+<tr><td><code>NOS1</code>, NO1</td><td>17.9</td><td>24.0</td><td>0.68 to 0.85</td></tr>
+<tr><td><code>NOS2</code>, NO2</td><td>47.6</td><td>46.3</td><td>0.95 to 1.08</td></tr>
+<tr><td><code>NOS3</code>, NO5</td><td>30.6</td><td>22.1</td><td>1.26 to 1.53</td></tr>
+<tr><td><code>NOM1</code>, NO3</td><td>18.8</td><td>15.6</td><td>1.00 to 1.31</td></tr>
+<tr><td><code>NON1</code>, NO4</td><td>23.2</td><td>22.6</td><td>0.92 to 1.09</td></tr>
+<tr><td>Norway</td><td>138.0</td><td>130.6</td><td>0.97 to 1.13</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Sources.</strong> Generation and pumping from the ENTSO-E Transparency Platform (actual generation per production type, 16.1.B&amp;C), the hydro types summed per bidding zone, because the platform moves output between "reservoir" and "run-of-river" in 2022; stored energy from NVE's weekly reservoir statistics, which ENTSO-E publishes as reservoir filling (16.1.D). Spill is not published, so the observed water is a lower bound. A week belongs to the year of its Sunday, as in the files.</li>
+<li><strong>One factor serves every year</strong>: each zone's gap holds from year to year, as the range of its ratio shows, and Copernicus's yearly totals follow the observed water (a correlation of 0.90).</li>
+<li><strong>NO1 and NO5 swap water.</strong> Together they have 0.95 of their observed water, as Norway has; apart, NO1 has 1.34 times its own and NO5 0.72. About 7 TWh a year of NO5's water is booked in NO1.</li>
+<li><strong>Checked over every climate year</strong>, 46 of history and 20 projected, on ENTSO-E's turbines with NVE's storage and weekly filling band: with the factors, no year falls short of a floor or forces water over a ceiling. As served, <code>NOS1</code>'s reservoir has more water than its turbines pass in a wet year, and <code>NOS3</code>'s open loop cannot follow its floor in a dry one.</li>
+<li><strong>The timing.</strong> About 1.5 to 2 TWh a year of NO5's water arrives in summer instead of winter: its plants use 0.12 to 0.18 TWh a week from January to March, Copernicus gives 0.03 to 0.05, and the factor 0.04 to 0.07.</li>
+</ul>
+</details>
+</section>
+
+<section id="level-limits-from-shares"><h2>Level limits from shares</h2>
+<p><code>hydro_storage_limits_shares</code> reads one table, <code>hydro_level_limits.csv</code>, in the folder its spec names, and writes each storage's floor and ceiling, <code>ts_node</code> <code>downwardLimit</code> and <code>upwardLimit</code>, as shares of the node's size, its <code>upwardLimit</code> in <code>nodedata</code>: so the table and the fleet cannot disagree about a size.</p>
+<p>One row a storage and week: <code>zone</code> and <code>grid</code> name the node (<code>AT00</code> and <code>reservoir</code> for <code>AT00_reservoir</code>); <code>week</code> runs from 1 to 52, week 1 beginning on 1 January; <code>floor</code> and <code>ceiling</code> are the lowest and the highest level at the week's beginning, as shares from 0 to 1 of the size; <code>source</code> is free text for whoever reads the file, and is not read.</p>
+<ul class="rules">
+<li><strong>Write all 52 weeks, each share from 0 to 1</strong><p>The floor at or under the ceiling, and a size for the node. A row for week 53 is not read; a week written twice is read from its first row, and nothing says so.</p><p class="if"><b>If not</b> the node is refused whole and keeps its constant bounds.</p><p class="by"><span class="badge ok">build</span> warns, naming the node and the reason.</p></li>
+<li><strong>A floor can look a week ahead, in the table itself</strong><p>A solve that averages a rising week into one step can plan below the floor at the week's end. Each week's floor written as the higher of its own and the next week's, never above the ceiling, avoids it: NationalTrends2026 does so for France's reservoir.</p></li>
+</ul>
+<p><strong>A storage the table does not name keeps the constant bounds of <code>nodedata</code></strong>, 0 to its <code>upwardLimit</code>, and is not mentioned: which storages have a seasonal band is the table's to say. No band is made up for it, because a plausible invented band is harder to catch later than an obviously flat one.</p>
+<p>NationalTrends2026's table takes TYNDP 2026's shares where TYNDP has them, and NVE's lowest and highest filling of each week for Norway; its <code>source</code> column names each. It is in <code>src_files/timeseries/TYNDP2026-hydro-levels/</code>, not in git yet (<a href="tyndp2026-scenario.html#building-and-running">the scenario's time series</a>).</p>
+
+<section id="start-levels" data-cited="CHANGELOG.md, docs/input-excel.html"><h3>Start levels</h3>
+<p>A reservoir or open-loop storage starts at a <strong>share of its band</strong>, the <code>relative</code> column of its <code>nodedata</code> row, from 0 to 1. Backbone sets it on the step before the run's first hour:</p>
+<pre><code>start = downwardLimit + relative × (upwardLimit − downwardLimit)</code></pre>
+<p>Backbone reads the band on whatever date the run starts, so a share puts a storage inside its band in any month; a fixed level inside January's band can lie above June's ceiling. A closed loop and a run-of-river pond have no share in the shipped workbook, and start as <a href="input-excel.html#storage-start-levels">every storage without one</a>.</p>
+<ul>
+<li><strong>NationalTrends2026 offers two sets of shares</strong>, the options of its variant <code>hydro-start</code>: <code>typical</code>, the default, where the zone's measured filling typically stands in the first week of the year, and <code>half</code>, TYNDP 2026's own start of half the storage (<a href="tyndp2026-scenario.html#hydro">why</a>).</li>
+<li><strong>A share is chosen for a date.</strong> The shipped shares are for a run from 1 January; a run that starts another day reads the same share against that day's band. <code>hydro_start_shares.csv</code>, beside the share table, has the typical share of every week.</li>
+</ul>
+</section>
+</section>
+
+<p class="group-h" data-toc="Building it"><b>Building it</b> · the two specs, and whether a fleet, its water and its band fit</p>
+
+<section id="in-the-config"><h2>In the config</h2>
+<p>Two entries of <code>timeseries_specs</code> in <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a>, whose comment block above <code>timeseries_specs</code> says what every key does:</p>
+<pre><code>'hydro inflow': {
+    'processor_name': 'hydro_inflow_PECD42',
+    'bb_parameter': 'ts_influx',
+    'bb_parameter_dimensions': ['grid', 'node', 'f', 't'],
+    'gdx_name_suffix': 'hydro',
+    'input_sub_folder': 'PECD42-hydro-projection/',
+    'zone_folding': {'ITS0': ['ITCS', 'ITS1', 'ITCA', 'ITSI', 'ITSA'], 'DE00': ['DE00', 'LU00']},
+    'zone_factors': {'NOS1': 0.746, 'NOS2': 1.029, 'NOS3': 1.380, 'NOM1': 1.211, 'NON1': 1.023},
+    'weather_scenario': 'WS003',
+    },
+'hydro_storage_limits': {
+    'processor_name': 'hydro_storage_limits_shares',
+    'bb_parameter': 'ts_node',
+    'bb_parameter_dimensions': ['grid', 'node', 'param_gnBoundaryTypes','f', 't'],
+    'gdx_name_suffix': 'hydro_storage_limits',
+    'input_sub_folder': 'TYNDP2026-hydro-levels/',
+    },</code></pre>
+<p>The keys a reader chooses are below; the global settings, <code>climate_data</code> and <code>country_codes</code> among them, are on <a href="timeseries.html#climate-years-and-the-window">Time series</a>.</p>
+<div class="settings">
+<div class="setting" id="set-input-sub-folder"><div class="sk"><code class="sn">input_sub_folder</code><span class="scope item">per spec</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
+<p>The folder in <code>src_files/timeseries/</code> that holds the inflow files and <code>weather_scenarios.csv</code>, or the share table.</p></div>
+<div class="setting" id="set-weather-scenario"><div class="sk"><code class="sn">weather_scenario</code><span class="scope item">per spec</span><span class="sf">the inflow's entry</span></div>
+<p>One projected year instead of history: <a href="#history-and-weather-scenarios">history or a weather scenario</a>.</p>
+<p class="sd">Default none: history</p></div>
+<div class="setting" id="set-zone-folding"><div class="sk"><code class="sn">zone_folding</code><span class="scope item">per spec</span><span class="sf">the inflow's entry</span></div>
+<p>A model zone as the sum of zones of the files: <a href="#the-inflow-files">the inflow files</a>.</p>
+<p class="sd">Default none</p></div>
+<div class="setting" id="set-zone-factors"><div class="sk"><code class="sn">zone_factors</code><span class="scope item">per spec</span><span class="sf">the inflow's entry, and no other</span></div>
+<p>One factor above zero a zone of the files: <a href="#zone-factors">zone factors</a>.</p>
+<p class="sd">Default none: the files as served</p></div>
+</div>
+</section>
+
+<section id="does-the-fleet-match-its-water"><h2>Does the fleet match its water</h2>
+<p>A fleet, its water and its band come from different sources, and each can be right on its own and still not fit the others: turbines too small for their river, a floor that rises faster than the water arrives. A build fits none to the others (<a href="#what-is-not-done-to-the-inflow">what is not done to the inflow</a>); two tools say where they do not fit, and each documents itself.</p>
+<div class="pair choice">
+<div class="hi"><span class="fk">A built folder</span><strong>The Hydro chapter of the summary</strong>
+<p>Per kind and country, or bidding zone: storage, turbines, pumps, full-load hours, and two checks on every storage, the turbines' minimum against the floor and a full storage against its ceiling.</p>
+<div class="cmd"><code>python build_input_summary.py input_tyndp2026_NationalTrends2026_2030</code></div></div>
+<div><span class="fk">Source files, before a build</span><strong><code>tools/check_hydro_sources.py</code></strong>
+<p>A fleet, a water and a set of limits from named sources, against each other. It reads the files as served, one stream a folder, and neither the share table nor the shipped workbook's hydro sheets: for the shipped build, read the summary.</p>
+<div class="cmd"><code>python tools/check_hydro_sources.py --capacities &lt;src&gt; --inflow pecd42 --pecd42 &lt;folder&gt;</code></div></div>
+</div>
+<p><strong>Full-load hours</strong> above 8,760 mean the turbines cannot pass the water, whatever the storage; few hours on a reservoir are not a defect, since it keeps its water for the hours it is worth most. <strong>Silence is not proof</strong>: both tools take each realized year on its own, without the forecast branches. The summary starts a storage in the middle of its band, not at its start share; the source check from the kindest start, so what it finds is certain and its silence is not.</p>
+</section>
+
+<p class="group-h" data-toc="Limits and checks"><b>Limits and checks</b> · what it leaves out, what a build says, what a zero means</p>
+
+<section id="what-this-does-not-model"><h2>What this does not model</h2>
+<p>Besides what each of <a href="#the-four-types">the four kinds</a> leaves out:</p>
+<ul>
+<li><strong>No plants in a row.</strong> What one plant releases does not reach the next, and water takes no time to travel. Backbone can model a cascade (<code>../docs/features/hydro-cascade.md</code>); a build here writes none.</li>
+<li><strong>One rate of conversion.</strong> A turbine converts at one constant rate, whatever its storage's level.</li>
+</ul>
+<p id="what-is-not-done-to-the-inflow"><strong>Nothing is done to the inflow but a zone's factor.</strong></p>
+<ul>
+<li><strong>No fitting.</strong> The inflow is not fitted to a fleet, a yearly total or another study; a zone factor brings a zone to its own observed water, the same in every year. A fleet that cannot use a zone's water spills it, up to <code>maxSpill</code>, and that is where a mismatch between fleet and water shows.</li>
+<li><strong>No repair.</strong> Some zones have weeks of exactly zero, every winter in the coldest of them. They are what the source says, and they are written as zero.</li>
+<li><strong>No forecast of its own.</strong> Forecast branches, where a config has them, are made from the written series like any other (<a href="timeseries.html#forecast-branches">forecast branches</a>); the shipped config has none.</li>
+</ul>
+</section>
+
+<section id="what-a-build-says"><h2>What a build says</h2>
+<p>The lines follow <a href="timeseries.html#what-a-build-says">the rule for what a build says</a>, and most name their cause and what to change. These need more than their own words.</p>
+<div class="says">
+<div class="msg" data-level="info"><span class="lvl">info</span><code>Hydro inflow from PECD 4.2, weather scenario WS003, climate model CMR5, 2027: &lt;n&gt; node(s), zones scaled: NOM1 x1.211, NON1 x1.023, NOS1 x0.746, NOS2 x1.029, NOS3 x1.38.</code><p>A healthy build, followed by <code>Seasonal storage limits from weekly shares: &lt;n&gt; node(s).</code> From history the first reads <code>Hydro inflow from PECD 4.2, 1982 to 2016: &lt;n&gt; node(s).</code> Left out on purpose: water for a kind a zone has no plant of, such as Finland's run-of-river water (<a href="#which-nodes-get-built">which nodes get built</a>), and a storage the share table does not name, which keeps 0 to its size.</p></div>
+<div class="msg" data-level="warn"><span class="lvl">warn</span><code>No inflow for &lt;n&gt; hydro node(s) the model has -- &lt;node&gt;, &lt;node&gt;, &lt;node&gt; and 2 more: PECD 4.2 has no series for the zone and kind. They reach GAMS without inflow.</code><p><strong>Asks:</strong> each node's kind and zone. A plant booked under a kind the files have no water for in that zone (a kind is <a href="#the-four-types">a source's classification</a>), or a zone the files know under other codes, which <code>zone_folding</code> gathers (<a href="#the-inflow-files">the inflow files</a>).</p></div>
+<div class="msg" data-level="warn"><span class="lvl">warn</span><code>No seasonal storage limits for &lt;n&gt; node(s) the table names -- &lt;node&gt;: no usable 'upwardLimit' in nodedata to scale the shares. These keep whatever constant bounds nodedata gives them.</code><p>The same node still gets its water: the inflow asks only for the row (<a href="#which-nodes-get-built">which nodes get built</a>). <strong>Asks:</strong> a size in <code>nodedata</code>; the line's other reasons, weeks missing or a share out of range, are mended in the table.</p></div>
+</div>
+<p>Silent though it matters, each a trap where it bites: <a href="#fetching">a series missing for part of a year, or a file read twice</a>, and <a href="#level-limits-from-shares">a week written twice in the share table</a>.</p>
+</section>
+
+<section id="zeros"><h2>What a zero means here</h2>
+<p>Every zero is written as an absent value, as for any source (<a href="timeseries.html#why-zero-is-the-hard-case">why zero is the hard case</a>). For hydro:</p>
+<dl class="glance">
+<div><dt>A week of zero inflow</dt><dd>No water arrived, as the source says; an empty cell in a file reads the same. Written as it is, like Austria's reservoir in the first full week of 2027 under <code>WS003</code> (<a href="#from-weeks-to-hours">from weeks to hours</a>).</dd></div>
+<div><dt>A floor of zero</dt><dd>The storage may empty that week. A floor of zero in every week writes no series, which says the same.</dd></div>
+<div><dt>A ceiling of zero in every week</dt><dd>Writes no series either, so the node keeps its constant ceiling, its whole size.</dd></div>
+<div><dt>A start share of 0</dt><dd>The floor of the band, not "not set".</dd></div>
+<div><dt>A small week</dt><dd><code>rounding_precision</code>, per spec in <code>timeseries_specs</code>, is 0 by default, as in NationalTrends2026: whole MWh an hour, so a week below 84 MWh is written as hours of zero.</dd></div>
+</dl>
+</section>
+
+<section id="where-it-is-defined"><h2>Where it is defined</h2>
+<dl class="glance files" id="where-hydro-is-defined">
+<div><dt><a class="ref" href="../src/timeseries/processors/hydro_inflow_PECD42.py"><code>src/timeseries/processors/hydro_inflow_PECD42.py</code></a></dt><dd>the inflow. Series to grid: <code>SERIES_GRID</code>; a file's stream, model and series: <code>FILE_NAME</code>; the unit check: <code>_read_file</code>; the river series added, the zone factors, the folding: <code>_weekly</code>; a 168th of the week, and the days after the last week: <code>_hourly</code>; the two streams, <code>weather_scenarios.csv</code> and the leap year: <code>_history</code>, <code>_scenario</code>; which nodes are built, and every line it prints: <code>process</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/processors/hydro_storage_limits_shares.py"><code>src/timeseries/processors/hydro_storage_limits_shares.py</code></a></dt><dd>the level limits. The table: <code>LIMITS_FILE</code>, <code>COLUMNS</code>, <code>WEEKS</code>; the sizes: <code>_node_sizes</code>; the straight lines and the return to week 1: <code>_over_the_years</code>; the checks of a node's rows, and every line it prints: <code>process</code>; which bounds are a series: <code>frames['boundarydata']</code>, <code>usetimeseries</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/timeseries_helpers.py"><code>src/timeseries/timeseries_helpers.py</code></a></dt><dd>which hydro nodes <code>nodedata</code> has: <code>nodes_present_in_nodedata</code>; the spec's keys: <code>read_zone_folding</code>, <code>read_zone_factors</code>; a week summed over the zones that report it: <code>fold_zone_rows</code></dd></div>
+<div><dt><a class="ref" href="../src/infrastructure/config_reader.py"><code>src/infrastructure/config_reader.py</code></a></dt><dd>the checks of a spec's keys, with their wording: <code>_validate_spec_zone_factors</code>, <code>_ZONE_FACTOR_PROCESSORS</code>, <code>_validate_spec_zone_folding</code>; the climate years 1982 to 2016: <code>_parse_climate_data</code></dd></div>
+<div><dt><a class="ref" href="../src/bb_excel/bb_excel_pipeline.py"><code>src/bb_excel/bb_excel_pipeline.py</code></a></dt><dd>start levels: <code>add_storage_starts</code>, <code>boundStartRelative</code></dd></div>
+<div><dt><a class="ref" href="../src_files/GAMS_files/changes.inc"><code>src_files/GAMS_files/changes.inc</code></a></dt><dd>a band the same all year, made a constant again when the run starts: "Converting constant timeseries to actual constants"</dd></div>
+<div><dt><a class="ref" href="../src_files/data_files/unittypedata_compilation.xlsx"><code>src_files/data_files/unittypedata_compilation.xlsx</code></a></dt><dd>the hydro unit types: their grids and <code>eff00</code></dd></div>
+<div><dt><a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>src_files/data_files/TYNDP-2026_National_Trends.xlsx</code></a></dt><dd>NationalTrends2026's fleet on <code>unitdata_hydro</code> and <code>nodedata_plants</code>, the variant <code>hydro-start</code>, and the sheet <code>hydro</code>: every zone's kinds, sizes, start shares and end pins side by side, for reading</dd></div>
+<div><dt><a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a></dt><dd>the two specs; the comment block above <code>timeseries_specs</code>: what each key does, and where Norway's factors come from</dd></div>
+<div><dt><code>src_files/timeseries/PECD42-hydro-projection/</code></dt><dd>the inflow files of TYNDP 2026's climate models, and <code>weather_scenarios.csv</code> <span class="badge warn">downloaded</span></dd></div>
+<div><dt><code>src_files/timeseries/TYNDP2026-hydro-levels/</code></dt><dd><code>hydro_level_limits.csv</code> and <code>hydro_start_shares.csv</code> <span class="badge warn">not in git yet</span></dd></div>
+<div><dt><a class="ref" href="../copernicusAPI/query-pecd.py"><code>copernicusAPI/query-pecd.py</code></a></dt><dd>fetches the inflow files</dd></div>
+<div><dt><a class="ref" href="../build_input_summary.py"><code>build_input_summary.py</code></a>, <a class="ref" href="../tools/input_data_summary.py"><code>tools/input_data_summary.py</code></a></dt><dd>a built folder's report. Its Hydro chapter: <code>_hydro_chapter</code>, <code>hydro_characteristics</code>; its two checks: <code>hydro_checks</code></dd></div>
+<div><dt><a class="ref" href="../tools/check_hydro_sources.py"><code>tools/check_hydro_sources.py</code></a></dt><dd>a fleet, a water and a set of limits from source files, against each other; its module docstring has the sources, the seven checks and what it cannot see</dd></div>
+<div><dt><a class="ref" href="../tests/unit/timeseries/processors/test_hydro_inflow_pecd42.py"><code>tests/unit/timeseries/processors/test_hydro_inflow_pecd42.py</code></a>, <a class="ref" href="../tests/unit/timeseries/processors/test_hydro_storage_limits_shares.py"><code>test_hydro_storage_limits_shares.py</code></a></dt><dd>what the tests pin</dd></div>
+</dl>
+</section>
+
+<footer class="foot" id="see-also">
+<p>See also <a href="timeseries.html">Time series</a>, the part every source shares; <a href="tyndp2026-weather-timeseries.html">TYNDP 2026 weather</a>, what a weather scenario is; <a href="tyndp2026-scenario.html#hydro">the TYNDP 2026 scenario's hydro</a>, where its fleet, water and band come from; <a href="input-excel.html#storage-start-levels">storage start levels</a>; and <a href="variants.html">Variants</a>.</p>
+<p>Data: PECD 4.2, Copernicus Climate Change Service, CC BY 4.0. The zone factors: ENTSO-E Transparency Platform, and NVE's reservoir statistics.</p>
+</footer>
+</main></div>
+</body></html>

@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Variants · North European model docs</title>
+<!-- Edited by hand: the topic page for holding several versions of the same data in one source
+     workbook and letting each build of a config choose one per country. The page holds what a person
+     reads: how a build chooses and what it then reads, how to write a variant, what the checks catch,
+     and what the log leaves out. The code holds the rest, every message included; "Where variants are
+     defined" is the index into it. This page owns tagging a row and declaring a variant:
+     source-workbook-conventions.html#variants keeps the short form and links here. The variant ev and
+     its options are ev-fleets.html's to explain.
+     Keep in step:
+     - The figure draws Finland's 2030 rows of demanddata in src_files/data_files/TYNDP-2026_National_Trends.xlsx,
+       its variantdata rows for ev, and the two builds of src_files/config_NT2026.ini. Its badge numbers
+       are the rule cards under it, in order: renumber both together. The body follows the same order.
+     - The lines quoted in "Choosing in the config" and "What a build says" are the shipped config's for
+       2030, as src/source_data/source_data_variants.py and build_input_data.py print them.
+     - Code cites the page: config_reader.py's refusal of scenario_alternatives (answered in
+       #choosing-in-the-config), the module docstring of source_data_variants.py (the rules and why),
+       config_NT2026.ini's comment on variants, and tests/expectations/variants.md.
+     Sections with data-cited are linked or quoted from the files named: keep the id, and keep the title
+     word for word. Shared looks and behaviour, and the list of pages: assets/docs.css and assets/docs.js. -->
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-toc-depth="3">
+<header class="bar"><a class="brand" href="index.html">North European model <small>docs</small></a>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+<button class="theme" id="theme" type="button">Theme</button></header>
+<div class="layout">
+<aside class="side" id="side"><div class="search"><input id="q" type="search" placeholder="Search this page and the page list" aria-label="Search this page and the page list" autocomplete="off"><div class="qc" id="qc"></div></div>
+<nav class="nav" id="nav" aria-label="Pages"></nav></aside>
+<main id="main">
+<header class="page-head"><p class="crumb" id="crumb"><a href="index.html">Docs</a></p>
+<h1>Variants</h1>
+<p class="lede">One source workbook can hold several versions of the same data, and each build of a config takes one of them per country. A <strong>variant</strong> is such a family and an <strong>option</strong> one member of it: <code>ev</code> holds a zone's vehicles as one flexible fleet or on a charging profile. A <strong>build</strong>, one entry of the config's <code>variants</code>, says which option each country takes and becomes an output folder of its own.</p></header>
+
+<section id="abstract" class="abstract"><span id="one-minute-summary"></span>
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 790 284" style="--min:640px; --max:900px" role="img" aria-label="Finland's 2030 rows of the demanddata sheet in TYNDP-2026_National_Trends.xlsx: an untagged elec row, an EV row tagged ev:timeseries, and two EV rows, fixed and fleet, tagged ev:1fleet. Below them the same workbook's variantdata sheet declares the variant ev with the options timeseries and 1fleet, 1fleet the default, check none. On the right, the two builds of config_NT2026.ini. The build '' chooses nothing, so Finland takes 1fleet, the default: it reads the elec row in pass 1 and the two 1fleet rows in pass 2, and writes the folder input_tyndp2026_NationalTrends2026_2030. The build ev-timeseries chooses timeseries: it reads the elec row in pass 1 and the timeseries row in pass 2, and writes input_tyndp2026_NationalTrends2026_2030_ev-timeseries.">
+<defs><marker id="ah-var" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+<text class="dg-h" x="0" y="13">A DATA SHEET</text><text class="dg-m" x="96" y="13">demanddata</text>
+<text class="dg-m" x="0" y="40">TYNDP-2026_National_Trends.xlsx</text>
+<text class="dg-s" x="0" y="58">Finland in 2030, some columns left out</text>
+<text class="dg-h" x="384" y="13">TWO BUILDS OF</text><text class="dg-m" x="482" y="13">config_NT2026.ini</text>
+<rect class="dg-box" x="384" y="24" width="190" height="44" rx="6"/>
+<text class="dg-mb" x="394" y="42">'': {}</text>
+<text class="dg-s" x="394" y="59">chooses nothing</text>
+<rect class="dg-box" x="588" y="24" width="190" height="44" rx="6"/>
+<text class="dg-mb" x="598" y="42">'ev-timeseries':</text>
+<text class="dg-m" x="598" y="59">{'ev': 'timeseries'}</text>
+
+<rect class="dg-store" x="0" y="78" width="60" height="22"/><text class="dg-mb" x="5" y="93">Country</text>
+<rect class="dg-store" x="60" y="78" width="42" height="22"/><text class="dg-mb" x="65" y="93">Grid</text>
+<rect class="dg-store" x="102" y="78" width="90" height="22"/><text class="dg-mb" x="107" y="93">Node_suffix</text>
+<rect class="dg-store" x="192" y="78" width="68" height="22"/><text class="dg-mb" x="197" y="93">TWh/year</text>
+<rect class="dg-store" x="260" y="78" width="100" height="22"/><text class="dg-mb" x="265" y="93">variant</text>
+<g class="dg-badge"><circle cx="346" cy="89" r="9"/><text x="346" y="92.5">4</text></g>
+<rect class="dg-cell-hi" x="384" y="78" width="190" height="22"/><text class="dg-s" x="392" y="93">FI00: <tspan class="dg-mb">1fleet</tspan>, the default</text>
+<rect class="dg-cell-hi" x="588" y="78" width="190" height="22"/><text class="dg-s" x="596" y="93">FI00: <tspan class="dg-mb">timeseries</tspan></text>
+<g class="dg-badge"><circle cx="764" cy="89" r="9"/><text x="764" y="92.5">1</text></g>
+
+<rect class="dg-cell" x="0" y="100" width="60" height="22"/><text class="dg-m" x="5" y="115">FI00</text>
+<rect class="dg-cell" x="60" y="100" width="42" height="22"/><text class="dg-m" x="65" y="115">elec</text>
+<rect class="dg-cell" x="102" y="100" width="90" height="22"/>
+<rect class="dg-cell" x="192" y="100" width="68" height="22"/><text class="dg-m" x="197" y="115">126.60</text>
+<rect class="dg-cell" x="260" y="100" width="100" height="22"/>
+<path class="dg-leader" d="M362 111 H382"/>
+<rect class="dg-cell" x="384" y="100" width="190" height="22"/><text class="dg-s" x="392" y="115">pass 1: the base</text>
+<rect class="dg-cell" x="588" y="100" width="190" height="22"/><text class="dg-s" x="596" y="115">pass 1: the base</text>
+
+<rect class="dg-cell" x="0" y="122" width="60" height="22"/><text class="dg-m" x="5" y="137">FI00</text>
+<rect class="dg-cell" x="60" y="122" width="42" height="22"/><text class="dg-m" x="65" y="137">EV</text>
+<rect class="dg-cell" x="102" y="122" width="90" height="22"/>
+<rect class="dg-cell" x="192" y="122" width="68" height="22"/><text class="dg-m" x="197" y="137">3.46</text>
+<rect class="dg-cell-hi" x="260" y="122" width="100" height="22"/><text class="dg-m" x="265" y="137">ev:timeseries</text>
+<path class="dg-leader" d="M362 133 H382"/>
+<rect class="dg-ext" x="384" y="122" width="190" height="22"/><text class="dg-a" x="392" y="137">not read</text>
+<rect class="dg-cell-hi" x="588" y="122" width="190" height="22"/><text class="dg-s" x="596" y="137">pass 2: the option</text>
+<g class="dg-badge"><circle cx="764" cy="133" r="9"/><text x="764" y="136.5">2</text></g>
+
+<rect class="dg-cell" x="0" y="144" width="60" height="22"/><text class="dg-m" x="5" y="159">FI00</text>
+<rect class="dg-cell" x="60" y="144" width="42" height="22"/><text class="dg-m" x="65" y="159">EV</text>
+<rect class="dg-cell" x="102" y="144" width="90" height="22"/><text class="dg-m" x="107" y="159">fixed</text>
+<rect class="dg-cell" x="192" y="144" width="68" height="22"/><text class="dg-m" x="197" y="159">1.73</text>
+<rect class="dg-cell-hi" x="260" y="144" width="100" height="22"/><text class="dg-m" x="265" y="159">ev:1fleet</text>
+<path class="dg-leader" d="M362 155 H382"/>
+<rect class="dg-cell-hi" x="384" y="144" width="190" height="22"/><text class="dg-s" x="392" y="159">pass 2: the option</text>
+<rect class="dg-ext" x="588" y="144" width="190" height="22"/><text class="dg-a" x="596" y="159">not read</text>
+
+<rect class="dg-cell" x="0" y="166" width="60" height="22"/><text class="dg-m" x="5" y="181">FI00</text>
+<rect class="dg-cell" x="60" y="166" width="42" height="22"/><text class="dg-m" x="65" y="181">EV</text>
+<rect class="dg-cell" x="102" y="166" width="90" height="22"/><text class="dg-m" x="107" y="181">fleet</text>
+<rect class="dg-cell" x="192" y="166" width="68" height="22"/><text class="dg-m" x="197" y="181">1.73</text>
+<rect class="dg-cell-hi" x="260" y="166" width="100" height="22"/><text class="dg-m" x="265" y="181">ev:1fleet</text>
+<path class="dg-leader" d="M362 177 H382"/>
+<rect class="dg-cell-hi" x="384" y="166" width="190" height="22"/><text class="dg-s" x="392" y="181">pass 2: the option</text>
+<rect class="dg-ext" x="588" y="166" width="190" height="22"/><text class="dg-a" x="596" y="181">not read</text>
+
+<path class="dg-l" d="M479 192 V208" marker-end="url(#ah-var)"/>
+<path class="dg-l" d="M683 192 V208" marker-end="url(#ah-var)"/>
+<rect class="dg-store" x="384" y="212" width="190" height="58" rx="6"/>
+<text class="dg-m" x="394" y="232">input_tyndp2026_</text>
+<text class="dg-m" x="394" y="247">NationalTrends2026_2030/</text>
+<rect class="dg-store" x="588" y="212" width="190" height="58" rx="6"/>
+<text class="dg-m" x="598" y="232">input_tyndp2026_</text>
+<text class="dg-m" x="598" y="247">NationalTrends2026_2030</text>
+<text class="dg-m" x="598" y="262">_ev-timeseries/</text>
+<g class="dg-badge"><circle cx="764" cy="227" r="9"/><text x="764" y="230.5">3</text></g>
+
+<text class="dg-h" x="0" y="206">DECLARED ON</text><text class="dg-m" x="86" y="206">variantdata</text>
+<g class="dg-badge"><circle cx="176" cy="202" r="9"/><text x="176" y="205.5">5</text></g>
+<rect class="dg-store" x="0" y="214" width="62" height="22"/><text class="dg-mb" x="5" y="229">variant</text>
+<rect class="dg-store" x="62" y="214" width="84" height="22"/><text class="dg-mb" x="67" y="229">option</text>
+<rect class="dg-store" x="146" y="214" width="60" height="22"/><text class="dg-mb" x="151" y="229">default</text>
+<rect class="dg-store" x="206" y="214" width="56" height="22"/><text class="dg-mb" x="211" y="229">check</text>
+<g class="dg-badge"><circle cx="278" cy="225" r="9"/><text x="278" y="228.5">6</text></g>
+<rect class="dg-cell" x="0" y="236" width="62" height="22"/><text class="dg-m" x="5" y="251">ev</text>
+<rect class="dg-cell" x="62" y="236" width="84" height="22"/><text class="dg-m" x="67" y="251">timeseries</text>
+<rect class="dg-cell" x="146" y="236" width="60" height="22"/>
+<rect class="dg-cell" x="206" y="236" width="56" height="22"/><text class="dg-m" x="211" y="251">none</text>
+<rect class="dg-cell" x="0" y="258" width="62" height="22"/><text class="dg-m" x="5" y="273">ev</text>
+<rect class="dg-cell" x="62" y="258" width="84" height="22"/><text class="dg-m" x="67" y="273">1fleet</text>
+<rect class="dg-cell-hi" x="146" y="258" width="60" height="22"/><text class="dg-m" x="151" y="273">yes</text>
+<rect class="dg-cell" x="206" y="258" width="56" height="22"/><text class="dg-m" x="211" y="273">none</text>
+</svg></div>
+<figcaption>Finland's rows of <code>demanddata</code> for 2030 in the shipped workbook, as the two builds of <code>src_files/config_NT2026.ini</code> read them; the <code>Scenario</code> and <code>Year</code> columns, the workbook's other rows and the <code>description</code> of the declaration are left out. Dashed: a row that build does not read. The choice holds in every sheet: the vehicles' rows of <code>nodedata_demand</code> and <code>unitdata_EV</code> follow it too. The numbers are the rule cards below.</figcaption></figure>
+<ol class="rules">
+<li><strong>A build chooses an option per country</strong><p>In the config's <code>variants</code>: one option for every country, or a dict keyed by country code, two-letter prefix or <code>all</code>. <code>all</code> reaches only the countries that have rows of that option. A country the build does not name takes the default.</p><p class="if"><b>If</b> a country is named for an option it has no rows of, it takes the default, and the build is PARTIAL.</p><p class="by"><span class="badge ok">the build</span> warns, naming the country. <a href="#choosing-in-the-config">Choosing in the config</a></p></li>
+<li><strong>The base merges first, the chosen option after it</strong><p>Pass 1 is the untagged rows and the variant's <code>:all</code> rows, which are in every option; pass 2 the chosen option's rows. An option therefore overrides the base whatever file it sits in, and its <code>add</code> or <code>multiply</code> acts on the base.</p><p class="if"><b>If</b> an untagged row and an option describe one plant under two names, the build has both.</p><p class="by"><span class="badge warn">yours</span> untagged rows are never checked. <a href="#base-first-options-after">Base first, options after</a></p></li>
+<li><strong>One build, one output folder</strong><p><code>&lt;output_folder_prefix&gt;_&lt;scenario&gt;_&lt;year&gt;_&lt;build&gt;</code>; the build <code>''</code> adds no suffix. Each folder keeps its own cache, so changing one build's choice rebuilds that build alone.</p><p class="by"><code>--variant &lt;build&gt;</code> builds one of them. <a href="#folders-and-add_scen_tags">A folder for each build</a></p></li>
+<li><strong>Tag a row in its sheet's <code>variant</code> column</strong><p><code>ev:1fleet</code> puts the row in the option <code>1fleet</code> of the variant <code>ev</code>; <code>ev:all</code> puts it in every option. An empty cell is in no variant, and is read in every build. Any data sheet may carry the column.</p><p class="if"><b>If not</b> written as <code>variant:option</code>, the row is dropped, not read as untagged.</p><p class="by"><span class="badge ok">the build</span> warns, naming the sheet and row. <a href="#tagging-a-row">Tagging a row</a></p></li>
+<li><strong>Declare it on the same workbook's <code>variantdata</code> sheet</strong><p>One row per option: the variant, the option, <code>yes</code> under <code>default</code> on the one a build gets unless told otherwise, and a check. A workbook may tag only with what its own sheet declares.</p><p class="if"><b>If not</b> the row is dropped, so a typo in a tag cannot put a row into every build.</p><p class="by"><span class="badge ok">the build</span> warns, naming the tag. <a href="#declaring-a-variant">Declaring a variant</a></p></li>
+<li><strong>Every option is checked against the others, in every build</strong><p><code>totals</code> for one thing at other levels of detail, <code>coverage</code> for the same things at other values, <code>none</code> for alternatives that differ on purpose. Whichever option a build took, so a broken option shows in builds that never read it.</p><p class="if"><b>If</b> a check fails, every build that reads those rows is marked PARTIAL, whatever option it took.</p><p class="by"><span class="badge ok">the build</span> names the first three places. <a href="#the-checks">The checks</a></p></li>
+</ol>
+</section>
+
+<section id="variants-in-git"><h2>The variants in git</h2>
+<p>More detail costs solve time, so the data can carry every level of detail while each build takes, country by country, the one it can afford. Alternatives, such as another start for the storages, live in the data too, where the build checks them against each other; the config only says which one a build takes. Three variants are declared in workbooks of this repository, and the shipped config reads the first two:</p>
+<div class="tw"><table class="kv">
+<thead><tr><th>Variant and check</th><th>Its options</th><th>Its rows</th><th>In <code>config_NT2026.ini</code></th></tr></thead>
+<tbody>
+<tr><td><a href="ev-fleets.html#options"><code>ev</code></a><br>check <code>none</code></td><td><code>1fleet</code> <span class="badge ok">default</span> a fixed share and one flexible fleet a zone; <code>timeseries</code> every car on one charging profile</td><td><code>TYNDP-2026_National_Trends.xlsx</code>: <code>demanddata</code>, <code>nodedata_demand</code>, <code>unitdata_EV</code></td><td>the build <code>''</code> takes <code>1fleet</code>, the build <code>ev-timeseries</code> takes <code>timeseries</code></td></tr>
+<tr><td><a href="tyndp2026-scenario.html"><code>hydro-start</code></a><br>check <code>coverage</code></td><td><code>typical</code> <span class="badge ok">default</span> a storage starts where its measured filling typically stands on 1 January; <code>half</code> at half the storage, as TYNDP 2026 starts</td><td>the same workbook: <code>nodedata_plants</code>, <code>userconstraintdata</code></td><td><code>typical</code> in both builds; no build chooses <code>half</code></td></tr>
+<tr><td><code>dh-level</code><br>check <code>totals</code></td><td><code>capitals</code> <span class="badge ok">default</span> the capital region and the rest of the country; <code>national</code> one heat node; <code>cities</code> the major cities apart</td><td>Finland only: units and links in <code>Finland_dheat_and_industry.xlsx</code>, nodes and demand in <code>demanddata_DH_own_projection.xlsx</code></td><td>not read: no shipped config lists these two workbooks</td></tr>
+</tbody></table></div>
+<p>Where the page needs a variant no workbook in git has, it uses <code>bio-price</code>, with the options <code>ref</code>, <code>high</code> and <code>low</code>: it and its numbers are made up.</p>
+</section>
+
+<p class="group-h" data-toc="Choosing a variant"><b>Choosing a variant</b> · in the config, and what a build then reads and writes</p>
+
+<section id="choosing-in-the-config"><h2>Choosing in the config</h2>
+<div class="settings">
+<div class="setting" id="set-variants"><div class="sk"><code class="sn">variants</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p>The builds. Each key is a build's name, of letters, digits and <code>-</code>, and one output folder; each value says, per variant, which option the build takes. A build that names nothing takes every default.</p>
+<p class="sd">Default <code>{'': {}}</code>: one build, every default, no folder suffix</p></div>
+<div class="setting" id="set-variant-flag"><div class="sk"><code class="sn">--variant</code><span class="scope item">per command</span><span class="sf"><code>build_input_data.py</code></span></div>
+<p>Builds one build of the config, for every scenario and year. <code>--variant ""</code> builds the build <code>''</code> alone.</p>
+<p class="sd">Default: every build, in the order written</p></div>
+</div>
+<p>From <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a>:</p>
+<pre><code>variants = {'': {},
+            'ev-timeseries': {'ev': 'timeseries'}
+            }</code></pre>
+<div class="cmd"><code>python build_input_data.py src_files config_NT2026.ini --variant ev-timeseries</code></div>
+<p><strong>Per variant, a build gives one option for every country, or a dict keyed by country.</strong> <code>{'ev': 'timeseries'}</code> is short for <code>{'ev': {'all': 'timeseries'}}</code>. In a dict the most specific key wins, whatever order the keys are written in: an exact code such as <code>'FI00'</code>, then a two-letter prefix such as <code>'SE'</code>, which stands for every code it starts (<code>SE01</code> to <code>SE04</code> in the shipped config), then <code>'all'</code>. A country no key reaches takes the declared default, or, where the variant has none, none of its rows: there the variant is dormant. So <code>{'bio-price': {'all': 'low', 'SE': 'high', 'SE02': 'ref'}}</code> gives <code>SE02</code> the option <code>ref</code>, the other Swedish zones <code>high</code>, and <code>low</code> to every other country that has rows of it.</p>
+<p><strong><code>all</code> never means every code in <code>country_codes</code>.</strong> It reaches the countries that have rows of the option, and the others keep the default without a warning. The build <code>ev-timeseries</code> chooses <code>timeseries</code> for all, and says where that reached (23 zones, shortened here):</p>
+<div class="says"><div class="msg" id="msg-all-reached" data-level="info"><span class="lvl">info</span><code>Variant 'ev': 'all' reached AT00, BE00, CH00, … SE04 with 'timeseries'; LV00, NOS1, NOS2, NOS3, NOM1, NON1, UK00 took the default '1fleet'. 'all' reaches the countries that have rows for the option.</code><p>The seven that took the default have no vehicles of their own in the workbook: no rows in either option.</p></div></div>
+<p><strong>A country named by its code or its prefix must have rows of its own for the option</strong>, unless the option is the default: rows tagged with it, in a table with a country, that this build keeps after its filters and exclusions. Without them, usually a typo such as another country's option, the build warns, the country takes the default, and the build is PARTIAL. <code>:all</code> rows never count here: they are in every option, so they would let that typo pass and leave the country with none of the variant's own rows.</p>
+<p><strong>The config is checked before anything is read.</strong> A mistake in <code>variants</code> stops the build at once, with a message saying what to write. So does a <code>scenario_alternatives</code> key, even an empty one: a config writes its builds in <code>variants</code>. A variant or option that no workbook declares cannot be caught there, since no workbook has been read yet: the build warns, carries on without it, and is PARTIAL.</p>
+</section>
+
+<section id="which-rows-a-build-reads"><h2>Which rows a build reads</h2>
+<p>Rows of another scenario or year, and rows on an excluded grid or node, are gone before any of this, tagged or not. Of the rest:</p>
+<ul class="rules">
+<li><strong>A country takes one option of a variant, in every table</strong><p>Its rows in any sheet of any workbook decide whether it has the option, and every table then follows that one choice. A Finland that chose <code>cities</code> of <code>dh-level</code> would read the <code>cities</code> rows of the demand workbook and of the units workbook together, and the <code>capitals</code> and <code>national</code> rows of neither.</p></li>
+<li><strong>A link takes an option only where both its ends chose it</strong><p>A <code>transferdata</code> row takes the option its two countries share, written in either direction. Ends that disagree take the default.</p><p class="if"><b>If</b> the variant has no default, the link's rows in it are not read, and the build is PARTIAL.</p><p class="by">A variant never creates a link: to extend only some of the links among three countries, give each corridor a variant of its own.</p></li>
+<li><strong>Tables without a country take the build's <code>all</code> choice</strong><p><code>unittypedata</code> and <code>emissiondata</code> rows have no country, so a tagged row there takes what the build chose for <code>all</code>, or the default.</p><p class="if"><b>If</b> the build chooses that variant per country, those rows still take <code>all</code> or the default, and the build is PARTIAL.</p><p class="by">Data without a country belongs in a variant of its own.</p></li>
+</ul>
+
+<section id="base-first-options-after" data-cited="docs/source-workbook-conventions.html"><h3>Base first, options after</h3>
+<p><strong>A build merges each table in two passes</strong>, and within each pass in the usual file, tab and row order (<a href="source-workbook-conventions.html#which-order-is-later">which order is "later"</a>):</p>
+<ol class="flow">
+<li><span class="fk">Pass 1</span><b>The base</b><p>Untagged rows, and the variant's <code>:all</code> rows wherever the country has an option.</p></li>
+<li class="hi"><span class="fk">Pass 2</span><b>The chosen options</b><p>The rows of the option each country took, in the same order among themselves.</p></li>
+<li><span class="fk">The table</span><b>One record a key</b><p>Each row's <code>method</code> acts on what came before it, the base included.</p></li>
+</ol>
+<p><strong>So an option overrides the base whatever file it sits in.</strong> An untagged price of 40 in a later file and a <code>bio-price:high</code> price of 55 in an earlier one: a build that chose <code>high</code> reads 55, and a build that chose another option reads 40. Every <code>method</code> works on top of the base: over a <code>bio-price:all</code> price of 40, a <code>multiply</code> of 1.3 in <code>high</code> gives 52, an <code>add</code> of 5 gives 45, and a <code>remove</code> leaves no price. The variant and its numbers are made up.</p>
+<p>An option row replacing its own sheet's base row is what an option is for, so the warning for <a href="source-workbook-conventions.html#a-key-written-twice-in-one-sheet">a key written twice in one sheet</a> leaves it out.</p>
+<ul class="rules trap">
+<li><strong>An untagged row and an option describing one plant</strong><p class="looks"><b>Looks like</b> a build with a plant twice, under two names.</p><p>Untagged rows are read in every build and never checked, and the builder cannot know that one should have been in a variant. A plant written untagged under one name and in an option under another reaches the model twice.</p><p class="by"><span class="badge warn">yours</span> the node and unit sheets of <code>inputData.xlsx</code> list every name a build made.</p></li>
+</ul>
+</section>
+</section>
+
+<section id="folders-and-add_scen_tags"><h2>A folder for each build</h2>
+<p><strong>A build writes <code>&lt;output_folder_prefix&gt;_&lt;scenario&gt;_&lt;year&gt;_&lt;build&gt;</code></strong>, with any spaces taken out of each part; the build <code>''</code> adds no suffix. The shipped config writes, for 2030:</p>
+<ul class="tree">
+<li><code>input_tyndp2026_NationalTrends2026_2030/</code><span class="c">the build <code>''</code></span></li>
+<li><code>input_tyndp2026_NationalTrends2026_2030_ev-timeseries/</code><span class="c">the build <code>ev-timeseries</code></span></li>
+</ul>
+<p><strong>Each folder has its own cache.</strong> Changing one build's choice rebuilds that build from scratch, and the other builds' folders are not touched. A run takes the folder, as <a href="running-the-model.html">Running the model</a> describes:</p>
+<div class="cmd"><code>python run_model.py input_tyndp2026_NationalTrends2026_2030_ev-timeseries --year 1982 --days 364</code></div>
+<p>Inside it, <code>inputData.xlsx</code> names the build on its <code>add_scen_tags</code> sheet, which Spine Toolbox workflows read by cell position (<a href="input-excel.html#the-builds-own-row">the build's own row</a>).</p>
+</section>
+
+<p class="group-h" data-toc="Writing a variant"><b>Writing a variant</b> · tag the rows, declare the variant, pick its check</p>
+
+<section id="tagging-a-row"><h2>Tagging a row</h2>
+<p><strong>Any data sheet may carry a <code>variant</code> column</strong>, with its header in any case. A cell in it says which options the row belongs to:</p>
+<div class="tw"><table class="kv"><thead><tr><th><code>variant</code> cell</th><th>The row is</th></tr></thead><tbody>
+<tr><td>empty</td><td>in no variant: read in every build and never checked, like a row of a sheet without the column</td></tr>
+<tr><td><code>ev:1fleet</code></td><td>in the option <code>1fleet</code> of <code>ev</code> only</td></tr>
+<tr><td><code>dh-level:national,capitals</code></td><td>in both of those options</td></tr>
+<tr><td><code>ev:all</code></td><td>in every option of <code>ev</code>: read wherever the country has an option of <code>ev</code>, whichever it is, and not where the variant is dormant</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>One variant per cell, and every option written <code>:all</code>.</strong> <code>ev:1fleet; hydro-start:half</code> is malformed, and so is <code>ev:</code>, as a blank <code>scenario</code> is not every scenario.</li>
+<li><strong>Names are letters, digits and <code>-</code>.</strong> No <code>_</code>, which the builder reads as the separator inside node names, and <code>all</code> is kept for "every option". Case and the spaces around <code>:</code> and <code>,</code> do not matter: <code>EV : 1Fleet</code> is <code>ev:1fleet</code>.</li>
+<li><strong>A tag that cannot be read, or that the workbook does not declare, drops the row</strong>, with a warning that names the sheet, the row and the tag. It is never read as untagged, so a typo cannot put a row into every build. Tags are checked as the sheet is read, before any filter, so one build reports a bad tag in any row of the sheets its config reads.</li>
+</ul>
+<p><strong>What <code>:all</code> is for.</strong> A row that every option builds on: a base price that one option multiplies, a node that every level of detail shares. Tagged <code>:all</code> rather than left untagged, it belongs to the variant: <a href="#the-checks">the checks</a> see it, and it is not read where the variant is dormant. No workbook in git has an <code>:all</code> row.</p>
+<p>The word <code>all</code> means three things in three places, and an empty cell never means it:</p>
+<dl class="glance">
+<div><dt><code>all</code> as a row's country</dt><dd>A copy: the row is written once for every code in <code>country_codes</code>, before anything else happens to it, so an option written for <code>all</code> has rows in every country.</dd></div>
+<div><dt><code>:all</code> in a tag</dt><dd>A condition: the row is read where the country has an option of the variant.</dd></div>
+<div><dt><code>all</code> as a key in the config</dt><dd>A reach: the countries that have rows of the chosen option.</dd></div>
+</dl>
+</section>
+
+<section id="declaring-a-variant" data-cited="docs/source-workbook-conventions.html"><h2>Declaring a variant</h2>
+<p><strong>A workbook may tag rows only with the variants and options its own <code>variantdata</code> sheet declares</strong>, one row per option. The builder looks for that sheet in every workbook the config lists, under any of its <code>*_files</code> keys. Its columns:</p>
+<div class="tw"><table class="kv"><thead><tr><th>Column</th><th>Holds, per option</th><th>For <code>ev</code></th></tr></thead><tbody>
+<tr><td><code>variant</code></td><td>the family's name: letters, digits and <code>-</code>, not <code>all</code></td><td><code>ev</code> on both rows</td></tr>
+<tr><td><code>option</code></td><td>one member of it, named the same way</td><td><code>timeseries</code>, <code>1fleet</code></td></tr>
+<tr><td><code>default</code></td><td><code>yes</code> on the option a build gets when it names none; empty, or <code>no</code>, on the others. Any other word warns, and is read as not the default.</td><td><code>yes</code> on <code>1fleet</code></td></tr>
+<tr><td><code>check</code></td><td><code>totals</code>, <code>coverage</code> or <code>none</code>, the same on every row of the variant: <a href="#the-checks">The checks</a></td><td><code>none</code></td></tr>
+<tr><td><code>description</code></td><td>words for whoever opens the sheet; nothing reads them</td><td>a line on each option</td></tr>
+</tbody></table></div>
+<p>A declaration row that cannot be read, uses <code>all</code> or names an unknown check is dropped with a warning naming its row, and the rows tagged with what it declared are then dropped as undeclared.</p>
+<ul class="rules">
+<li><strong>A variant with no default is dormant wherever no build chooses it</strong><p>For alternatives none of which is right unless a build asks for it: three candidate new units, say. Where it is dormant none of its rows are read, <code>:all</code> rows included.</p><p class="by">One info line in <code>summary.log</code>, <code>Dormant variants, none of whose rows are read</code>, lists them; nothing warns.</p></li>
+<li><strong>Several workbooks may declare one variant</strong><p><code>dh-level</code> is declared the same way in both district heating workbooks, units in one and demand in the other. Their options are pooled, and the default and the check must agree.</p><p class="if"><b>If</b> they disagree, the first workbook to declare the variant wins, in the order the config lists its workbooks, and the build is PARTIAL.</p></li>
+<li><strong>A default may be empty; another option may not</strong><p>A country with no rows of the default simply has none of that data: in the shipped workbook, the zones without vehicles of their own have rows in neither option of <code>ev</code>.</p><p class="if"><b>If</b> an option other than the default has no rows in any workbook, a build choosing it gets nothing from it, and every build warns.</p></li>
+</ul>
+</section>
+
+<section id="the-checks"><h2>The checks</h2>
+<p><strong>A variant's <code>check</code> compares its options with each other, in every build, whichever option the build took.</strong> A broken <code>national</code> of <code>dh-level</code> therefore shows in a build that reads <code>capitals</code>. A failed check warns and marks the build PARTIAL.</p>
+<div class="tw"><table class="kv"><thead><tr><th><code>check</code></th><th>For</th><th>Compares</th></tr></thead><tbody>
+<tr><td><code>totals</code></td><td>one thing at other levels of detail: heat demand as one node or as cities, as <code>dh-level</code></td><td>per country and grid, annual demand and unit capacity in and out, equal within 0.1 %: a missing or doubled row shows. In each country the default is compared with every option that has rows there, so an option for one country is never compared in another.</td></tr>
+<tr><td><code>coverage</code></td><td>the same things at other values: a storage's start, a fuel price, as <code>hydro-start</code></td><td>every record any row of the variant names, a node, a unit, a link or a user constraint's row, is settled by every option, from its own rows or <code>:all</code> rows. A <code>remove</code> settles its key: removing a unit is a legitimate option.</td></tr>
+<tr><td><code>none</code></td><td>alternatives that differ on purpose: other nodes, other units, as <code>ev</code></td><td>nothing; the build counts each option's rows, so a reader can see that the options are there</td></tr>
+</tbody></table></div>
+<p><strong>A check sees an option as the variant's <code>:all</code> rows plus that option's own rows</strong>, merged with their methods. Untagged rows never enter a check: they are never judged, and they never make up for anything an option lacks. So an option that patches a row tags the row it patches: <code>bio-price:high</code> multiplying an untagged price fails <code>coverage</code>, because in the check a multiplier on nothing settles nothing. Tag the base price <code>bio-price:all</code>, and it passes.</p>
+</section>
+
+<p class="group-h" data-toc="Reading a build"><b>Reading a build</b> · what it says about variants, and where each rule is defined</p>
+
+<section id="what-a-build-says" data-cited="docs/source-workbook-conventions.html"><h2>What a build says</h2>
+<p>A mistake in a workbook warns, and the build carries on with a fallback; a mistake in the config stops it before anything is read. Each warning names its cause and what to change (<a href="timeseries.html#what-a-build-says">the rule for what a build says</a>). A healthy build says in <code>summary.log</code> which option each country took. The shipped config's build <code>''</code> prints, for 2030:</p>
+<div class="says" id="every-message">
+<div class="msg" id="msg-choice" data-level="info"><span class="lvl">info</span><code>Variant 'hydro-start': typical in every country.<br>Variant 'ev': 1fleet in every country.</code><p>A line per variant. A build that gives countries different options names the countries of each, and a build with an <code>all</code> choice adds where it reached, as in <a href="#choosing-in-the-config">Choosing in the config</a>.</p></div>
+<div class="msg" id="msg-none-rows" data-level="info"><span class="lvl">info</span><code>Variant 'ev' (check none): rows per option in this run: timeseries 69 (TYNDP-2026_National_Trends.xlsx); 1fleet 138 (TYNDP-2026_National_Trends.xlsx).</code><p>A <code>none</code> variant's only line: the rows each option has in this scenario and year, whichever option the build took, and the workbooks they come from. Here 23 zones with one row in each of three sheets, and 46 rows a sheet for the fixed share and the fleet.</p></div>
+</div>
+
+<section id="a-partial-build"><h3>A PARTIAL build</h3>
+<p>A build that fell back on something, or whose check failed, opens its <code>summary.log</code> with a banner listing every cause:</p>
+<div class="says">
+<div class="msg" id="msg-banner" data-level="warn"><span class="lvl">the top of summary.log</span><code>PARTIAL BUILD: 2 variant problem(s) were warned about, and the build fell back and carried on:<br>&nbsp;&nbsp;- &lt;variant&gt;: &lt;country&gt; has no rows for option '&lt;option&gt;'<br>&nbsp;&nbsp;- &lt;variant&gt;: totals differ between options<br>Later warnings in this log may follow from these, so fix these first.</code><p>Its closing line ends <code>PARTIAL: 2 variant problem(s), listed at the top of summary.log.</code> A country that fell back has the default's nodes and units, which later parts of the build may not expect: hence fix these first.</p></div>
+</div>
+<ul class="rules">
+<li><strong>What marks a build PARTIAL</strong><p>A fallback: an undeclared variant or option chosen, a country without rows of its option, an <code>all</code> that reached nothing, a variant without a country chosen per country, link ends that disagree with no default, or two workbooks declaring one variant differently. And a failed check.</p><p class="if"><b>Not</b> a row or a declaration dropped for how it is written: that warns, and a build without the banner can still have lost rows.</p></li>
+<li><strong>A rerun that finds nothing changed keeps the banner</strong><p>The causes are kept with the build's cache, so a build that skips the source data phase is as partial as it was.</p></li>
+</ul>
+</section>
+</section>
+
+<section id="where-variants-are-defined"><h2>Where variants are defined</h2>
+<dl class="glance files">
+<div><dt><a class="ref" href="../src/source_data/source_data_variants.py"><code>src/source_data/source_data_variants.py</code></a></dt><dd>everything the phase decides about variants, each step and its warnings: <code>Variants.from_workbooks</code> for the declarations; <code>parse_tag</code> and <code>check_tags</code> for the tags; <code>resolve_countries</code>, <code>resolve_countryless</code> and <code>_report_choices</code> for each country's option; <code>check</code>, <code>_check_totals</code> with <code>TOTALS_TOLERANCE</code>, <code>_check_coverage</code> and <code>_report_rows</code> for the checks; <code>link_option</code> and <code>select</code> for the two passes; <code>partial_causes</code> for what marks a build</dd></div>
+<div><dt><a class="ref" href="../src/source_data/source_data_pipeline.py"><code>src/source_data/source_data_pipeline.py</code></a></dt><dd>where variants sit in the phase: the six steps in the docstring of <code>SourceDataPipeline.run</code>, and <code>KEY_COLUMNS</code>, the keys the checks and the merges use</dd></div>
+<div><dt><a class="ref" href="../src/source_data/source_data_loader.py"><code>src/source_data/source_data_loader.py</code></a></dt><dd><code>merge_row_by_row</code>, whose "written twice" warning tells the passes apart by <code>VARIANT_PASS_COLUMN</code></dd></div>
+<div><dt><a class="ref" href="../src/infrastructure/config_reader.py"><code>src/infrastructure/config_reader.py</code></a></dt><dd>the <code>variants</code> key and every refusal about it: <code>parse_variants</code>, <code>_expand_country_keys</code> for which key wins, <code>_REPLACED_ALTERNATIVES</code>; <code>selected_builds</code> for <code>--variant</code>; <code>output_folder_name</code> and <code>scenario_tags</code> for the folder and the <code>add_scen_tags</code> row</dd></div>
+<div><dt><a class="ref" href="../src/infrastructure/cache_manager.py"><code>src/infrastructure/cache_manager.py</code></a></dt><dd><code>_variant_choice</code>: a build's choice, kept with its cache, and the full rerun when it changes</dd></div>
+<div><dt><a class="ref" href="../build_input_data.py"><code>build_input_data.py</code></a></dt><dd>one pass per scenario, year and build; <code>partial_banner</code>, and the PARTIAL note on the closing line</dd></div>
+<div><dt><a class="ref" href="../tests/expectations/variants.md"><code>tests/expectations/variants.md</code></a></dt><dd>the behaviour the tests pin, row by row; the stable message substrings are in <a class="ref" href="../tests/_common/variants.py"><code>tests/_common/variants.py</code></a></dd></div>
+</dl>
+</section>
+
+<footer class="foot" id="see-also">
+<p>See also <a href="source-workbook-conventions.html#variants">Source workbook conventions</a>, writing a sheet, with the <code>variant</code> column among the other columns every sheet may carry; <a href="source-data.html">The source data phase</a>, the order the builder reads and merges in, and why; <a href="input-excel.html">Input Excel</a>, what becomes of the merged tables; <a href="ev-fleets.html#options">Electric vehicle fleets</a>, the options of <code>ev</code>; <a href="hydro-pecd42.html">Hydro</a>, where a storage starts; <a href="running-the-model.html">Running the model</a>, a run on one build's folder.</p>
+</footer>
+</main></div>
+</body></html>

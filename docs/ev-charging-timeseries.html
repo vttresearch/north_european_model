@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EV charging · North European model docs</title>
+<!-- Edited by hand: the page of EV_charging_TYNDP2026, the option timeseries of the variant ev.
+     The page holds what a person reads: where the hours come from, what the build and the run do
+     with them, the one spec key a person chooses, the limits, and what the log leaves out. The code
+     holds the rest, every message and check included; "Where it is defined" is the index into it.
+     Owners elsewhere, one line and a link here: the variant ev and its options, ev-fleets.html
+     (#options); a weather scenario, its label and which one to read, tyndp2026-weather-timeseries.html.
+     src/timeseries/processors/EV_charging_TYNDP2026.py names this page as the documentation and its
+     reasoning: what twh/year means here and why an hour of giving back counts as no charging
+     (#the-energy), and what a leap year gets, a day's charging more (#every-climate-year).
+     base_TYNDP2026.py names the page too. No section title is quoted in code. Other pages link
+     #the-energy. Ids kept from the old ev-charging-timeseries.md: every heading's but #contents;
+     #one-minute-summary is on the strip and #see-also on the footer.
+     The figure is one week of DE00 in 2030 on weather scenario WS003, TYNDP's hours 2,689 to
+     2,856 (Monday to Sunday): blue is what the build ev-timeseries wrote for DE00_EV to
+     ts_influx_EV_1982.gdx, negated; red is the hours of src_files/timeseries/EV_charging_TYNDP2026.csv
+     below zero in the same week. x = 64 + 4 x the hour of the week, y = 216 - 8 x GW. The numbers
+     in the text (x 0.990, 46.64 TWh, 24,320 and 22,100 MW, 23 nodes and 14 zones, 48 GWh, 1.0 %,
+     2.8 % and 13 %, 20 of 23 Sundays, Latvia's 1 GWh, Estonia's 28 MW) are measured on that file and on
+     src_files/data_files/TYNDP-2026_National_Trends.xlsx: recheck them, and redraw the figure, if
+     either changes. Renumber the figure's circles and its key together.
+     Shared looks and behaviour, and the list of pages: assets/docs.css and assets/docs.js. -->
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-toc-depth="2">
+<header class="bar"><a class="brand" href="index.html">North European model <small>docs</small></a>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+<button class="theme" id="theme" type="button">Theme</button></header>
+<div class="layout">
+<aside class="side" id="side"><div class="search"><input id="q" type="search" placeholder="Search this page and the page list" aria-label="Search this page and the page list" autocomplete="off"><div class="qc" id="qc"></div></div>
+<nav class="nav" id="nav" aria-label="Pages"></nav></aside>
+<main id="main">
+<header class="page-head"><p class="crumb" id="crumb"><a href="index.html">Docs</a></p>
+<h1>EV charging</h1>
+<p class="lede">Every electric vehicle of a zone on one hourly charging profile: <strong>the hours TYNDP 2026's own run chose</strong>, carrying <strong>the zone's yearly energy from the workbook</strong>. The run serves each hour as written: the vehicles add demand, and no flexibility. This is the option <code>timeseries</code> of the variant <code>ev</code>; the default gives a zone a flexible fleet.</p>
+<dl class="strip" id="one-minute-summary">
+<div><dt>Option</dt><dd><code>timeseries</code> of the variant <code>ev</code><br>The default, <code>1fleet</code>, is a flexible fleet: <a href="ev-fleets.html#options">the choice</a></dd></div>
+<div><dt>Processor</dt><dd><code>EV_charging_TYNDP2026</code> <span class="badge param">ts_influx</span><br>on each zone's node <code>&lt;zone&gt;_EV</code></dd></div>
+<div><dt>Reads</dt><dd><code>EV_charging_TYNDP2026.csv</code>, a column a zone; the energy from the zone's row of <code>demanddata</code> on grid <code>EV</code></dd></div>
+<div><dt>Data in git</dt><dd>the workbook rows <span class="badge ok">in git</span><br>the profile file <span class="badge warn">not yet</span> <a href="tyndp2026-scenario.html#building-and-running">where it is</a></dd></div>
+<div><dt>Weather years</dt><dd>one weather scenario of TYNDP 2026, named in the spec: <a href="#every-climate-year">the same hours under every label</a></dd></div>
+<div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026.ini</code> builds this option in its build <code>ev-timeseries</code>; its default build is the fleets</dd></div>
+</dl>
+</header>
+
+<section id="abstract" class="abstract">
+<div class="anatomy under">
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 760 292" style="--min:660px; --max:880px" role="img" aria-label="One week of Germany's electric vehicle charging, Monday to Sunday in TYNDP's calendar, in GW, as the build writes it for 2030 on weather scenario WS003. Each weekday rises from near zero at night to between 9 and 14 GW from morning to evening; Saturday and Sunday reach 17 to 18 GW around midday. In the small hours of every night the file holds values below zero, down to minus 2.5 GW, where vehicles give back more than they take; the build writes those hours as zero, and they are shown in red under the axis. Each numbered circle leads to a part of the key.">
+<text class="dg-h" x="64" y="14">DE00_EV · GW</text>
+<text class="dg-a dg-end" x="736" y="14">NationalTrends2026, 2030 · weather scenario WS003</text>
+
+<rect class="dg-band" x="64" y="29" width="14" height="10" rx="1.5"/>
+<text class="dg-s" x="84" y="38">what the build writes: the file × 0.990</text>
+<a href="#the-energy"><g class="dg-badge"><circle cx="290" cy="34" r="9"/><text x="290" y="37.5">3</text></g></a>
+<rect class="dg-cell-bad" x="324" y="29" width="14" height="10" rx="1.5"/>
+<text class="dg-s" x="344" y="38">in the file below zero: given back, written as 0</text>
+<a href="#what-the-processor-does-with-it"><g class="dg-badge"><circle cx="592" cy="34" r="9"/><text x="592" y="37.5">2</text></g></a>
+
+<line class="dg-tick" x1="64" y1="176" x2="736" y2="176"/>
+<line class="dg-tick" x1="64" y1="136" x2="736" y2="136"/>
+<line class="dg-tick" x1="64" y1="96" x2="736" y2="96"/>
+<text class="dg-a dg-end" x="56" y="219.5">0</text>
+<text class="dg-a dg-end" x="56" y="179.5">5</text>
+<text class="dg-a dg-end" x="56" y="139.5">10</text>
+<text class="dg-a dg-end" x="56" y="99.5">15</text>
+
+<path class="dg-band" d="M64.0 216.0 V215.8 H68.0 V216.0 H72.0 V216.0 H76.0 V216.0 H80.0 V216.0 H84.0 V210.1 H88.0 V200.1 H92.0 V148.5 H96.0 V116.9 H100.0 V130.1 H104.0 V148.8 H108.0 V153.5 H112.0 V153.6 H116.0 V151.0 H120.0 V147.4 H124.0 V147.8 H128.0 V119.2 H132.0 V148.3 H136.0 V146.2 H140.0 V168.8 H144.0 V196.8 H148.0 V213.9 H152.0 V216.0 H156.0 V216.0 H160.0 V216.0 H164.0 V216.0 H168.0 V216.0 H172.0 V216.0 H176.0 V216.0 H180.0 V216.0 H184.0 V205.7 H188.0 V176.4 H192.0 V145.0 H196.0 V139.4 H200.0 V158.1 H204.0 V162.8 H208.0 V163.0 H212.0 V160.3 H216.0 V156.7 H220.0 V157.1 H224.0 V145.3 H228.0 V129.9 H232.0 V161.0 H236.0 V182.3 H240.0 V200.3 H244.0 V213.9 H248.0 V216.0 H252.0 V216.0 H256.0 V216.0 H260.0 V216.0 H264.0 V216.0 H268.0 V216.0 H272.0 V216.0 H276.0 V216.0 H280.0 V205.7 H284.0 V176.4 H288.0 V145.0 H292.0 V151.0 H296.0 V158.1 H300.0 V162.8 H304.0 V163.0 H308.0 V160.3 H312.0 V156.7 H316.0 V157.1 H320.0 V144.8 H324.0 V148.3 H328.0 V153.8 H332.0 V182.3 H336.0 V200.3 H340.0 V213.9 H344.0 V216.0 H348.0 V216.0 H352.0 V210.8 H356.0 V209.1 H360.0 V211.4 H364.0 V211.6 H368.0 V216.0 H372.0 V216.0 H376.0 V186.6 H380.0 V157.3 H384.0 V125.9 H388.0 V130.2 H392.0 V148.8 H396.0 V153.5 H400.0 V153.6 H404.0 V151.0 H408.0 V147.9 H412.0 V154.0 H416.0 V109.4 H420.0 V103.9 H424.0 V151.7 H428.0 V174.2 H432.0 V193.0 H436.0 V204.7 H440.0 V207.5 H444.0 V216.0 H448.0 V216.0 H452.0 V216.0 H456.0 V216.0 H460.0 V216.0 H464.0 V216.0 H468.0 V216.0 H472.0 V205.7 H476.0 V176.4 H480.0 V145.0 H484.0 V156.0 H488.0 V158.1 H492.0 V162.8 H496.0 V163.0 H500.0 V160.3 H504.0 V156.7 H508.0 V157.1 H512.0 V145.3 H516.0 V122.8 H520.0 V161.1 H524.0 V182.4 H528.0 V200.7 H532.0 V214.3 H536.0 V216.0 H540.0 V216.0 H544.0 V216.0 H548.0 V216.0 H552.0 V216.0 H556.0 V216.0 H560.0 V216.0 H564.0 V216.0 H568.0 V179.8 H572.0 V203.9 H576.0 V202.2 H580.0 V148.7 H584.0 V116.8 H588.0 V103.8 H592.0 V95.6 H596.0 V76.8 H600.0 V70.3 H604.0 V86.5 H608.0 V84.1 H612.0 V170.5 H616.0 V173.2 H620.0 V186.1 H624.0 V197.2 H628.0 V207.5 H632.0 V211.8 H636.0 V211.4 H640.0 V216.0 H644.0 V216.0 H648.0 V216.0 H652.0 V216.0 H656.0 V216.0 H660.0 V216.0 H664.0 V174.8 H668.0 V145.6 H672.0 V137.7 H676.0 V125.9 H680.0 V116.6 H684.0 V104.0 H688.0 V95.5 H692.0 V77.0 H696.0 V76.6 H700.0 V87.7 H704.0 V133.5 H708.0 V124.3 H712.0 V161.9 H716.0 V182.2 H720.0 V192.4 H724.0 V199.7 H728.0 V210.6 H732.0 V216.0 H736.0 V216.0 Z"/>
+<path class="dg-l-hi" d="M64.0 215.8 H68.0 V216.0 H72.0 V216.0 H76.0 V216.0 H80.0 V216.0 H84.0 V210.1 H88.0 V200.1 H92.0 V148.5 H96.0 V116.9 H100.0 V130.1 H104.0 V148.8 H108.0 V153.5 H112.0 V153.6 H116.0 V151.0 H120.0 V147.4 H124.0 V147.8 H128.0 V119.2 H132.0 V148.3 H136.0 V146.2 H140.0 V168.8 H144.0 V196.8 H148.0 V213.9 H152.0 V216.0 H156.0 V216.0 H160.0 V216.0 H164.0 V216.0 H168.0 V216.0 H172.0 V216.0 H176.0 V216.0 H180.0 V216.0 H184.0 V205.7 H188.0 V176.4 H192.0 V145.0 H196.0 V139.4 H200.0 V158.1 H204.0 V162.8 H208.0 V163.0 H212.0 V160.3 H216.0 V156.7 H220.0 V157.1 H224.0 V145.3 H228.0 V129.9 H232.0 V161.0 H236.0 V182.3 H240.0 V200.3 H244.0 V213.9 H248.0 V216.0 H252.0 V216.0 H256.0 V216.0 H260.0 V216.0 H264.0 V216.0 H268.0 V216.0 H272.0 V216.0 H276.0 V216.0 H280.0 V205.7 H284.0 V176.4 H288.0 V145.0 H292.0 V151.0 H296.0 V158.1 H300.0 V162.8 H304.0 V163.0 H308.0 V160.3 H312.0 V156.7 H316.0 V157.1 H320.0 V144.8 H324.0 V148.3 H328.0 V153.8 H332.0 V182.3 H336.0 V200.3 H340.0 V213.9 H344.0 V216.0 H348.0 V216.0 H352.0 V210.8 H356.0 V209.1 H360.0 V211.4 H364.0 V211.6 H368.0 V216.0 H372.0 V216.0 H376.0 V186.6 H380.0 V157.3 H384.0 V125.9 H388.0 V130.2 H392.0 V148.8 H396.0 V153.5 H400.0 V153.6 H404.0 V151.0 H408.0 V147.9 H412.0 V154.0 H416.0 V109.4 H420.0 V103.9 H424.0 V151.7 H428.0 V174.2 H432.0 V193.0 H436.0 V204.7 H440.0 V207.5 H444.0 V216.0 H448.0 V216.0 H452.0 V216.0 H456.0 V216.0 H460.0 V216.0 H464.0 V216.0 H468.0 V216.0 H472.0 V205.7 H476.0 V176.4 H480.0 V145.0 H484.0 V156.0 H488.0 V158.1 H492.0 V162.8 H496.0 V163.0 H500.0 V160.3 H504.0 V156.7 H508.0 V157.1 H512.0 V145.3 H516.0 V122.8 H520.0 V161.1 H524.0 V182.4 H528.0 V200.7 H532.0 V214.3 H536.0 V216.0 H540.0 V216.0 H544.0 V216.0 H548.0 V216.0 H552.0 V216.0 H556.0 V216.0 H560.0 V216.0 H564.0 V216.0 H568.0 V179.8 H572.0 V203.9 H576.0 V202.2 H580.0 V148.7 H584.0 V116.8 H588.0 V103.8 H592.0 V95.6 H596.0 V76.8 H600.0 V70.3 H604.0 V86.5 H608.0 V84.1 H612.0 V170.5 H616.0 V173.2 H620.0 V186.1 H624.0 V197.2 H628.0 V207.5 H632.0 V211.8 H636.0 V211.4 H640.0 V216.0 H644.0 V216.0 H648.0 V216.0 H652.0 V216.0 H656.0 V216.0 H660.0 V216.0 H664.0 V174.8 H668.0 V145.6 H672.0 V137.7 H676.0 V125.9 H680.0 V116.6 H684.0 V104.0 H688.0 V95.5 H692.0 V77.0 H696.0 V76.6 H700.0 V87.7 H704.0 V133.5 H708.0 V124.3 H712.0 V161.9 H716.0 V182.2 H720.0 V192.4 H724.0 V199.7 H728.0 V210.6 H732.0 V216.0 H736.0"/>
+<path class="dg-cell-bad" d="M68.0 216.0 V222.6 H72.0 V224.8 H76.0 V227.4 H80.0 V223.4 H84.0 V216.0 Z M152.0 216.0 V217.2 H156.0 V219.5 H160.0 V224.0 H164.0 V226.2 H168.0 V227.5 H172.0 V234.0 H176.0 V232.1 H180.0 V220.2 H184.0 V216.0 Z M248.0 216.0 V217.2 H252.0 V219.5 H256.0 V226.2 H260.0 V233.1 H264.0 V235.4 H268.0 V235.6 H272.0 V232.1 H276.0 V220.2 H280.0 V216.0 Z M344.0 216.0 V217.2 H348.0 V219.5 H352.0 V216.0 Z M368.0 216.0 V223.4 H372.0 V216.5 H376.0 V216.0 Z M444.0 216.0 V219.5 H448.0 V225.2 H452.0 V222.6 H456.0 V224.8 H460.0 V229.6 H464.0 V232.1 H468.0 V220.2 H472.0 V216.0 Z M536.0 216.0 V217.4 H540.0 V219.6 H544.0 V220.5 H548.0 V225.6 H552.0 V227.4 H556.0 V228.3 H560.0 V225.8 H564.0 V227.1 H568.0 V216.0 Z M640.0 216.0 V220.5 H644.0 V224.2 H648.0 V226.0 H652.0 V226.8 H656.0 V223.4 H660.0 V222.8 H664.0 V216.0 Z M732.0 216.0 V216.1 H736.0 V216.0 Z"/>
+<line class="dg-axis" x1="64" y1="216" x2="736" y2="216"/>
+
+<a href="#where-the-profile-comes-from"><text class="dg-a dg-end" x="574" y="66">the hours TYNDP's run chose</text>
+<g class="dg-badge"><circle cx="588" cy="62" r="9"/><text x="588" y="65.5">1</text></g></a>
+
+<line class="dg-tick" x1="64" y1="240" x2="64" y2="246"/><line class="dg-tick" x1="160" y1="240" x2="160" y2="246"/><line class="dg-tick" x1="256" y1="240" x2="256" y2="246"/><line class="dg-tick" x1="352" y1="240" x2="352" y2="246"/><line class="dg-tick" x1="448" y1="240" x2="448" y2="246"/><line class="dg-tick" x1="544" y1="240" x2="544" y2="246"/><line class="dg-tick" x1="640" y1="240" x2="640" y2="246"/><line class="dg-tick" x1="736" y1="240" x2="736" y2="246"/>
+<text class="dg-a dg-mid" x="112" y="259">Mon</text><text class="dg-a dg-mid" x="208" y="259">Tue</text><text class="dg-a dg-mid" x="304" y="259">Wed</text><text class="dg-a dg-mid" x="400" y="259">Thu</text><text class="dg-a dg-mid" x="496" y="259">Fri</text><text class="dg-a dg-mid" x="592" y="259">Sat</text><text class="dg-a dg-mid" x="688" y="259">Sun</text>
+
+<a href="#every-climate-year"><g class="dg-badge"><circle cx="73" cy="279" r="9"/><text x="73" y="282.5">4</text></g>
+<text class="dg-a" x="88" y="283">TYNDP's Monday to Sunday, its hours 2,689 to 2,856: written under 1982 and 1983 alike</text></a>
+</svg></div>
+<figcaption>Germany's week of 2030 with the most giving back, in the shipped config's build <code>ev-timeseries</code>, in GW. Blue is what the build writes on <code>DE00_EV</code>; red is what the profile file holds below zero, which the build writes as 0. The days are TYNDP's, whose hour 1 is a Monday; under the labels 1982 and 1983 this week is 23 to 29 April. Each number leads to its part.</figcaption></figure>
+<ol class="key">
+<li><a href="#where-the-profile-comes-from">The hours are TYNDP 2026's</a>: what its own run decided the zone's vehicles charge, hour by hour, less what they give back. Over Germany's year nearly four fifths of it falls between 08:00 and 19:00, and Sunday is its largest day. The run serves every hour as written.</li>
+<li><a href="#what-the-processor-does-with-it">An hour of giving back is written as 0</a>, red here: the zone's charger only takes. This week Germany's file gives back 48 GWh, and over its year 1.0 % of what it charges.</li>
+<li><a href="#the-energy">The energy is the workbook's</a>: the hours are scaled so that a year carries the zone's <code>TWh/year</code>, 46.64 TWh for Germany. NationalTrends2026 writes there the net of charging and giving back, so what the red hours give back comes off every other hour: × 0.990.</li>
+<li><a href="#every-climate-year">The same year under every label</a>: the weather scenario's hour 1 is 1 January of each climate year the config builds, so the days keep TYNDP's weekdays, not the label's.</li>
+</ol>
+</div>
+</section>
+
+<p class="group-h" data-toc="The series"><b>The series</b> · where it comes from, and what the build and the run do with it</p>
+
+<section id="where-the-profile-comes-from"><h2>Where the profile comes from</h2>
+<p><strong>TYNDP 2026's run decides when its vehicles charge, and its hourly results hold what it decided.</strong> One file carries that into the model: <code>src_files/timeseries/EV_charging_TYNDP2026.csv</code>, with the columns <code>target_year</code>, <code>weather_scenario</code>, <code>hour</code> from 1 to 8,760, and one a model zone. A zone's value is its vehicles' charging less what they give back to the grid in that hour, in MW.</p>
+<p>The file holds the three weather scenarios TYNDP ran for each of the target years 2030, 2035, 2040 and 2050 (<a href="tyndp2026-weather-timeseries.html#which-weather">the weather scenarios in the files</a>). A spec reads one, the one its <a href="#set-weather-scenario"><code>weather_scenario</code></a> names.</p>
+<p><strong>23 zones have vehicles of their own</strong> in NationalTrends2026, each with a row on <code>demanddata</code>. TYNDP's results hold no charging for the United Kingdom and Norway, so the file has no column for them. Latvia's column holds 1 GWh a year, which the scenario leaves inside Latvia's electricity demand. None of the three has a row, and the build says nothing about them.</p>
+<p><strong>The file is not in git yet</strong> <span class="badge warn">not yet</span>: it comes with the scenario's other time series (<a href="tyndp2026-scenario.html#building-and-running">building and running</a>). <code>TYNDP2026-scenario/extract_ev_profiles.py</code> writes it from TYNDP 2026's hourly result workbooks; that folder is the scenario's working folder, not in the repository either.</p>
+<details class="fold"><summary>How the file is made</summary>
+<ul>
+<li>A zone's value in an hour is every vehicle charging series of its TYNDP results less every discharging series, on the market zone and on its household zone, summed over the TYNDP zones folded into the model zone, to two decimals of a MW.</li>
+<li>TYNDP's results of 2050 hold Italy as one series. It is shared over the three Italian zones by their native demand, so the three have one shape that year.</li>
+</ul>
+</details>
+</section>
+
+<section id="what-the-processor-does-with-it"><h2>What the build does with it</h2>
+<ol class="flow">
+<li><span class="fk">Read</span><b>One block of the file</b><p>The rows of the build's scenario year and the spec's weather scenario: hours 1 to 8,760, once each.</p><code class="out">EV_charging_TYNDP2026.csv</code></li>
+<li><span class="fk">Giving back</span><b>Below zero becomes 0</b><p>An hour where the zone's vehicles give back more than they take: a charger only takes.</p></li>
+<li class="hi"><span class="fk">Energy</span><a class="ft" href="#the-energy">Scaled to <code>TWh/year</code></a><p>Of the zone's row on <code>demanddata</code>, whatever the file's own sum.</p></li>
+<li><span class="fk">Climate years</span><a class="ft" href="#every-climate-year">Every label alike</a><p>Hour 1 on 1 January of each climate year; negative, as demand.</p><code class="out">ts_influx_EV_&lt;year&gt;.gdx</code></li>
+</ol>
+
+<section id="the-energy"><h3>The energy is the workbook's</h3>
+<p><strong>The file gives the hours; the zone's row on <code>demanddata</code> gives the energy</strong>: grid <code>EV</code>, tagged <code>ev:timeseries</code> in its <code>variant</code> column, and its <code>TWh/year</code>. The row has no <code>Node_suffix</code>, so its node is <code>&lt;zone&gt;_EV</code>; a row with one, <code>&lt;zone&gt;_EV_fixed</code> or <code>&lt;zone&gt;_EV_fleet</code>, is a fleet's, which this processor leaves to <a href="ev-fleets.html">Electric vehicle fleets</a>. The build scales the zone's hours so that a year carries that energy, whatever the file's own sum.</p>
+<p>NationalTrends2026 writes there TYNDP's net charging, charging less giving back, weighted over the target year's three weather scenarios. So a build carries the same energy whichever of the three it reads, in that one's hours. And what the hours below zero give back comes off every other hour: in Germany in 2030, each hour is the file's times 0.990.</p>
+<details class="fold"><summary>The exact rule</summary>
+<p>Take a zone's 8,760 hours with every value below zero set to 0, and lay them end to end for every climate year of the config, a leap year taking the last day twice. In every hour each node writes its <code>TWh/year</code> × 10<sup>6</sup> × that hour's value ÷ (the sum over all those hours ÷ the number of climate years), in MW, as negative <code>ts_influx</code>.</p>
+<p>So the climate years together carry <code>TWh/year</code> once each, and in a run of ordinary years every year carries it exactly. The build then rounds to the spec's <code>rounding_precision</code> (<a href="#zeros">what a zero means</a>).</p>
+</details>
+</section>
+
+<section id="every-climate-year"><h3>The same year under every label</h3>
+<p>The weather scenario's 8,760 hours are written from 1 January of every climate year the config builds, as every series of a weather scenario is (<a href="tyndp2026-weather-timeseries.html#water-of-the-same-year">the year a run takes is a label</a>). Two things about that are particular to charging:</p>
+<ul>
+<li><strong>The days keep TYNDP's weekdays.</strong> TYNDP's hour 1 is a Monday, and its charging has a weekly rhythm: in the 2030 file of <code>WS003</code>, Sunday is the day of most charging in 20 of the 23 zones. The build writes the hours in TYNDP's order, as it writes the same weather scenario's demand, wind and solar, so all of them share TYNDP's weekends, whatever weekday 1 January of a label is. The fleets reach the same by a setting, <a href="ev-fleets.html#set-first-weekday"><code>first_weekday</code></a>.</li>
+<li><strong>A leap year carries a day's charging more than its neighbours.</strong> A label in a leap year takes the last day twice, as the electricity demand profiles do, and the run's mean year carries <code>TWh/year</code>. Neither shipped label, 1982 or 1983, is one.</li>
+</ul>
+</section>
+</section>
+
+<section id="in-the-run"><h2>In the run</h2>
+<p><strong>The series is a demand on the zone's EV node, and the run meets it in every hour.</strong> The node, <code>DE00_EV</code> for Germany, stores nothing. One charger, unit type <code>EVcharger</code>, brings the electricity from the zone's electricity node at no loss, so each hour's charging is bought in that hour, like the rest of the zone's demand.</p>
+<ul>
+<li><strong>The charger does not limit.</strong> NationalTrends2026 sizes it above the series' highest hour: for Germany in 2030, 24,320 MW against 22,100 MW. A shortfall on the node would be a dummy at the run's base penalty, which the shipped config sets above the price of lost load, so a dummy there reads as a fault.</li>
+<li><strong>The energy is not also in the zone's electricity demand.</strong> NationalTrends2026 writes a zone's electricity demand without the vehicles that have an EV node of their own (<a href="tyndp2026-weather-timeseries.html">TYNDP 2026 weather</a>).</li>
+</ul>
+</section>
+
+<p class="group-h" data-toc="Building it"><b>Building it</b> · the spec, and the build that chooses the option</p>
+
+<section id="the-spec"><h2>The spec and the build</h2>
+<p>One entry of <code>timeseries_specs</code> in <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a>, whose comment block above <code>timeseries_specs</code> says what each key does:</p>
+<pre><code>'EV charging': {
+    'processor_name': 'EV_charging_TYNDP2026',
+    'bb_parameter': 'ts_influx',
+    'bb_parameter_dimensions': ['grid', 'node', 'f', 't'],
+    'demand_grid': 'EV',
+    'gdx_name_suffix': 'EV',
+    'weather_scenario': 'WS003',
+    },</code></pre>
+<p><strong>The spec runs in every build of the config, and the variant <code>ev</code> decides what it finds.</strong> The build <code>ev-timeseries</code> chooses this option for every zone, and the spec builds 23 nodes; the default build chooses the fleets, and the spec has nothing to build. A build can also choose this option for some zones and the fleets for the rest: <a href="ev-fleets.html#options">the options of the variant</a>.</p>
+<pre><code>variants = {'': {},
+            'ev-timeseries': {'ev': 'timeseries'}
+            }</code></pre>
+<p>One key of the spec is a choice:</p>
+<div class="settings">
+<div class="setting" id="set-weather-scenario"><div class="sk"><code class="sn">weather_scenario</code><span class="scope item">per spec</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
+<p>Which of the scenario year's weather scenarios is read, such as <code>'WS003'</code>. Give the one the build's wind, solar, electricity demand and water are read from, so that the charging is TYNDP's answer to the weather the run sees: nothing compares the specs. A build reads the file's rows of its own scenario year, the config's global <code>scenario_years</code>; for another year, the config's header names the weather scenario with the largest weight: 2035 <code>WS037</code>, 2040 <code>WS077</code>, 2050 <code>WS092</code>.</p>
+<p class="sd">Default none: the year's only weather scenario in the file, or, where it has several, the first by its code, with a warning; for 2035 that is <code>WS032</code>, not the one with the largest weight. NationalTrends2026: <code>'WS003'</code></p></div>
+</div>
+</section>
+
+<p class="group-h" data-toc="Limits and checks"><b>Limits and checks</b> · what it leaves out, what a build says, what a zero means</p>
+
+<section id="what-this-does-not-model"><h2>What this does not model</h2>
+<ul>
+<li><strong>No flexibility.</strong> Charging follows the profile hour by hour, whatever prices the run's own weather and plants make. The default option, <code>1fleet</code>, has a fleet whose charging the run chooses: <a href="ev-fleets.html">Electric vehicle fleets</a>.</li>
+<li><strong>No link to the climate year.</strong> TYNDP's charging answers TYNDP's run of one weather scenario: a build whose wind, solar and demand read other weather still charges in that weather scenario's hours.</li>
+<li><strong>No giving back to the grid.</strong> What TYNDP's vehicles give back is netted over the year (<a href="#the-energy">the energy</a>). In the shipped file it is at most 2.8 % of a zone's charging in 2030, the Netherlands', and up to 13 % in 2050, Finland's. The fleets give nothing back either (<a href="ev-fleets.html#part-9">part 9</a>).</li>
+</ul>
+</section>
+
+<section id="what-a-build-says"><h2>What a build says</h2>
+<p>The lines follow <a href="timeseries.html#what-a-build-says">the rule for what a build says</a>, and each names its cause and what to change. Three need more than their own words: a healthy build of each option, and the file that is not there.</p>
+<div class="says">
+<div class="msg" data-level="info"><span class="lvl">info</span><code>Charging profile of 2030, weather scenario WS003.</code><p>A healthy build of this option: the block read, then <code>EV demand built for 23 node(s).</code> and <code>Hours of vehicles giving back more than they take count as no charging in 14 zone(s).</code>, as the shipped config's build <code>ev-timeseries</code> says them. The 14 are zones whose column has an hour below zero, written as 0 by design (<a href="#the-energy">the energy</a>); how much they give back: <a href="#what-this-does-not-model">what this does not model</a>.</p></div>
+<div class="msg" data-level="info"><span class="lvl">info</span><code>Every EV node of the configured countries is a fleet's. Nothing to build.</code><p>A healthy build of the default, where every zone is a fleet. The runner follows it, also at info, with <code>Processor 'EV_charging_TYNDP2026' returned an empty DataFrame.  No GDX output will be written.</code>: an option no zone chose is not a defect.</p></div>
+<div class="msg" data-level="warn"><span class="lvl">warn</span><code>The charging profile file '&lt;file&gt;' is not there. No EV demand time series can be built. TYNDP2026-scenario/extract_ev_profiles.py writes it.</code><p>The script the line names is in the scenario's working folder, not in the repository: the file comes with the scenario's other time series (<a href="tyndp2026-scenario.html#building-and-running">where it is</a>). The same goes for a scenario year the file does not hold, whose line ends <code>Run TYNDP2026-scenario/extract_ev_profiles.py --years &lt;year&gt;.</code>: the file holds 2030, 2035, 2040 and 2050. <strong>Asks:</strong> the file, or one of its years.</p></div>
+</div>
+<p>A zone with no row and a fleet's row say nothing, on purpose. A changed profile file reruns the spec, and the build's opening lines name it (<a href="timeseries.html#what-is-cached-and-what-forces-a-rebuild">what is cached</a>).</p>
+</section>
+
+<section id="zeros"><h2>What a zero means here</h2>
+<p>Every zero is written as an absent value, which Backbone reads as no demand that hour (<a href="timeseries.html#why-zero-is-the-hard-case">why zero is the hard case</a>). For this source:</p>
+<dl class="glance">
+<div><dt>An hour of 0 in the file</dt><dd>An hour without charging, and legal.</dd></div>
+<div><dt>An hour below 0 in the file</dt><dd>Vehicles giving back: written as 0, and the year keeps its energy (<a href="#the-energy">the energy</a>).</dd></div>
+<div><dt>A <code>TWh/year</code> of 0</dt><dd>No demand in any hour, and nothing is said: the workbook says so.</dd></div>
+<div><dt>A node that is not built</dt><dd>Zero demand: its vehicles take nothing from the grid. That is a zone with no column in the file, a column with an empty cell or no hour above 0, or an empty or negative <code>TWh/year</code>; the warning <code>No EV demand for &lt;n&gt; node(s)</code> names them by reason.</dd></div>
+<div><dt>A small hour</dt><dd>The default <code>rounding_precision</code>, per spec in <code>timeseries_specs</code>, is 0: whole MW, so an hour under 0.5 MW is written as 0. The smallest zone of the shipped build, Estonia, charges 28 MW in a mean hour.</dd></div>
+</dl>
+</section>
+
+<section id="where-ev-charging-is-defined"><h2>Where it is defined</h2>
+<dl class="glance files">
+<div><dt><a class="ref" href="../src/timeseries/processors/EV_charging_TYNDP2026.py"><code>src/timeseries/processors/EV_charging_TYNDP2026.py</code></a></dt><dd>the processor. The rows it serves, a fleet's left out: <code>demand_rows_by_country</code>; giving back, the energy and a node it refuses: <code>build_zone</code>; the lines of a healthy build: <code>report_built</code>, and <code>process</code> when every zone is a fleet; the file and the script its messages name: <code>PROFILE_FILE</code>, <code>WRITTEN_BY</code>, <code>EMPTY_YEAR_HINT</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/processors/base_TYNDP2026.py"><code>src/timeseries/processors/base_TYNDP2026.py</code></a></dt><dd>what it shares with the TYNDP 2026 weather processors. Every check of the file, with its wording: <code>WeatherScenarioProcessor.read_profiles</code>; the climate years and the leap year: <code>year_values</code>, <code>over_climate_years</code>; the walk over the demand table, its columns and the warning on nodes not built: <code>WeatherScenarioDemand.process</code>, <code>demand_rows_by_country</code>, <code>unbuilt_detail</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/timeseries_processor.py"><code>src/timeseries/timeseries_processor.py</code></a></dt><dd><code>ProcessorRunner</code>: rounds to <code>rounding_precision</code>, and adds <code>returned an empty DataFrame</code> after a processor that builds nothing, or <code>raised an exception during execution</code> after one that cannot start, such as a spec without <code>demand_grid</code></dd></div>
+<div><dt><a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a></dt><dd>the spec <code>EV charging</code>; the build <code>ev-timeseries</code> in <code>variants</code>; the comment block above <code>timeseries_specs</code>: what each key of a spec does</dd></div>
+<div><dt><a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>src_files/data_files/TYNDP-2026_National_Trends.xlsx</code></a></dt><dd>the rows tagged <code>ev:timeseries</code> on <code>demanddata</code>, <code>nodedata_demand</code> and <code>unitdata_EV</code>; the sheet <code>electric vehicles</code>, for reading: each zone's energy beside its weather scenario's own sum, its highest hour and its charger</dd></div>
+<div><dt><code>src_files/timeseries/EV_charging_TYNDP2026.csv</code></dt><dd>the profile file <span class="badge warn">not in git yet</span></dd></div>
+<div><dt><code>TYNDP2026-scenario/extract_ev_profiles.py</code></dt><dd>writes the profile file from TYNDP 2026's hourly result workbooks; the scenario's working folder, not in the repository</dd></div>
+<div><dt><a class="ref" href="../tests/unit/timeseries/processors/test_ev_charging.py"><code>tests/unit/timeseries/processors/test_ev_charging.py</code></a></dt><dd>what the tests pin: the shape and the energy, an hour below zero, the leap year, the scenario year and weather scenario read, and the lines for a missing file, year or column</dd></div>
+</dl>
+</section>
+
+<footer class="foot" id="see-also">
+<p>See also <a href="ev-fleets.html">Electric vehicle fleets</a>, the default option and the choice between the two; <a href="tyndp2026-weather-timeseries.html">TYNDP 2026 weather</a>, the weather scenario whose hours these are; <a href="tyndp2026-scenario.html">the TYNDP 2026 scenario</a>, its vehicles among what it carries from TYNDP; <a href="variants.html">Variants</a>; and <a href="timeseries.html">Time series</a>, the part every source shares.</p>
+<p>Data: TYNDP 2026 Scenarios, ENTSO-E and ENTSOG, CC BY 4.0 (<a class="ref" href="../ATTRIBUTION.md"><code>ATTRIBUTION.md</code></a>).</p>
+</footer>
+</main></div>
+</body></html>

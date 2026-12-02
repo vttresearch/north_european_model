@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>North European model docs</title>
+<!-- Edited by hand: the front door of docs/. It links every page of the set, by what the reader
+     wants to do; docs.js says in the browser console if a page of PAGES is not linked here.
+     Shared looks and behaviour, and the list of pages: assets/docs.css and assets/docs.js. -->
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-toc-depth="2">
+<header class="bar"><a class="brand" href="index.html">North European model <small>docs</small></a>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+<button class="theme" id="theme" type="button">Theme</button></header>
+<div class="layout">
+<aside class="side" id="side"><div class="search"><input id="q" type="search" placeholder="Search this page and the page list" aria-label="Search this page and the page list" autocomplete="off"><div class="qc" id="qc"></div></div>
+<nav class="nav" id="nav" aria-label="Pages"></nav></aside>
+<main id="main">
+<header class="page-head"><p class="crumb" id="crumb"><a href="../README.md">North European model</a></p>
+<h1>How the input for Backbone is built</h1>
+<p class="lede">This project reads a scenario's source workbooks and hourly data, and writes a folder with everything a Backbone run needs. These pages say how each stage works, what to write so that it does what you mean, and what the build tells you when it does not.</p></header>
+
+<section id="from-a-config-to-a-run"><h2>From a config to a run</h2>
+<figure class="fig">
+<p class="flow-band"><strong>One build</strong> is stages 2 to 5, for each scenario, year and build the config names. <strong>CacheManager</strong> first decides which of them need to run again.</p>
+<ol class="flow many">
+<li><span class="fk">You write</span><b>A config</b><p>Scenarios, years and builds, and which files to read.</p><code class="out">config_*.ini</code></li>
+<li><span class="fk">Stage 2</span><a class="ft" href="source-data.html">Source data</a><p>The workbooks merged into one table per data type.</p><code class="out">data_files/</code></li>
+<li><span class="fk">Stage 3</span><a class="ft" href="timeseries.html">Time series</a><p>A processor for each hourly source.</p><code class="out">timeseries/*.gdx</code></li>
+<li><span class="fk">Stage 4</span><a class="ft" href="input-excel.html">Input Excel</a><p>A sheet per Backbone symbol.</p><code class="out">inputData.xlsx</code></li>
+<li><span class="fk">Stage 5</span><b>GAMS files</b><p>The GAMS templates, edited for this build.</p><code class="out">*.gms, *.inc</code></li>
+<li class="ext"><span class="fk">Then, in Backbone</span><a class="ft" href="running-the-model.html">A run</a><p>One at a time per input folder.</p><code class="out">results/&lt;tag&gt;/</code></li>
+</ol>
+<figcaption>The build is one command from the model folder, <code>python build_input_data.py src_files &lt;config&gt;</code>, and writes an input folder for each scenario, year and build. The run is another, <code>python run_model.py &lt;input folder&gt;</code>, which runs Backbone in the checkout above. A stage's name opens its page.</figcaption>
+</figure>
+</section>
+
+<section id="ways-in"><h2>Start from what you want to do</h2>
+<div class="tasks">
+<div class="task"><h3>Build an input folder</h3><ol>
+<li><a href="../README.md#building-input-files-for-backbone-and-running-the-model">Building input files</a> in the README: install, then the one command</li>
+<li><a href="variants.html">Variants</a>: what a config's builds choose between</li>
+<li><a href="timeseries.html">Time series</a>: the hourly data a build makes, and the settings that shape it</li></ol></div>
+<div class="task"><h3>Write or change a source workbook</h3><ol>
+<li><a href="source-workbook-conventions.html">Workbook conventions</a>: what to write in a sheet</li>
+<li><a href="source-data.html">Source data phase</a>: which row wins when several workbooks say something</li>
+<li><a href="variants.html">Variants</a>: several versions of the same data side by side</li>
+<li><a href="investment.html">Investment and lifetimes</a>: what lets a run build capacity, and when a unit exists</li></ol></div>
+<div class="task"><h3>Understand what the build printed</h3><ol>
+<li><a href="timeseries.html#what-a-build-says">What a build says</a>: why a warning asks you to change something, and absence is silent</li>
+<li>What a healthy build prints, and the few lines that need more than their own words, on the page of the phase that printed them: <a href="source-data.html#what-a-build-says">the source data</a>, <a href="timeseries.html#every-message">a time series</a>, <a href="input-excel.html#what-a-build-says">the input Excel</a></li>
+<li>A line about a workbook: type words from it into the filter of the <a href="source-workbook-conventions.html#quick-reference">quick reference</a></li>
+<li><a href="running-the-model.html#every-message">What a run says</a>, and <a href="running-the-model.html#did-it-work">the six checks</a> of a finished one</li></ol></div>
+<div class="task"><h3>Add or change an hourly source</h3><ol>
+<li><a href="timeseries.html">Time series</a>: what a processor does and what the shared pipeline does for it</li>
+<li><a href="timeseries.html#adding-a-source">Adding a source</a>, in five steps</li>
+<li>The page of a source: <a href="vre-timeseries.html">wind and solar</a>, <a href="elec-demand-timeseries.html">electricity demand</a>, <a href="dh-demand-timeseries.html">district heating</a>, <a href="hydro-pecd42.html">hydro</a>, <a href="ev-charging-timeseries.html">EV charging</a>, <a href="tyndp2026-weather-timeseries.html">TYNDP 2026 weather</a>, <a href="unit-limits-timeseries.html">unit limits by month</a></li></ol></div>
+<div class="task"><h3>Run Backbone on a built folder</h3><ol>
+<li><a href="running-the-model.html">Running the model</a>: the one command, and how to tell a run worth trusting</li>
+<li><a href="mod-storage-tracker.html">A planned year</a>: a year with long storages as a plan and a rolling run</li>
+<li><a href="mod-simplifying-NEBB.html">Simplifying for speed</a>: a mod that makes each solve cheaper</li></ol></div>
+<div class="task"><h3>Use the TYNDP 2026 scenario</h3><ol>
+<li><a href="tyndp2026-scenario.html">TYNDP 2026 scenario</a>: what is carried from TYNDP as it is, and every difference</li>
+<li><a href="ev-fleets.html">Electric vehicle fleets</a>: the default for a zone's cars</li>
+<li><a href="tyndp2026-weather-timeseries.html">TYNDP 2026 weather</a> and <a href="hydro-pecd42.html">Hydro</a>: its weather and its water</li></ol></div>
+<div class="task"><h3>Work on the pipeline itself</h3><ol>
+<li><a href="identified-gaps.html">Identified gaps</a>: read before adding a parameter or a sheet</li>
+<li><a href="timeseries.html#the-shape-of-the-pipeline">Writing a processor</a>: the contract, the cache, shared code</li>
+<li><a class="ref" href="../tests/README.md"><code>tests/README.md</code></a>: the NA and zero boundary map, and the test tiers</li>
+<li><a href="components.html">Page components</a>: the markup of these pages, to write a new one</li></ol></div>
+</div>
+</section>
+
+<section id="good-to-know"><h2>Good to know</h2>
+<dl class="glance">
+<div><dt>Installing</dt><dd>Backbone, this model, the Python environment and the hourly data a build needs but the repository does not ship: the <a href="../README.md">README</a>.</dd></div>
+<div><dt>The config in git</dt><dd><code>src_files/config_NT2026.ini</code>, the TYNDP 2026 National Trends+ scenario: <a href="tyndp2026-scenario.html">TYNDP 2026 scenario</a>.</dd></div>
+<div><dt>A zero is "not set"</dt><dd>Backbone reads a <code>0</code> as absent. The source data keeps empty and zero apart; from the input Excel on they are one. <a href="timeseries.html#why-zero-is-the-hard-case">Why zero is the hard case</a>.</dd></div>
+<div><dt>Backbone's own parameters</dt><dd><code>docs/dictionary.md</code> and <code>docs/features.md</code> in the Backbone repository.</dd></div>
+</dl>
+</section>
+
+<section id="words"><h2 data-toc="Words">Words these pages use</h2>
+<dl class="glance">
+<div><dt>Scenario year</dt><dd>The year a scenario describes, such as 2030: its capacities, demands and prices.</dd></div>
+<div><dt>Climate year</dt><dd>A year of weather. A build makes one version of the scenario year for each climate year, and a Backbone run uses one of them: <a href="timeseries.html#climate-years-and-the-window">Climate years and the window</a>.</dd></div>
+<div><dt>Weather scenario</dt><dd>One of TYNDP 2026's projected years of weather, a code such as <code>WS003</code> that belongs to one target year: <a href="tyndp2026-weather-timeseries.html">TYNDP 2026 weather</a>.</dd></div>
+<div><dt>Variant, option</dt><dd>A variant is a family of versions of the same data in a workbook, an option one member of it: <code>ev</code> is a variant, <code>1fleet</code> and <code>timeseries</code> are its options. <a href="variants.html">Variants</a>.</dd></div>
+<div><dt>Build</dt><dd>An entry of the config's <code>variants</code>: which option each country takes. Each build becomes one output folder.</dd></div>
+<div><dt>Processor</dt><dd>The small program that reads one hourly source and returns a table the pipeline writes as GDX: <a href="timeseries.html">Time series</a>.</dd></div>
+<div><dt>Forecast branch</dt><dd><code>f01</code>, <code>f02</code>, … beside the realized <code>f00</code>: what a solve expects of the weather beyond the day it realizes. <a href="timeseries.html#forecast-branches">Forecast branches</a>.</dd></div>
+<div><dt>Dummy</dt><dd>What lets a run break a constraint at a penalty: energy added to a node, a minimum missed. <a href="running-the-model.html">Running the model</a> says how to read them.</dd></div>
+</dl>
+</section>
+
+<section id="tools"><h2 data-toc="Tools">Tools that answer a question about a build</h2>
+<p><code>tools/</code> holds scripts that read a build or its sources rather than take part in one. Each documents itself in its module docstring.</p>
+<dl class="glance files">
+<div><dt><code>input_data_summary.py</code></dt><dd>What is in one built folder, as a <code>report.md</code> with figures in a subfolder of it: a chapter per carrier for a mean climate year, what varies between climate years, and prices by country. Run it after a build as <code>python build_input_summary.py &lt;built_folder&gt;</code> from the model folder.</dd></div>
+<div><dt><code>compare_source_workbooks.py</code></dt><dd>Two versions of the source workbooks compared by number, <code>--git-ref</code> for the earlier one from git: the way to review a data edit, and the only check that catches a renamed value a formula still keys on.</dd></div>
+<div><dt><code>check_hydro_sources.py</code></dt><dd>Whether a set of hydro source data holds together before anything is built from it: water without turbines, a floor that rises faster than the water arrives, water the turbines cannot pass.</dd></div>
+<div><dt><code>check_marginal_costs.py</code></dt><dd>The unit types of a built folder that share a marginal cost: two types at one cost give the solver a choice that changes nothing.</dd></div>
+<div><dt><code>forecast_branch_energy.py</code></dt><dd>What each forecast branch of a built folder carries as energy over its own length, against the climate years.</dd></div>
+<div><dt><code>check_unittype_columns.py</code></dt><dd>A folder of workbooks checked against the unittype rule.</dd></div>
+<div><dt><code>compare_input_excels.py</code>, <code>compare_workbook_parts.py</code></dt><dd>Two <code>inputData.xlsx</code> files compared on values, and as zip archives part by part.</dd></div>
+<div><dt><code>profile_build.py</code></dt><dd>A build run under a profiler, reported by phase.</dd></div>
+<div><dt><code>prepare_zone_geometry.py</code></dt><dd>The map assets the summary draws on, built once by hand. Never part of a build.</dd></div>
+</dl>
+</section>
+
+<footer class="foot">
+<p>The repository's own code and the data files shipped in it are CC BY 4.0. The demand and wind and solar series downloaded from ENTSO-E and Copernicus keep their providers' terms, and the Backbone files in <code>src_files/GAMS_files/</code> carry their own LGPL-3.0 headers: <a class="ref" href="../ATTRIBUTION.md"><code>ATTRIBUTION.md</code></a>.</p>
+</footer>
+</main></div>
+</body></html>

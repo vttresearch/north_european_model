@@ -91,7 +91,7 @@ class TestImpossibleYears:
 
     @pytest.mark.parametrize("year", [1, 2015, 2030, 2040])
     def test_a_real_year_and_the_wildcard_pass(self, year):
-        """``1`` means every year -- see docs/source-workbook-conventions.md."""
+        """``1`` means every year -- see docs/source-workbook-conventions.html."""
         logger = FakeLogger()
         report_unusable_keys(
             frame(Country=["FI00"], unittype=["CHPbio"], Year=[year]),

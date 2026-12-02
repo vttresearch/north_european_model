@@ -6,7 +6,7 @@ the model as silence: ``capacty`` sits in a sheet looking exactly like
 ``capacity``, and the unit built from that row simply has no capacity. Nothing
 about a wrong name looks wrong, because a header is free text.
 
-This is the check that ends that, and ``docs/identified-gaps.md`` called
+This is the check that ends that, and ``docs/identified-gaps.html`` called
 measuring it the largest open question about the source workbooks. The answer is
 a warning on every run rather than a number taken once, so the question cannot
 go stale.

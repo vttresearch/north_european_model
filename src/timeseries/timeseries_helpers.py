@@ -53,7 +53,7 @@ def nodes_present_in_nodedata(df_nodedata, *, suffixes: Sequence[str]) -> set:
     Presence is the whole test. Whether a node's parameters are *usable* belongs
     to whichever processor needs them, which is what stops a blank
     ``upwardLimit`` from cascading into "this node has no inflow". See "Which
-    nodes get built" in docs/hydro.md.
+    nodes get built" in docs/hydro-pecd42.html.
 
     Returns an empty set when the frame or its ``node`` column is missing, which
     callers must read as "cannot tell" rather than "nothing exists".

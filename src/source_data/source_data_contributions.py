@@ -25,7 +25,7 @@ type-level defaults. So a value written by hand overrides a processor: put an
 ``influx`` on a nodedata row and the flat one
 ``TimeseriesPipeline._influx_for_grids_without_a_processor`` derives for that grid
 never reaches it. Boundaries are the one table this cannot be said of, because
-they have no workbook to write in -- see docs/identified-gaps.md.
+they have no workbook to write in -- see docs/identified-gaps.html.
 
 **First answer wins.** Where two producers describe the same row,
 :func:`combine_contributions` keeps the first and drops the rest, which is the

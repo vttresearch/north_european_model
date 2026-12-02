@@ -2,8 +2,9 @@
 
 A Backbone mod that makes the North European Model cheaper to solve, with results
 close to those of a run without it. What it does and what it changes in the results
-is in [docs/mod-simplifying-NEBB.md](../docs/mod-simplifying-NEBB.md); this page is
-for whoever maintains it.
+is in [docs/mod-simplifying-NEBB.html](../docs/mod-simplifying-NEBB.html); this page is
+for whoever maintains it. The mod is for schedule runs at a day a solve: it stops on the
+folders `src_files/config_NT2026.ini` builds, and that page says where and why.
 
 ## Loading it
 

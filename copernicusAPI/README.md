@@ -109,7 +109,7 @@ The names follow `<PECD version>-<main technology>-<sub technology>`.
 - **The existing offshore fleet has values only where a park stood in 2020.** A zone without
   one is empty in every hour, which is why the future turbines are fetched as well.
 - **A config points at a folder** with `input_sub_folder` in its `timeseries_specs`;
-  `docs/vre-timeseries.md` has the rest.
+  `docs/vre-timeseries.html` has the rest.
 
 ## A request of your own
 

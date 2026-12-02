@@ -70,7 +70,7 @@ class PecdFile:
 
     A record rather than a "folder is consistent" boolean, because making the
     selection follow the scenario year is intended work and will need this
-    object. See the open items in docs/vre-timeseries.md.
+    object. See docs/identified-gaps.html#the-pecd-download-does-not-follow-the-scenario-year.
     """
 
     path: str
@@ -112,7 +112,7 @@ class VRE_PECD(BaseProcessor):
     one. Whether a capacity factor is *right* is not asked anywhere here; that
     is a question about the scenario, and belongs to input data validation.
 
-    docs/vre-timeseries.md is the documentation and carries the reasoning: what
+    docs/vre-timeseries.html is the documentation and carries the reasoning: what
     a download decides, why the best of several zones wins, and why a zero hour
     is ordinary here where it is an alarm for heat demand.
 
@@ -135,7 +135,7 @@ class VRE_PECD(BaseProcessor):
         Country code -> {PECD zone: capacity}. Such a code gets the mean of its
         zones' capacity factors, weighted by the capacity each holds, in place of
         the best single zone. See "A node made of several zones" in
-        docs/vre-timeseries.md.
+        docs/vre-timeseries.html.
     """
 
     #: A capacity factor is a fraction of installed capacity, so it cannot leave
@@ -479,7 +479,7 @@ class VRE_PECD(BaseProcessor):
         self.logger.log_status(
             f"{len(groups)} different PECD downloads in one folder, differing on "
             f"{summarise(differing)}: {detail}. The series will step where they meet. "
-            f"Use one download per folder -- see docs/vre-timeseries.md.",
+            f"Use one download per folder -- see docs/vre-timeseries.html.",
             level="warn",
         )
 
@@ -581,7 +581,7 @@ class VRE_PECD(BaseProcessor):
 
         Where PECD splits a country into zones finer than this model's nodes, the
         node gets the *best* of them rather than an average -- a modelling
-        decision, argued in "Which zone a node gets" in docs/vre-timeseries.md, and
+        decision, argued in "Which zone a node gets" in docs/vre-timeseries.html, and
         reported below so its size is visible.
 
         Two things are decided here rather than earlier. The totals are taken
@@ -628,7 +628,7 @@ class VRE_PECD(BaseProcessor):
         Taking the best rather than the average is a modelling assumption, so the
         count is worth a line -- it moves when the download or the country set
         does. Which node took which zone, and by how much, is the table in
-        "Which zone a node gets" in docs/vre-timeseries.md, where it stays put
+        "Which zone a node gets" in docs/vre-timeseries.html, where it stays put
         instead of being retyped into every build log.
 
         Zones no code can reach by prefix are not reported at all: prefix
@@ -748,7 +748,7 @@ class VRE_PECD(BaseProcessor):
         empty hour with real generation on both sides of it, which is what a
         dropped value looks like. The magnitude test is what makes this quiet
         enough to be worth reading -- see the zeros section of
-        docs/vre-timeseries.md.
+        docs/vre-timeseries.html.
 
         Reports and changes nothing. What the surviving cases actually are is not
         yet known well enough to write a repair rule, and a wrong repair here is

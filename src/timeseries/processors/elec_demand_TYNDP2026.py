@@ -22,7 +22,7 @@ class elec_demand_TYNDP2026(WeatherScenarioDemand):
 
     Reading the file, the weather scenario, the climate years and the walk over
     the demand table are the family's, `base_TYNDP2026.WeatherScenarioDemand`.
-    docs/tyndp2026-weather-timeseries.md is the documentation and carries the
+    docs/tyndp2026-weather-timeseries.html is the documentation and carries the
     reasoning: what the demand is made of, why it is not scaled, and what a leap
     year gets.
     """

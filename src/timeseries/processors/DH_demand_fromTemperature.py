@@ -13,7 +13,7 @@ class DH_demand_fromTemperature(BaseProcessor):
     point and clipped at zero, normalised so the mean climate year sums to one,
     then split per node into a weather-driven and a flat part.
 
-    `docs/dh-demand-timeseries.md` is the documentation and carries the reasoning
+    `docs/dh-demand-timeseries.html` is the documentation and carries the reasoning
     -- what `twh/year` means, why the normalisation spans the whole climate range
     rather than each year, why an output zero is an alarm, and which countries
     can be built. Read it before changing anything here.
@@ -231,7 +231,7 @@ class DH_demand_fromTemperature(BaseProcessor):
         'DKW1' -> 'DK' -- so splitting a country into regions costs nothing. The
         price is that 'UK00' looks for 'UK' where the file says 'GB'; that is
         reported rather than aliased, for the reasons in "Which countries can be
-        built" in docs/dh-demand-timeseries.md.
+        built" in docs/dh-demand-timeseries.html.
         """
         return columns_by_code.get(str(country)[:2].strip().upper())
 
@@ -437,7 +437,7 @@ class DH_demand_fromTemperature(BaseProcessor):
         Scale each country's profile so the *mean* year sums to 1.
 
         Across the whole climate range, not within each year -- see "What
-        TWh/year means" in docs/dh-demand-timeseries.md. How far a year
+        TWh/year means" in docs/dh-demand-timeseries.html. How far a year
         departs from the mean is a property of the weather and of the node, so
         the run measures its own range and prints it rather than this claiming
         one.
@@ -579,7 +579,7 @@ class DH_demand_fromTemperature(BaseProcessor):
         Every zero here is a symptom -- a country with no temperature data, a
         `twh/year` that is not a number, a `constant_share` of zero -- and every
         one would otherwise reach GAMS looking exactly like a modelled summer.
-        See the zero hours section of docs/dh-demand-timeseries.md.
+        See "What a zero hour means" in docs/dh-demand-timeseries.html.
 
         The test is against what will actually be *written*: ProcessorRunner
         rounds to `rounding_precision` after this returns, so a node at 0.4 MWh/h
@@ -626,7 +626,7 @@ class DH_demand_fromTemperature(BaseProcessor):
         Only that second half is worth a line. A demand row is a request, and a
         node it fails to build sits in the model with a balance penalty and
         nothing to serve. A country with no rows at all is the opposite case and
-        says nothing -- see "What a build says" in docs/timeseries.md.
+        says nothing -- see "What a build says" in docs/timeseries.html.
         """
         self.logger.log_status(
             f"District heating demand built for {len(built_nodes)} node(s).",
@@ -660,7 +660,7 @@ class DH_demand_fromTemperature(BaseProcessor):
         will find a mismatch. It is not one -- the table figure is a
         weather-normalised normal year -- and the two numbers here say so in the
         only way that changes between runs. Why is in
-        docs/dh-demand-timeseries.md, not in the log.
+        docs/dh-demand-timeseries.html, not in the log.
         """
         usable = [n for n in built_nodes if n in df_demands.columns]
         if df_demands.empty or not usable:

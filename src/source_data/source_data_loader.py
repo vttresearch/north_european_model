@@ -603,7 +603,7 @@ def report_unused_columns(
     ``##``, or it names a real Backbone parameter this build does not write yet.
     The check cannot tell them apart -- separating the third would need
     Backbone's dictionary in machine-readable form in this repo, which
-    docs/identified-gaps.md records as deliberately not a dependency -- so the
+    docs/identified-gaps.html records as deliberately not a dependency -- so the
     message offers all three rather than guessing.
 
     Columns pandas renamed for a repeated header are skipped: the duplicate
@@ -635,9 +635,9 @@ def report_unused_columns(
     logger.log_status(
         f"[{source}] {len(unused)} column(s) are read by nothing and their values are "
         f"discarded: {named}. Check the spelling against "
-        f"docs/source-workbook-conventions.md; start the header with "
+        f"docs/source-workbook-conventions.html; start the header with "
         f"'{utils.IGNORE_MARKER}' to mark the column as your own working material; or "
-        f"see docs/identified-gaps.md if it is a Backbone parameter this build does "
+        f"see docs/identified-gaps.html if it is a Backbone parameter this build does "
         f"not write yet.",
         level="warn"
     )

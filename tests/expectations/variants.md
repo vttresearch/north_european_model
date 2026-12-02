@@ -3,7 +3,7 @@
 The behaviour the variant tests pin, one row per test or per assertion. Each test
 names its row (A3, E15 …), so this table is what to read when a test's intent is
 unclear. What variants are, and why the rules are what they are, is in
-[docs/variants.md](../../docs/variants.md).
+[docs/variants.html](../../docs/variants.html).
 
 | Group | Subject | Tests |
 |---|---|---|

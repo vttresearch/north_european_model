@@ -1,0 +1,636 @@
+/* docs.css - the looks of every page in docs/. Colours are tokens on :root, redefined for dark.
+
+   HOW TO ADD A PAGE
+   1. Copy the skeleton from components.html ("The page skeleton"), or any page, and keep
+      the file name the old .md page had, with .html.
+   2. Add the page to PAGES in assets/docs.js: its group, file name, short title and one line.
+      That list is the only list of pages: the sidebar, the crumb and the pager come from it.
+      Add a line for the page to README.md in this folder too: it is what GitHub shows.
+   3. Write the content. Every h2 sits in its own <section id="...">, every h3 in a <section>
+      nested inside it. The id is lowercase with hyphens and never changes: code, tests and
+      other pages link to it. A section that code or another page cites carries
+      data-cited="<files>": keep its id, and keep its title word for word. A
+      <p class="group-h" data-toc="..."> between top-level sections starts a group of them
+      for one kind of reader, on the page and in the contents list.
+   Scripts only add the sidebar (pages, contents, search), the theme switch, copy buttons,
+   heading links and the pager. A page must read correctly without them.
+
+   THE MARKUP VOCABULARY (components.html shows each one live, with its HTML)
+   Page head     header.page-head > p.crumb + h1 + p.lede    the lede is the abstract: three or
+                 four lines that say what the page gives its reader
+   Abstract      section#abstract.abstract, no heading: the graphical abstract, the one figure
+                 that carries the page, straight after the page head. Usually an anatomy
+   Anatomy       div.anatomy > figure.fig + ol.key (+ div.after): a figure whose dg-badge numbers
+                 are the key's items, in order; the key's words wrap, link and read on a phone
+   Rules         ol.rules (numbered, to key a figure) or ul.rules > li > strong + p + p.if + p.by:
+                 a statement the reader acts on, what breaking it costs, and what guards it;
+                 .rules.trap for traps, p.looks for what a trap looks like from outside
+   Choice        div.pair.choice > div(.hi) > span.fk + strong + p + div.cmd + ul: two ways of
+                 doing one thing, each with its command and its rules; .hi marks the default
+   Parts         ol.parts > li[id] > p.ph (a.pn + b + span.badge) + p.pv + p + p.ps   the numbered
+                 parts of a figure as cards: name, value, a line, where it is set; .badge.ours
+                 marks this model's own choice
+   Glance list   dl.glance > div > dt + dd   a glossary: a term and what it means. Never for
+                 statements a reader must act on: those are rules
+   Cards         div.cards > a.card > b + span + span.meta   pages to go to next
+   Setting       div.settings > div.setting > div.sk (code.sn, span.scope.global|.item, span.sf) + p + p.sd
+   Flow          p.flow-band (optional) + ol.flow > li (span.fk, b or a.ft, p, code.out); li.hi the stage in
+                 focus, li.ext one outside this project; ol.flow.many for five stages or more
+   Figure        figure.fig > div.fig-box > svg + figcaption; svg text and shapes use dg-* classes;
+                 style="--min:600px; --max:840px" on the svg: scroll below --min, never wider than --max
+   Side by side  div.pair > div > strong + text
+   Group         p.group-h[data-toc] > b + text, between top-level sections
+   Steps         ol.steps > li > strong + p, numbered by CSS
+   Folded        details.fold > summary + content
+   Callout       div.callout, div.callout.trap (something that silently goes wrong)
+   Table         div.tw > table; table.kv for name/meaning pairs
+   Badge         span.badge, .badge.param (a Backbone parameter), .badge.ok, .badge.warn
+   Build says    div.says > div.msg[data-level=info|warn|error|silent] > span.lvl + code + p
+   Strip         dl.strip > div > dt + dd   a source page's facts at a glance, straight after the
+                 lede: processors, what it reads, data in git or downloaded, the weather years,
+                 run by the shipped config or not
+   Chain         ol.chain > li > a   a short order of one-line items on one row, numbered by CSS
+   Fits          div.fits > div.works + div.stops, each span.fk + ul > li (li.less: runs, but
+                 gives less)   what a mod works with and what it stops on
+   Lookup        div.lookup[data-noun] > div.tools (input + span.count + div.chips) + div.found[hidden]
+                 + div.tw > table.lk, whose rows sit in tbody[data-topic][data-label] under a
+                 tr.tg heading row; or .lk-item cards inside any [data-topic][data-label] group.
+                 A page whose reference is its build messages makes each one an entry:
+                 div.msg.lk-item inside a div.says of a group
+   Gap cards     div.gaps > article.lk-item.gap > h4 (+ span.lv) + dl > div > dt + dd   the entries
+                 of an inventory, one fixed shape, two to a row inside a lookup group
+                 The labels become filter chips (data-counts on the lookup adds counts). A row's
+                 data-k adds words to search on, data-tags="a b" answers a button.chip[data-tag]
+                 the page writes in div.chips (span.chips-l, span.chips-br and span.chips-l.tags
+                 name the two rows of chips), and data-msg names the .msg[id][data-match] it is
+                 about, so a line pasted from a build log finds its row. page.html?find=words
+                 links a filtered lookup
+   Level mark    span.lv[data-level=error|warn|info|silent|none]   a message level in a cell
+   File tree     ul.tree > li > code + span.c, nested ul
+   Code          code inline; pre > code a block (copy button added); div.cmd > code one command
+   Links         a.ref > code for a file; a plain <a> for a page. Link only to what is in this
+                 repository's git. A file of the Backbone checkout above is named, not linked,
+                 written from the model folder: <code>../docs/dictionary.md</code>. So is
+                 anything local: local-setup.txt, a gitignored folder
+
+   SVG FIGURES (classes, so colours follow the theme; never write a colour into the SVG)
+   shapes  dg-box  dg-hi (the part in focus)  dg-ext (outside this project, dashed)  dg-store (a file)
+           dg-cell  dg-cell-hi  dg-cell-bad  dg-band  dg-soft  dg-kept  dg-frame  dg-floor
+           gradient stops dg-g1 (accent) to dg-g2 (grey)
+   lines   dg-l  dg-l-hi  dg-l-off (dashed: not taken)  dg-l-bad  dg-leader  dg-axis  dg-tick
+   heads   markers filled with dg-head, dg-head-hi, dg-head-off, dg-head-bad; give each
+           figure's marker ids a prefix of its own (ah-pipe, ah-fc) so two figures never clash
+   text    dg-h (column head)  dg-t (title)  dg-s (detail)  dg-m (mono)  dg-mb (mono bold)
+           dg-a (arrow label)  dg-a-hi  dg-w (warning)  dg-bad  dg-mid (centred)  dg-end (right)
+   badge   <g class="dg-badge"><circle/><text/></g>, a numbered circle
+   A box wrapped in <a href> outlines on hover. ev-fleets.html's classes map one to one:
+   d-box dg-box, d-new dg-hi, d-line dg-l, d-line-new dg-l-hi, d-off dg-l-off, d-leader
+   dg-leader, t-title dg-t, t-detail dg-s, t-arrow dg-a, t-arrow-new dg-a-hi, t-head dg-h,
+   t-mid dg-mid, badge dg-badge, g-band dg-band, g-kept dg-kept, g-frame dg-frame. */
+
+:root {
+  color-scheme: light;
+  --plane: #f9f9f7; --surface: #fcfcfb; --raised: #ffffff;
+  --ink: #0b0b0b; --ink2: #4c4b48; --muted: #7a7872;
+  --line: #e1e0d9; --line2: #cbcac2;
+  --accent: #2a78d6; --accent-soft: #e9f1fb; --accent-mid: #b9d3f2;
+  --code: #f0efea; --hl: #ffe680;
+  --ok: #1b8a5a; --ok-soft: #e5f3ec;
+  --warn: #a86a00; --warn-soft: #fbf2e1;
+  --bad: #c0392b; --bad-soft: #fbecea;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --plane: #141413; --surface: #1b1b19; --raised: #222220;
+    --ink: #ecebe6; --ink2: #c2c1ba; --muted: #94938c;
+    --line: #2e2e2b; --line2: #45443f;
+    --accent: #6ea8f0; --accent-soft: #1a2738; --accent-mid: #2c4a70;
+    --code: #262623; --hl: #6a5a10;
+    --ok: #4cc08a; --ok-soft: #173326;
+    --warn: #e3a94a; --warn-soft: #33280f;
+    --bad: #ef7d6c; --bad-soft: #3a1f1b;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --plane: #141413; --surface: #1b1b19; --raised: #222220;
+  --ink: #ecebe6; --ink2: #c2c1ba; --muted: #94938c;
+  --line: #2e2e2b; --line2: #45443f;
+  --accent: #6ea8f0; --accent-soft: #1a2738; --accent-mid: #2c4a70;
+  --code: #262623; --hl: #6a5a10;
+  --ok: #4cc08a; --ok-soft: #173326;
+  --warn: #e3a94a; --warn-soft: #33280f;
+  --bad: #ef7d6c; --bad-soft: #3a1f1b;
+}
+
+/* ---------- base ---------- */
+* { box-sizing: border-box; }
+html { scroll-padding-top: 68px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--plane); color: var(--ink);
+  font: 15.5px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+a { color: var(--accent); text-underline-offset: 2px; }
+strong { font-weight: 640; }
+button { font: inherit; }
+code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .86em; }
+code { background: var(--code); padding: .06em .32em; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--code); padding: 12px 14px; border-radius: 8px; overflow-x: auto; position: relative; line-height: 1.5; margin: 10px 0 16px; }
+pre code { background: none; padding: 0; overflow-wrap: normal; font-size: 1em; }
+a.ref { text-decoration: none; }
+a.ref code { color: var(--accent); }
+a.ref:hover code { text-decoration: underline; }
+::highlight(q) { background-color: var(--hl); color: inherit; }
+:target { animation: flash 1.8s ease-out 1; }
+@keyframes flash { from { background-color: var(--hl); } to { background-color: transparent; } }
+
+/* ---------- the shell: bar, sidebar, main ---------- */
+.bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px;
+  padding: 0 20px; height: 52px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { font-weight: 650; white-space: nowrap; color: var(--ink); text-decoration: none; margin-right: auto; }
+.brand small { color: var(--muted); font-weight: 400; margin-left: 5px; font-size: 14px; }
+.bar button { font-size: 12.5px; padding: 4px 10px; border: 1px solid var(--line2); border-radius: 7px;
+  background: var(--raised); color: var(--ink2); cursor: pointer; white-space: nowrap; }
+.bar .menu { display: none; }
+html:not(.js) .bar button { display: none; }
+
+.layout { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+html:not(.js) .layout { grid-template-columns: minmax(0, 1fr); }
+html:not(.js) aside.side { display: none; }
+html:not(.js) main { margin: 0 auto; }
+aside.side { position: sticky; top: 52px; align-self: start; height: calc(100vh - 52px); overflow: auto;
+  padding: 16px 12px 40px; border-right: 1px solid var(--line); background: var(--surface); }
+.search input { width: 100%; font-size: 14px; padding: 7px 10px; border: 1px solid var(--line2);
+  border-radius: 8px; background: var(--raised); color: var(--ink); }
+.search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.qc { font-size: 12px; color: var(--muted); min-height: 18px; margin: 4px 2px 2px; }
+
+/* The page list, grouped; the current page carries its contents beneath it. */
+.ng { margin: 12px 0 0; }
+.ngh { margin: 0 8px 3px; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.nav ul { list-style: none; margin: 0; padding: 0; }
+.nav a.pg { display: flex; gap: 8px; justify-content: space-between; align-items: baseline; padding: 3px 8px;
+  border-radius: 6px; color: var(--ink2); text-decoration: none; font-size: 14px; line-height: 1.4; }
+.nav a.pg:hover { background: var(--plane); color: var(--ink); }
+.nav a.pg[aria-current="page"] { background: var(--plane); color: var(--ink); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
+ul.toc { margin: 4px 0 10px 12px !important; padding-left: 6px !important; border-left: 1px solid var(--line2); }
+ul.toc li.tg { margin: 9px 8px 2px; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+ul.toc a { display: block; padding: 2px 8px; border-radius: 5px; color: var(--ink2); text-decoration: none; font-size: 13px; line-height: 1.35; }
+ul.toc a:hover { background: var(--plane); color: var(--ink); }
+ul.toc li.l3 a { padding-left: 18px; font-size: 12.5px; color: var(--muted); }
+ul.toc a[aria-current="true"] { color: var(--ink); font-weight: 600; background: var(--plane); }
+ul.toc a.gone { opacity: .3; }
+.nav li.gone { display: none; }
+
+main { padding: 26px 44px 90px; min-width: 0; max-width: 1120px; container: main / inline-size; }
+main p, main li, main dd { max-width: 78ch; }
+main h1 { font-size: 30px; margin: 0 0 8px; letter-spacing: -.012em; line-height: 1.18; }
+main h2 { font-size: 21.5px; margin: 44px 0 10px; letter-spacing: -.005em; line-height: 1.3; }
+main h3 { font-size: 17px; margin: 30px 0 8px; line-height: 1.35; }
+main h4 { font-size: 15px; margin: 20px 0 6px; }
+main section > h2:first-child { padding-top: 2px; }
+main li { margin: 4px 0; }
+.page-head { margin-bottom: 6px; }
+.crumb { margin: 0 0 6px; font-size: 12.5px; color: var(--muted); letter-spacing: .02em; }
+.crumb a { color: var(--muted); text-decoration: none; }
+.crumb a:hover { color: var(--accent); text-decoration: underline; }
+.lede { font-size: 17.5px; line-height: 1.55; color: var(--ink2); max-width: 72ch; margin: 0 0 6px; }
+.lede strong { color: var(--ink); }
+.caption, .note { color: var(--muted); font-size: 13.5px; }
+.group-h { margin: 64px 0 -18px; padding-top: 16px; border-top: 2px solid var(--line2); font-size: 12px;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--muted); max-width: none; }
+.group-h b { color: var(--ink); font-weight: 600; letter-spacing: .06em; }
+.hash { margin-left: 8px; color: var(--line2); text-decoration: none; font-weight: 400; opacity: 0; transition: opacity .15s; }
+h2:hover .hash, h3:hover .hash, .hash:focus { opacity: 1; }
+.hash:hover { color: var(--accent); }
+nav.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 56px 0 0; }
+nav.pager a { display: block; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+  text-decoration: none; color: var(--ink); font-weight: 600; font-size: 14.5px; }
+nav.pager a small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+nav.pager a.next { text-align: right; grid-column: 2; }
+nav.pager a:hover { border-color: var(--ink2); }
+footer.foot { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+footer.foot p { margin: 4px 0; }
+
+/* ---------- components ---------- */
+
+/* The abstract: the graphical abstract straight after the page head, no heading of its own. */
+section.abstract { margin: 16px 0 8px; }
+
+/* Anatomy: a figure beside its numbered key. The SVG carries only dg-badge numbers; the key is
+   HTML. The key sits beside the figure on a wide screen and under it on a narrow one. */
+.anatomy { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-template-areas: "fig key" "after key"; gap: 4px 24px; align-items: start; margin: 12px 0 4px; }
+.anatomy > figure.fig { grid-area: fig; margin: 0; }
+.anatomy > ol.key { grid-area: key; }
+.anatomy > .after { grid-area: after; }
+.anatomy > .after > .callout { margin-top: 4px; }
+.anatomy.under { grid-template-columns: minmax(0, 1fr); grid-template-areas: "fig" "key" "after"; }
+@container main (max-width: 900px) { .anatomy { grid-template-columns: minmax(0, 1fr); grid-template-areas: "fig" "key" "after"; } }
+ol.key { list-style: none; counter-reset: k; margin: 0; padding: 0; border-top: 1px solid var(--line2); font-size: 14px; }
+ol.key > li { counter-increment: k; position: relative; margin: 0; padding: 5px 2px 6px 31px; border-bottom: 1px solid var(--line); line-height: 1.42; color: var(--ink2); max-width: none; }
+ol.key > li::before { content: counter(k); position: absolute; left: 2px; top: 6px; width: 19px; height: 19px; border-radius: 50%; background: var(--ink); color: var(--plane); font: 600 10.5px/19px system-ui, sans-serif; text-align: center; }
+ol.key > li > a:first-child { font-weight: 640; text-decoration: none; }
+ol.key > li > a:first-child:hover { text-decoration: underline; }
+ol.key > li > strong:first-child { color: var(--ink); }
+
+/* Rules: statements the reader acts on, one card each. The statement first, then why, then
+   what breaking it costs (p.if) and what guards it (p.by). ol.rules is numbered, to key a
+   figure; ul.rules is not. .rules.trap: traps, with p.looks for how one looks from outside. */
+.rules { list-style: none; counter-reset: r; padding: 0; margin: 14px 0 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 10px; }
+.rules > li { counter-increment: r; position: relative; display: flex; flex-direction: column; gap: 5px; margin: 0; padding: 11px 14px 12px; max-width: none;
+  border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 10px; background: var(--surface); font-size: 14px; line-height: 1.45; color: var(--ink2); }
+ol.rules > li { padding-left: 46px; }
+ol.rules > li::before { content: counter(r); position: absolute; left: 13px; top: 12px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--plane); font: 600 11.5px/22px system-ui, sans-serif; text-align: center; }
+.rules > li > strong:first-child { color: var(--ink); font-size: 16px; line-height: 1.3; font-weight: 660; }
+.rules > li > p { margin: 0; max-width: none; }
+.rules .if, .rules .looks { font-size: 13.5px; }
+.rules .if { color: var(--bad); }
+.rules .looks { color: var(--ink2); }
+.rules .if > b:first-child, .rules .looks > b:first-child { display: inline-block; margin-right: 2px; font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; }
+.rules .looks > b:first-child { color: var(--muted); }
+.rules .by { margin-top: auto; padding-top: 7px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+.rules .by .badge { margin-right: 4px; }
+.rules.trap > li { border-top-color: var(--warn); }
+
+/* Parts: the numbered parts of a figure, each a card keyed to the figure's numbered circle:
+   number, name and whose choice it is (.ph), the value (.pv), a line or two, and at its foot
+   where the value is set (.ps). li[id] is the circle's target and a.pn links back to the figure.
+   .badge.ours marks a choice of this model beside a plain .badge for the source's own. */
+ol.parts { list-style: none; margin: 12px 0 18px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+ol.parts > li { margin: 0; max-width: none; display: flex; flex-direction: column; gap: 5px; padding: 10px 14px 9px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 13.5px; line-height: 1.45; color: var(--ink2); }
+ol.parts > li:target { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+ol.parts p { margin: 0; max-width: none; }
+ol.parts .ph { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+ol.parts .ph b { color: var(--ink); font-size: 15px; margin-right: auto; }
+ol.parts .pn { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 3px; border-radius: 50%;
+  background: var(--ink); color: var(--plane); font-size: 11.5px; font-weight: 700; text-decoration: none; }
+ol.parts .pn:hover, ol.parts .pn:focus { background: var(--accent); }
+ol.parts .pv { color: var(--ink); font-size: 16px; font-weight: 640; line-height: 1.35; }
+ol.parts .ps { margin-top: auto; padding-top: 6px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+ol.parts .ps code { background: none; padding: 0; font-size: 11.5px; color: var(--ink2); }
+ol.parts details > summary { cursor: pointer; color: var(--ink2); font-weight: 550; font-size: 13px; }
+ol.parts details[open] > summary { margin-bottom: 3px; }
+.badge.ours { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+@container main (max-width: 900px) { ol.parts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container main (max-width: 560px) { ol.parts { grid-template-columns: minmax(0, 1fr); } }
+
+/* Choice: two ways of doing one thing, side by side, each with its command and its rules. */
+.pair.choice > div { display: flex; flex-direction: column; gap: 2px; padding: 11px 16px 12px; }
+.pair.choice > div.hi { border-color: var(--accent); background: var(--accent-soft); }
+.pair.choice .fk { display: block; font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.pair.choice .fk code { text-transform: none; letter-spacing: 0; font-size: 11px; }
+.pair.choice > div > strong { display: block; color: var(--ink); font-size: 16px; }
+.pair.choice > div > p { margin: 0; }
+.pair.choice .cmd { margin: 8px 0 6px; max-width: none; background: var(--raised); border: 1px solid var(--line); }
+.pair.choice ul { margin: 2px 0 0; padding-left: 18px; font-size: 14px; }
+.pair.choice li { margin: 3px 0; }
+.pair.choice svg { display: block; width: 100%; max-width: 250px; height: auto; margin: 8px 0 6px; }
+
+/* Glance list: a glossary, a term and what it means. */
+dl.glance { margin: 8px 0 14px; border-top: 1px solid var(--line2); }
+dl.glance > div { display: grid; grid-template-columns: minmax(150px, 230px) minmax(0, 1fr); gap: 2px 18px; padding: 8px 2px; border-bottom: 1px solid var(--line); }
+dl.glance dt { font-weight: 600; line-height: 1.45; }
+dl.glance dd { margin: 0; color: var(--ink2); line-height: 1.5; }
+dl.glance.files dt { font-weight: 500; }
+dl.glance.files dt code { background: none; padding: 0; font-size: 13px; }
+/* A file list keeps one column for the paths, as wide as the longest up to half the page, so a
+   path breaks only when it must. */
+dl.glance.files { display: grid; grid-template-columns: fit-content(48%) minmax(0, 1fr); column-gap: 18px; }
+dl.glance.files > div { grid-column: 1 / -1; grid-template-columns: subgrid; }
+
+/* Cards: where to go next. */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 10px; margin: 12px 0 8px; }
+.card { display: flex; flex-direction: column; gap: 4px; padding: 11px 14px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); text-decoration: none; color: var(--ink2); font-size: 13.5px; line-height: 1.45; }
+.card > b { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; color: var(--ink); font-size: 15px; }
+.card:hover { border-color: var(--ink2); }
+.card:hover > b { color: var(--accent); }
+.card .meta { display: flex; flex-direction: column; gap: 3px; margin-top: auto; padding-top: 7px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.card .meta > span { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; }
+.card .meta code { background: none; padding: 0; font-size: 11.5px; color: var(--ink2); margin-right: auto; }
+.card .meta .yrs { color: var(--ink2); }
+.card .meta .yrs code { margin-right: 0; }
+.cards-h { margin: 18px 0 -2px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+/* Badges */
+.badge { display: inline-block; font-size: 11.5px; line-height: 1.6; padding: 0 8px; border-radius: 99px; border: 1px solid var(--line2);
+  color: var(--ink2); background: var(--plane); white-space: nowrap; vertical-align: 1px; }
+.badge.param { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 11px; color: var(--accent); border-color: var(--accent-mid); background: var(--accent-soft); }
+.badge.ok { color: var(--ok); border-color: var(--ok); background: var(--ok-soft); }
+.badge.warn { color: var(--warn); border-color: var(--warn); background: var(--warn-soft); }
+
+/* Setting reference: the name, global or per item, the file, what it says, the default. */
+.settings { margin: 10px 0 16px; border-top: 1px solid var(--line2); }
+.setting { display: grid; grid-template-columns: minmax(190px, 250px) minmax(0, 1fr); gap: 2px 18px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.setting > * { grid-column: 2; margin: 0; }
+.setting > .sk { grid-column: 1; grid-row: 1 / span 4; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; align-content: start; }
+.setting .sn { font-weight: 650; font-size: 14px; background: none; padding: 0; color: var(--ink); }
+.setting .sf { flex-basis: 100%; font-size: 12px; color: var(--muted); line-height: 1.35; }
+.setting .sf code { font-size: 11.5px; background: none; padding: 0; color: var(--muted); }
+.setting p { line-height: 1.5; }
+.setting p + p { margin-top: 4px; }
+.setting .sd { font-size: 13px; color: var(--muted); }
+.scope { display: inline-block; font-size: 11px; line-height: 1.55; padding: 0 7px; border-radius: 99px; border: 1px solid var(--line2); color: var(--ink2); white-space: nowrap; }
+.scope.global { color: var(--accent); border-color: var(--accent); }
+
+/* Flow: stages in order, left to right; top to bottom when narrow. */
+.flow { list-style: none; margin: 14px 0 6px; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 24px; }
+.flow > li { position: relative; margin: 0; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); max-width: none; font-size: 13.5px; line-height: 1.45; color: var(--ink2); }
+.flow > li + li::before { content: "\2192"; position: absolute; left: -19px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 15px; }
+.flow > li.hi { border-color: var(--accent); background: var(--accent-soft); }
+.flow > li.ext { border-style: dashed; background: transparent; }
+.flow .fk { display: block; font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+.flow > li > b, .flow > li > a.ft { display: block; color: var(--ink); font-size: 15px; font-weight: 650; text-decoration: none; margin-bottom: 3px; }
+.flow > li > a.ft:hover { color: var(--accent); text-decoration: underline; }
+.flow p { margin: 3px 0; max-width: none; }
+.flow code.out { display: block; margin-top: 7px; padding: 3px 7px; background: var(--plane); border: 1px solid var(--line); font-size: 11.5px; color: var(--ink2); overflow-wrap: anywhere; }
+.flow ol { list-style: none; margin: 6px 0 2px; padding: 0; counter-reset: fs; }
+.flow ol li { counter-increment: fs; margin: 0; padding: 4px 0 4px 22px; position: relative; border-top: 1px solid var(--line); max-width: none; }
+.flow ol li::before { content: counter(fs); position: absolute; left: 2px; top: 4px; font-size: 11.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.flow ol li a { font-weight: 600; text-decoration: none; }
+.flow ol li a:hover { text-decoration: underline; }
+.flow-band { margin: 14px 0 8px; padding: 6px 12px; border: 1px dashed var(--line2); border-radius: 8px; font-size: 13px; color: var(--ink2); max-width: none !important; }
+.flow-band strong { color: var(--ink); }
+/* A flow turns to a column when its stages would be too narrow: below 760px, or 960px for a .flow.many of five or more. */
+@container main (max-width: 960px) {
+  .flow.many { grid-auto-flow: row; gap: 20px; }
+  .flow.many > li + li::before { content: "\2193"; left: 50%; top: -19px; transform: translateX(-50%); }
+}
+@container main (max-width: 760px) {
+  .flow { grid-auto-flow: row; gap: 20px; }
+  .flow > li + li::before { content: "\2193"; left: 50%; top: -19px; transform: translateX(-50%); }
+}
+
+/* Figures */
+figure.fig { margin: 16px 0 18px; }
+.fig-box { overflow-x: auto; padding: 14px 16px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.fig-box svg { display: block; width: 100%; height: auto; min-width: var(--min, 640px); max-width: var(--max, none); }
+figure.fig figcaption { margin-top: 7px; color: var(--muted); font-size: 13.5px; max-width: 86ch; }
+figure.fig > .flow { margin-top: 0; }
+.dg-box { fill: var(--raised); stroke: var(--line2); stroke-width: 1.1; }
+.dg-hi { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.4; }
+.dg-ext { fill: none; stroke: var(--line2); stroke-dasharray: 4 3; }
+.dg-store { fill: var(--plane); stroke: var(--line2); }
+.dg-cell { fill: var(--raised); stroke: var(--line2); }
+.dg-cell-bad { fill: var(--bad-soft); stroke: var(--bad); stroke-dasharray: 3 2; }
+.dg-cell-hi { fill: var(--accent-soft); stroke: var(--accent); }
+.dg-band { fill: var(--accent-mid); }
+.dg-soft { fill: var(--accent-soft); }
+.dg-g1 { stop-color: var(--accent-mid); } .dg-g2 { stop-color: var(--line2); stop-opacity: .7; }
+.dg-kept { fill: var(--line2); fill-opacity: .7; }
+.dg-frame { fill: none; stroke: var(--accent); stroke-width: 1.2; }
+.dg-floor { stroke: var(--accent); stroke-width: 2; }
+.dg-l { fill: none; stroke: var(--muted); stroke-width: 1.3; }
+.dg-l-hi { fill: none; stroke: var(--accent); stroke-width: 2.2; }
+.dg-l-off { fill: none; stroke: var(--muted); stroke-width: 1.3; stroke-dasharray: 5 4; }
+.dg-l-bad { fill: none; stroke: var(--bad); stroke-width: 1.4; }
+.dg-leader { fill: none; stroke: var(--accent); stroke-width: 1; stroke-dasharray: 2 3; }
+.dg-axis { fill: none; stroke: var(--line2); stroke-width: 1; }
+.dg-tick { stroke: var(--line2); stroke-width: 1; }
+.dg-head { fill: var(--muted); } .dg-head-hi { fill: var(--accent); } .dg-head-off { fill: var(--muted); } .dg-head-bad { fill: var(--bad); }
+.dg-h { font: 600 10.5px system-ui, sans-serif; fill: var(--muted); letter-spacing: .07em; }
+.dg-t { font: 600 13px system-ui, sans-serif; fill: var(--ink); }
+.dg-s { font: 11.5px system-ui, sans-serif; fill: var(--ink2); }
+.dg-m { font: 11px ui-monospace, Consolas, monospace; fill: var(--ink2); }
+.dg-mb { font: 600 12px ui-monospace, Consolas, monospace; fill: var(--ink); }
+.dg-a { font: 500 11px system-ui, sans-serif; fill: var(--muted); }
+.dg-a-hi { font: 600 11px system-ui, sans-serif; fill: var(--accent); }
+.dg-w { font: 600 11px system-ui, sans-serif; fill: var(--warn); }
+.dg-bad { font: 600 11px system-ui, sans-serif; fill: var(--bad); }
+.dg-mid { text-anchor: middle; } .dg-end { text-anchor: end; }
+.dg-badge circle { fill: var(--ink); }
+.dg-badge text { font: 600 10px system-ui, sans-serif; fill: var(--plane); text-anchor: middle; }
+.fig-box a:hover .dg-box, .fig-box a:focus .dg-box, .fig-box a:hover .dg-hi { stroke: var(--accent); stroke-width: 1.8; }
+.fig-box a:hover .dg-badge circle, .fig-box a:focus .dg-badge circle { fill: var(--accent); }
+
+/* Steps, numbered by CSS so a step can be inserted without renumbering. */
+ol.steps { list-style: none; counter-reset: st; padding: 0; margin: 12px 0 16px; display: grid; gap: 8px; }
+ol.steps > li { counter-increment: st; position: relative; margin: 0; padding: 10px 14px 10px 48px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); max-width: none; }
+ol.steps > li::before { content: counter(st); position: absolute; left: 15px; top: 9px; font-weight: 700; font-size: 17px; color: var(--muted); font-variant-numeric: tabular-nums; }
+ol.steps > li > strong:first-child { display: block; color: var(--ink); }
+ol.steps > li > p { margin: 3px 0; color: var(--ink2); font-size: 14.5px; max-width: 76ch; }
+
+/* Folded detail */
+details.fold { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 0 16px; margin: 12px 0; }
+details.fold > summary { cursor: pointer; padding: 10px 0; color: var(--ink2); font-weight: 550; }
+details.fold > summary:hover { color: var(--ink); }
+details.fold[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+details.fold > :last-child { margin-bottom: 12px; }
+
+/* Callouts */
+.callout { --c: var(--accent); --cs: var(--accent-soft); margin: 14px 0; padding: 9px 14px 10px; border-left: 4px solid var(--c); border-radius: 8px; background: var(--cs); max-width: 82ch; }
+.callout > :first-child { margin-top: 0; } .callout > :last-child { margin-bottom: 0; }
+.callout p { margin: 4px 0; }
+.callout.trap { --c: var(--warn); --cs: var(--warn-soft); }
+.callout.trap::before { content: "Trap"; display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c); margin-bottom: 1px; }
+
+/* Tables */
+.tw { overflow-x: auto; margin: 10px 0 18px; }
+table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; vertical-align: top; padding: 7px 18px 7px 0; border-bottom: 1px solid var(--line); line-height: 1.45; }
+th { color: var(--muted); font-weight: 500; font-size: 12.5px; border-bottom-color: var(--line2); white-space: nowrap; }
+td:last-child, th:last-child { padding-right: 0; }
+td { min-width: 10ch; }
+table.kv td:first-child { white-space: nowrap; }
+
+/* What a build says: message samples */
+.says { display: grid; gap: 8px; margin: 12px 0 18px; }
+.msg { --lc: var(--muted); border: 1px solid var(--line); border-left: 4px solid var(--lc); border-radius: 8px; background: var(--surface); padding: 8px 12px 9px; max-width: 86ch; }
+.msg .lvl { display: block; margin-bottom: 1px; font: 700 10.5px system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--lc); }
+.msg > code { background: none; padding: 0; font-size: 12.5px; color: var(--ink); line-height: 1.5; }
+.msg > .mt { font-size: 14px; color: var(--ink2); font-style: italic; }
+.msg > p { margin: 5px 0 0; font-size: 13.5px; color: var(--ink2); }
+.msg > p strong { color: var(--ink); }
+.msg[data-level="info"] { --lc: var(--ok); }
+.msg[data-level="warn"] { --lc: var(--warn); }
+.msg[data-level="error"] { --lc: var(--bad); }
+.msg[data-level="silent"] { --lc: var(--line2); border-style: dashed; border-left-style: solid; background: transparent; }
+.msg[data-level="silent"] .lvl { color: var(--muted); }
+
+/* File tree */
+ul.tree { list-style: none; margin: 10px 0 16px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 14px; max-width: 86ch; }
+ul.tree ul { list-style: none; margin: 2px 0 2px 7px; padding-left: 14px; border-left: 1px solid var(--line2); }
+ul.tree li { margin: 3px 0; max-width: none; }
+ul.tree code { background: none; padding: 0; font-weight: 600; color: var(--ink); }
+ul.tree .c { color: var(--muted); font-size: 13px; margin-left: 8px; }
+
+/* Code you copy */
+.cmd { position: relative; margin: 8px 0 12px; padding: 7px 64px 7px 12px; background: var(--code); border-radius: 8px; max-width: 86ch; }
+.cmd code { background: none; padding: 0; font-size: 13.5px; }
+.copy { position: absolute; top: 6px; right: 6px; font-size: 12px; padding: 2px 8px; border: 1px solid var(--line2);
+  border-radius: 6px; background: var(--raised); color: var(--ink2); cursor: pointer; opacity: 0; transition: opacity .15s; }
+pre:hover .copy, .cmd:hover .copy, .copy:focus { opacity: 1; }
+.cmd .copy { top: 50%; transform: translateY(-50%); }
+
+/* Strip: the facts of a source page at a glance, straight after the lede. Five or six cells, each a
+   label and a line or two: three columns, two when narrow, and on a phone one column with the
+   label beside its value. */
+dl.strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin: 16px 0 4px;
+  background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+dl.strip > div { background: var(--surface); padding: 7px 13px 9px; min-width: 0; }
+dl.strip dt { font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-bottom: 1px; }
+dl.strip dd { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--ink2); max-width: none; }
+dl.strip dd code { font-size: 12px; }
+dl.strip dd .badge { vertical-align: 0; }
+@container main (max-width: 760px) { dl.strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container main (max-width: 520px) {
+  dl.strip { grid-template-columns: minmax(0, 1fr); }
+  dl.strip > div { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 0 10px; padding: 6px 12px 7px; }
+  dl.strip dt { margin: 3px 0 0; }
+}
+
+/* Chain: a short order of one-line items on one row that wraps, numbered by CSS, each a link to
+   where it is explained. For stages too short for a flow's boxes. */
+ol.chain { list-style: none; counter-reset: ch; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0; margin: 8px 0 16px; }
+ol.chain > li { counter-increment: ch; margin: 0; max-width: none; display: inline-flex; align-items: baseline; gap: 7px;
+  padding: 4px 12px 5px 9px; border: 1px solid var(--line2); border-radius: 99px; background: var(--surface); font-size: 14px; line-height: 1.35; }
+ol.chain > li::before { content: counter(ch); font-weight: 700; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+ol.chain a { color: var(--ink); text-decoration: none; font-weight: 550; }
+ol.chain a:hover { color: var(--accent); text-decoration: underline; }
+
+/* Lookup: a reference the reader filters, by words, by a chip a group, or by a line pasted from a
+   build log. The behaviour is lookups() in docs.js, built from the page's own markup; with scripts
+   off the tools are hidden and everything reads in full. Rows are a table.lk's, or .lk-item cards. */
+.lookup .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 4px; }
+.lookup .tools input { flex: 1 1 340px; min-width: 0; font-size: 15px; padding: 8px 12px; border: 1px solid var(--line2); border-radius: 9px; background: var(--raised); color: var(--ink); }
+.lookup .tools input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.lookup .count { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.lookup .chips { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+.lookup .chip { font-size: 12.5px; line-height: 1.5; padding: 2px 10px; border: 1px solid var(--line2); border-radius: 99px; background: var(--surface); color: var(--ink2); cursor: pointer; }
+.lookup .chip:hover { border-color: var(--ink2); color: var(--ink); }
+.lookup .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.lookup .chip .n { margin-left: 5px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lookup .chip[aria-pressed="true"] .n { color: inherit; }
+.lookup .chip.silent { border-style: dashed; border-color: var(--bad); color: var(--bad); }
+.lookup .chip.silent[aria-pressed="true"] { border-style: solid; background: var(--bad-soft); }
+/* Two named rows of chips, for a lookup filtered by two dimensions: span.chips-l names the row of
+   group chips, span.chips-br ends it, span.chips-l.tags names the row of button.chip[data-tag]. */
+.lookup .chips .chips-l { order: -1; align-self: center; min-width: 6.4em; font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.lookup .chips .chips-br { order: 1; flex-basis: 100%; height: 0; }
+.lookup .chips .chips-l.tags { order: 2; }
+.lookup .chips > button.chip[data-tag] { order: 3; }
+@container main (max-width: 520px) { .lookup .chips .chips-l { flex-basis: 100%; } }
+.lookup .found { margin: 8px 0 4px; padding: 8px 14px 9px; border-left: 4px solid var(--accent); border-radius: 8px; background: var(--accent-soft); max-width: 86ch; }
+.lookup .found p { margin: 3px 0; font-size: 14.5px; }
+html:not(.js) .lookup .tools, html:not(.js) .lookup .found { display: none; }
+table.lk { width: 100%; }
+table.lk td { font-size: 14px; }
+table.lk td:first-child { width: 37%; }
+table.lk td:last-child { font-size: 13px; }
+table.lk td:has(> .lv:only-child) { width: 1%; white-space: nowrap; }
+table.lk tr.tg th { padding: 16px 0 5px; color: var(--ink); font-weight: 650; font-size: 11.5px; letter-spacing: .07em; text-transform: uppercase; }
+@container main (max-width: 680px) {
+  table.lk thead { display: none; }
+  table.lk, table.lk tbody, table.lk tr, table.lk td, table.lk th { display: block; width: auto; }
+  table.lk tr:not(.tg) { padding: 7px 0 8px; border-bottom: 1px solid var(--line); }
+  table.lk td { border: 0; padding: 1px 0; min-width: 0; }
+  table.lk td:first-child { width: auto; font-weight: 600; color: var(--ink); }
+  table.lk td:has(> .lv:only-child), table.lk td:last-child { display: inline-block; width: auto; margin: 3px 10px 0 0; vertical-align: middle; }
+  table.lk tr.tg th { border-bottom: 1px solid var(--line2); }
+}
+.lk-item { margin: 8px 0; padding: 10px 14px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.lk-item > :first-child { margin-top: 0; } .lk-item > :last-child { margin-bottom: 0; }
+/* A message that is its own lookup entry: div.msg.lk-item in a div.says of a lookup group. For a page
+   whose reference is its build messages: the messages themselves are filtered, with no index table. */
+.says > .msg.lk-item { margin: 0; padding: 8px 12px 9px; border: 1px solid var(--line); border-left: 4px solid var(--lc); border-radius: 8px; background: var(--surface); }
+.lookup .says { margin: 6px 0 10px; }
+
+/* Gap cards: the entries of an inventory, each with one fixed shape so they can be scanned: a
+   title that states the gap with a level mark, then labelled fields. div.gaps holds them two to
+   a row inside a lookup group; each is article.lk-item.gap > h4 + dl > div > dt + dd. */
+.gaps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(430px, 100%), 1fr)); gap: 10px; margin: 6px 0 4px; }
+.gaps > .lk-item { margin: 0; display: flex; flex-direction: column; gap: 7px; }
+.gap > h4 { margin: 0; font-size: 15px; line-height: 1.38; font-weight: 650; color: var(--ink); }
+.gap > h4 .lv { display: inline; margin-left: 5px; padding: 1px 7px; vertical-align: 1px; }
+.gap > dl { margin: 0; display: grid; gap: 5px; }
+.gap > dl > div { display: grid; grid-template-columns: 6.7em minmax(0, 1fr); gap: 0 10px; }
+.gap dt { font-size: 10.5px; line-height: 1.95; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.gap dd { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink2); max-width: none; }
+.gap dd ul { margin: 2px 0 0; padding-left: 17px; }
+.gap dd li { margin: 2px 0; max-width: none; }
+.lookup > section > h3 { margin: 30px 0 2px; }
+.gaps-about { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
+@container main (max-width: 560px) {
+  .gap > dl > div { grid-template-columns: minmax(0, 1fr); }
+  .gap dt { line-height: 1.5; }
+}
+
+/* Level mark: a message level in a table cell or beside a name, in the colours of .msg's bar.
+   "silent" is what a build cannot report, a trap; "none" (a dash) needs no message. */
+.lv { display: inline-block; font: 700 10.5px/1.7 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; padding: 0 7px; border-radius: 99px; border: 1px solid var(--line2); color: var(--muted); white-space: nowrap; }
+.lv[data-level="error"] { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); }
+.lv[data-level="warn"] { color: var(--warn); border-color: var(--warn); background: var(--warn-soft); }
+.lv[data-level="info"] { color: var(--ok); border-color: var(--ok); background: var(--ok-soft); }
+.lv[data-level="silent"] { color: var(--bad); border-color: var(--bad); border-style: dashed; }
+.lv[data-level="none"] { border-color: transparent; padding: 0 2px; }
+
+/* Fits: what a mod works with and what it stops on, at a glance. Two lists side by side, each item
+   a condition in bold and what follows from it, ticked or crossed in its side's colour.
+   li.less marks a case that runs but gives less. */
+.fits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0 12px; }
+.fits > div { --c: var(--ok); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 10px; background: var(--surface); padding: 9px 14px 5px; }
+.fits > .stops { --c: var(--bad); }
+.fits .fk { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c); }
+.fits ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.fits li { position: relative; margin: 0; padding: 7px 0 7px 21px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.45; color: var(--ink2); max-width: none; }
+.fits li:first-child { border-top: 0; }
+.fits li::before { content: "\2713"; position: absolute; left: 1px; top: 7px; font-weight: 700; color: var(--c); }
+.fits > .stops li::before { content: "\2715"; }
+.fits li.less::before { content: "!"; left: 4px; color: var(--warn); }
+.fits li > strong:first-child { color: var(--ink); }
+@container main (max-width: 640px) { .fits { grid-template-columns: minmax(0, 1fr); } }
+
+/* Two things side by side (who knows what, before and after) */
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0 16px; }
+.pair > div { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 10px 14px; font-size: 14.5px; color: var(--ink2); }
+.pair > div > strong:first-child { display: block; color: var(--ink); margin-bottom: 2px; }
+.pair p { margin: 4px 0; }
+@container main (max-width: 640px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+
+/* Front door */
+.tasks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; margin: 14px 0 8px; }
+.task { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 12px 16px 12px; }
+.task > h3 { margin: 0 0 6px; font-size: 15.5px; }
+.task ol { margin: 0; padding-left: 20px; font-size: 14px; color: var(--ink2); }
+.task li { margin: 3px 0; }
+.task li a { font-weight: 600; }
+
+/* Components page: a live sample beside its markup */
+.demo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin: 12px 0 20px; background: var(--plane); }
+.demo-live { padding: 4px 18px 10px; min-width: 0; }
+.demo-code { min-width: 0; border-left: 1px solid var(--line); background: var(--code); }
+.demo-code pre { margin: 0; border-radius: 0; max-height: 420px; overflow: auto; font-size: 12px; background: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.demo-code .nojs { padding: 12px 14px; color: var(--muted); font-size: 13px; margin: 0; }
+.demo.wide { grid-template-columns: minmax(0, 1fr); }
+.demo.wide .demo-code { border-left: 0; border-top: 1px solid var(--line); }
+@container main (max-width: 820px) { .demo { grid-template-columns: minmax(0, 1fr); } .demo-code { border-left: 0; border-top: 1px solid var(--line); } }
+
+/* ---------- narrow screens ---------- */
+@media (max-width: 900px) {
+  .bar { padding: 0 12px; gap: 8px; }
+  .bar .menu { display: inline-block; }
+  html.js .layout { grid-template-columns: minmax(0, 1fr); }
+  aside.side { display: none; position: fixed; top: 52px; left: 0; right: 0; bottom: 0; height: auto; z-index: 19; border-right: 0; padding: 14px 16px 60px; }
+  aside.side.open { display: block; }
+  main { padding: 20px 16px 60px; }
+  main h1 { font-size: 26px; }
+  main h2 { font-size: 20px; margin-top: 36px; }
+  .lede { font-size: 16.5px; }
+  dl.glance > div, .setting { grid-template-columns: minmax(0, 1fr); }
+  dl.glance.files { grid-template-columns: minmax(0, 1fr); }
+  .setting > .sk { grid-row: auto; }
+  .setting > * { grid-column: 1; }
+  nav.pager { grid-template-columns: minmax(0, 1fr); }
+  nav.pager a.next { grid-column: 1; }
+  .copy { opacity: 1; }
+  pre:has(> .copy) { padding-top: 32px; }
+}
+@media (max-width: 420px) { .brand small { display: none; } }
+
+@media print {
+  .bar, aside.side, nav.pager, .copy, .hash { display: none !important; }
+  .layout { display: block; }
+  main { padding: 0; max-width: none; }
+  details.fold { break-inside: avoid; }
+}

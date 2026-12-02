@@ -92,7 +92,7 @@ DIMENSION_SOURCES: dict[str, dict[str, tuple[str, ...]]] = {
 
 #: The connection suffixes a unitdata column may carry. Mirrors what
 #: build_unit_grid_and_node_columns produces; see
-#: docs/source-workbook-conventions.md.
+#: docs/source-workbook-conventions.html.
 CONNECTION_SUFFIXES: tuple[str, ...] = tuple(
     f"_{put}{index}" for put in ("input", "output") for index in range(1, 6)
 )

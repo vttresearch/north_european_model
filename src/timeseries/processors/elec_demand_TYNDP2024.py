@@ -28,7 +28,7 @@ class elec_demand_TYNDP2024(BaseProcessor):
     and trust it; only the config-shaped questions -- which countries, which
     climate years, which nodes -- are asked every run, where they cost nothing.
 
-    docs/elec-demand-timeseries.md is the documentation and carries the reasoning:
+    docs/elec-demand-timeseries.html is the documentation and carries the reasoning:
     what `twh/year` means, why the source has no leap years, why an output zero is
     an alarm and a source zero is a gap, and what the cache's receipt covers.
 
@@ -47,7 +47,7 @@ class elec_demand_TYNDP2024(BaseProcessor):
     zone_folding : dict, optional
         Country code -> the workbook zones it is made of. Such a country takes the
         sum of its zones' profiles as its shape. See "A country made of several
-        zones" in docs/elec-demand-timeseries.md.
+        zones" in docs/elec-demand-timeseries.html.
 
     `scenario_year` and `exclude_nodes` also arrive in the kwargs and are
     deliberately not read. `scenario_year` has had nothing to choose since
@@ -96,7 +96,7 @@ class elec_demand_TYNDP2024(BaseProcessor):
     #: its SE04 and UK00 sheets carry hours of *negative* demand, which reach
     #: Backbone as free generation into those nodes. Every scenario year takes
     #: the 2030 shape and is scaled to its own `TWh/year` instead -- the trade,
-    #: and what it costs, are in docs/elec-demand-timeseries.md.
+    #: and what it costs, are in docs/elec-demand-timeseries.html.
     PROFILE_WORKBOOK = 'elec_2030_National_Trends.xlsx'
 
     #: The columns the reshaped cache is keyed by. Everything else in it is a
@@ -106,7 +106,7 @@ class elec_demand_TYNDP2024(BaseProcessor):
     #: Countries whose sheet repeats Dec 31 22:00 as 23:00 in every climate year,
     #: and at no other hour. The copy says nothing about 23:00, so it is treated
     #: as one missing hour and interpolated -- see `_interpolate_padded_last_hour`
-    #: and "The last hour of the year" in docs/elec-demand-timeseries.md.
+    #: and "The last hour of the year" in docs/elec-demand-timeseries.html.
     PADDED_LAST_HOUR = ('ES00', 'PL00')
 
     #: Countries the cache is built for -- a hard gate, not a preference. The
@@ -998,7 +998,7 @@ class elec_demand_TYNDP2024(BaseProcessor):
         from 8760 source hours: standard day 60 becomes Feb 29, days 61-365 shift
         to Mar 1 - Dec 30, and day 365 is used a second time for Dec 31. That
         keeps the order chronological. See "The source has no leap years" in
-        docs/elec-demand-timeseries.md.
+        docs/elec-demand-timeseries.html.
 
         Parameters
         ----------
@@ -1074,7 +1074,7 @@ class elec_demand_TYNDP2024(BaseProcessor):
         Scale each country's profile so the *mean* year sums to 1.
 
         Across the whole climate range, not within each year -- see "What
-        TWh/year means" in docs/elec-demand-timeseries.md. How far a year
+        TWh/year means" in docs/elec-demand-timeseries.html. How far a year
         departs from the mean is a property of the weather and of the country, so
         the run measures its own range and prints it rather than this claiming
         one.
@@ -1217,7 +1217,7 @@ class elec_demand_TYNDP2024(BaseProcessor):
         climate year the workbook does not cover, a `twh/year` that is not a
         number -- and every one would otherwise reach GAMS looking like a
         modelled hour of nothing. See the zero hours section of
-        docs/elec-demand-timeseries.md.
+        docs/elec-demand-timeseries.html.
 
         The test is against what will actually be *written*: ProcessorRunner
         rounds to `rounding_precision` after this returns, so a node at 0.4 MWh/h
@@ -1272,7 +1272,7 @@ class elec_demand_TYNDP2024(BaseProcessor):
         Only that second half is worth a line. A demand row is a request, and a
         node it fails to build sits in the model with a balance penalty and
         nothing to serve. A country with no rows at all is the opposite case and
-        says nothing -- see "What a build says" in docs/timeseries.md.
+        says nothing -- see "What a build says" in docs/timeseries.html.
         """
         self.logger.log_status(
             f"Electricity demand built for {len(built_nodes)} node(s).",
@@ -1306,7 +1306,7 @@ class elec_demand_TYNDP2024(BaseProcessor):
         will find a mismatch. It is not one -- the table figure is a
         weather-normalised normal year -- and the two numbers here say so in the
         only way that changes between runs. Why is in
-        docs/elec-demand-timeseries.md, not in the log.
+        docs/elec-demand-timeseries.html, not in the log.
         """
         usable = [n for n in built_nodes if n in df_demands.columns]
         if df_demands.empty or not usable:

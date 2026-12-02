@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electricity demand · North European model docs</title>
+<!-- Edited by hand: the source page of elec_demand_TYNDP2024, which scales ENTSO-E's TYNDP 2024 demand
+     profiles to each node's yearly energy. No config in git runs it; the shipped scenario's demand is
+     elec_demand_TYNDP2026, on tyndp2026-weather-timeseries.html#demand: do not mix the two.
+     The page holds what a person reads: the scaling and what a row's two cells mean, where the source
+     falls short and what the build does, the workbook and its zones, the spec a config adds, the trap,
+     and what the log leaves out. The code holds the rest, every message and check included; "Where it
+     is defined" is the index into it.
+     src/timeseries/processors/elec_demand_TYNDP2024.py cites the page for its reasoning (what twh/year
+     means, the missing leap years, why an output zero is an alarm and a source zero a gap, what the
+     cache's receipt covers, the trade of reading the 2030 workbook for every year) and quotes these
+     titles, so keep their words: "What `TWh/year` means", "A country made of several zones", "The
+     source has no leap years", "The last hour of the year", and "Zero hours" ("the zero hours
+     section"). Its _report_climate_spread says why a year misses its row is here, not in the log:
+     #what-twhyear-means and the healthy build in #what-a-build-says. test_elec_demand.py says the page
+     states that the 8760 divisor and DH_demand_fromTemperature's move together (#why-constant_share-is-blank).
+     identified-gaps.html links #only-the-2030-workbook-is-used (with the hours measured) and
+     #which-countries-and-which-climate-years (CZ00); CHANGELOG.md links #the-last-hour-of-the-year.
+     Keep in step:
+     - The figure is the FI00 column of the 2030 workbook's cache (src_files/timeseries/
+       elec_2030_National_Trends.parquet, from the workbook of 282,135,979 bytes in Demand-Profiles.zip),
+       1982-2016 laid out as the processor lays it out (a leap year's last day twice), normalised over the
+       35 years, as a node of 80 TWh/year with Constant_share 0.2: both values made up. The week is 22 to
+       28 January 1999. Main chart: x = 64 + 3 x the hour of the week, y = 250 - 14 x GW; the grey band
+       is B = 1,826.5 MW. Inset: one bar a year 1982-2016, y = 150 - 20 x (TWh - 80). Renumber the
+       figure's circles and its key together.
+     - Measured 2026-11-27 on the two caches' receipts and values, and on the 2040 workbook's IE00, CZ00
+       and southern Italian sheets: the zone and year table, CZ00's refusal, the spread 95.5-106.9 %,
+       FI00 97.3-103.4 %, the lowest hour 22 % (UK00), the leap day 0.282 % (FI00 2016), the ES00 and
+       PL00 last hour (10 %, 6 %, 14 %, twice), the 2040 negative hours (SE04 168 a year and -57 % of
+       its mean hour, UK00 36, DKW1 4 in 35 years). Remeasure if the workbook changes.
+     - #what-a-build-says and #zero-hours quote elec_demand_TYNDP2024.py and the runner
+       (timeseries_processor.py): grep each quoted line again when either changes.
+     Shared looks and behaviour, and the list of pages: assets/docs.css and assets/docs.js. -->
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-toc-depth="3">
+<header class="bar"><a class="brand" href="index.html">North European model <small>docs</small></a>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+<button class="theme" id="theme" type="button">Theme</button></header>
+<div class="layout">
+<aside class="side" id="side"><div class="search"><input id="q" type="search" placeholder="Search this page and the page list" aria-label="Search this page and the page list" autocomplete="off"><div class="qc" id="qc"></div></div>
+<nav class="nav" id="nav" aria-label="Pages"></nav></aside>
+<main id="main">
+<header class="page-head"><p class="crumb" id="crumb"><a href="index.html">Docs</a></p>
+<h1>Electricity demand</h1>
+<p class="lede">Hourly electricity demand for each node from ENTSO-E's TYNDP 2024 demand profiles: <strong>the profile gives the hours, the node's row of <code>demanddata</code> gives the energy</strong>, so the node's mean climate year carries its <code>TWh/year</code> and each year's weather moves it up or down. No config in git runs this processor; the shipped scenario's demand is <a href="tyndp2026-weather-timeseries.html#demand">TYNDP 2026's own</a>. It serves a scenario of your own built on the TYNDP 2024 profiles, whose workbook you download by hand.</p>
+<dl class="strip" id="one-minute-summary">
+<div><dt>Processor</dt><dd><code>elec_demand_TYNDP2024</code> <span class="badge param">ts_influx</span><br>on the spec's <code>demand_grid</code>, a node a row of <code>demanddata</code></dd></div>
+<div><dt>Reads</dt><dd><code>elec_2030_National_Trends.xlsx</code>, a sheet a zone and a column a climate year; the energy from <code>TWh/year</code> and <code>Constant_share</code></dd></div>
+<div><dt>Data in git</dt><dd>the processor <span class="badge ok">in git</span><br>the workbook <span class="badge warn">downloaded</span> <a href="#getting-the-workbook">how</a>, and its cache is written beside it</dd></div>
+<div><dt>Weather years</dt><dd>1982 to 2016 in each of the 31 zones it reads: <a href="#which-countries-and-which-climate-years">ragged after 2016</a></dd></div>
+<div><dt>Shipped config</dt><dd><span class="badge warn">not shipped</span> no config in git runs it: <code>config_NT2026.ini</code> reads <code>elec_demand_TYNDP2026</code></dd></div>
+<div><dt>A zero means</dt><dd>a fault: electricity demand does not stop, and the build says so of every node with an hour of zero. <a href="#zero-hours">Zero hours</a></dd></div>
+</dl>
+</header>
+
+<section id="abstract" class="abstract">
+<div class="anatomy under">
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 760 304" style="--min:660px; --max:880px" role="img" aria-label="One week of Finland's electricity demand profile from TYNDP 2024's 2030 workbook, 22 to 28 January 1999, as a node of 80 terawatt hours a year with a constant share of 0.2 would get it, in GW; both values are made up. A grey band at the bottom is the constant share, 1,827 MW in every hour. On it a blue area, the shaped share, follows the profile: daily peaks rising from 10.4 to 12.4 GW over the week and night troughs from 8.9 to 11.8 GW. At the right, 35 small bars give the same node's energy in each climate year from 1982 to 2016 against a dashed line at 80 terawatt hours, their mean: from 78.3 in 1989 to 82.2 in 2010, with 1999 close to the line. Each numbered circle leads to a part of the key.">
+<text class="dg-h" x="64" y="14">FI00 · GW</text>
+<text class="dg-a dg-end" x="568" y="14">made up: TWh/year 80, Constant_share 0.2</text>
+
+<line class="dg-tick" x1="64" y1="194" x2="568" y2="194"/>
+<line class="dg-tick" x1="64" y1="138" x2="568" y2="138"/>
+<line class="dg-tick" x1="64" y1="82" x2="568" y2="82"/>
+<text class="dg-a dg-end" x="56" y="253.5">0</text>
+<text class="dg-a dg-end" x="56" y="197.5">4</text>
+<text class="dg-a dg-end" x="56" y="141.5">8</text>
+<text class="dg-a dg-end" x="56" y="85.5">12</text>
+
+<path class="dg-band" d="M64.0 125.5 H67.0 V125.8 H70.0 V124.5 H73.0 V120.8 H76.0 V113.6 H79.0 V109.4 H82.0 V107.4 H85.0 V108.2 H88.0 V108.3 H91.0 V108.1 H94.0 V108.0 H97.0 V108.4 H100.0 V108.6 H103.0 V108.3 H106.0 V106.5 H109.0 V105.3 H112.0 V105.4 H115.0 V105.1 H118.0 V107.1 H121.0 V110.9 H124.0 V109.9 H127.0 V112.2 H130.0 V115.3 H133.0 V118.0 H136.0 V119.8 H139.0 V120.4 H142.0 V119.4 H145.0 V116.1 H148.0 V109.5 H151.0 V105.7 H154.0 V103.9 H157.0 V104.7 H160.0 V101.9 H163.0 V102.0 H166.0 V102.0 H169.0 V102.5 H172.0 V102.6 H175.0 V102.1 H178.0 V99.7 H181.0 V98.2 H184.0 V98.4 H187.0 V98.4 H190.0 V100.1 H193.0 V104.5 H196.0 V103.8 H199.0 V106.1 H202.0 V109.2 H205.0 V111.6 H208.0 V112.7 H211.0 V113.0 H214.0 V110.7 H217.0 V107.0 H220.0 V100.0 H223.0 V95.6 H226.0 V93.7 H229.0 V94.7 H232.0 V94.5 H235.0 V94.8 H238.0 V95.1 H241.0 V95.7 H244.0 V96.0 H247.0 V95.8 H250.0 V93.4 H253.0 V91.8 H256.0 V91.6 H259.0 V91.7 H262.0 V93.9 H265.0 V98.2 H268.0 V97.7 H271.0 V99.6 H274.0 V103.3 H277.0 V105.4 H280.0 V106.6 H283.0 V106.8 H286.0 V105.6 H289.0 V102.3 H292.0 V95.5 H295.0 V92.2 H298.0 V90.5 H301.0 V91.6 H304.0 V91.5 H307.0 V91.6 H310.0 V92.2 H313.0 V93.0 H316.0 V93.4 H319.0 V93.4 H322.0 V91.5 H325.0 V90.1 H328.0 V90.2 H331.0 V90.2 H334.0 V91.8 H337.0 V95.8 H340.0 V94.9 H343.0 V96.7 H346.0 V98.8 H349.0 V100.7 H352.0 V100.8 H355.0 V100.7 H358.0 V98.0 H361.0 V94.1 H364.0 V87.4 H367.0 V83.7 H370.0 V81.9 H373.0 V83.0 H376.0 V82.3 H379.0 V83.2 H382.0 V84.4 H385.0 V86.0 H388.0 V87.1 H391.0 V87.6 H394.0 V85.1 H397.0 V83.6 H400.0 V83.9 H403.0 V83.9 H406.0 V85.5 H409.0 V89.0 H412.0 V87.5 H415.0 V89.0 H418.0 V91.7 H421.0 V93.6 H424.0 V93.3 H427.0 V93.6 H430.0 V92.5 H433.0 V92.3 H436.0 V89.4 H439.0 V87.7 H442.0 V85.0 H445.0 V84.5 H448.0 V83.6 H451.0 V84.0 H454.0 V85.4 H457.0 V86.7 H460.0 V87.4 H463.0 V87.0 H466.0 V82.6 H469.0 V79.5 H472.0 V79.0 H475.0 V79.1 H478.0 V80.2 H481.0 V83.0 H484.0 V80.8 H487.0 V81.4 H490.0 V83.7 H493.0 V85.3 H496.0 V85.4 H499.0 V85.2 H502.0 V84.8 H505.0 V85.0 H508.0 V83.9 H511.0 V84.2 H514.0 V81.9 H517.0 V81.0 H520.0 V79.9 H523.0 V79.8 H526.0 V82.1 H529.0 V83.6 H532.0 V84.6 H535.0 V84.5 H538.0 V80.9 H541.0 V78.1 H544.0 V77.4 H547.0 V76.7 H550.0 V77.1 H553.0 V79.7 H556.0 V78.0 H559.0 V78.7 H562.0 V81.4 H565.0 V82.8 H568.0 V224.4 H64.0 Z"/>
+<rect class="dg-kept" x="64" y="224.4" width="504" height="25.6"/>
+<path class="dg-l-hi" d="M64.0 125.5 H67.0 V125.8 H70.0 V124.5 H73.0 V120.8 H76.0 V113.6 H79.0 V109.4 H82.0 V107.4 H85.0 V108.2 H88.0 V108.3 H91.0 V108.1 H94.0 V108.0 H97.0 V108.4 H100.0 V108.6 H103.0 V108.3 H106.0 V106.5 H109.0 V105.3 H112.0 V105.4 H115.0 V105.1 H118.0 V107.1 H121.0 V110.9 H124.0 V109.9 H127.0 V112.2 H130.0 V115.3 H133.0 V118.0 H136.0 V119.8 H139.0 V120.4 H142.0 V119.4 H145.0 V116.1 H148.0 V109.5 H151.0 V105.7 H154.0 V103.9 H157.0 V104.7 H160.0 V101.9 H163.0 V102.0 H166.0 V102.0 H169.0 V102.5 H172.0 V102.6 H175.0 V102.1 H178.0 V99.7 H181.0 V98.2 H184.0 V98.4 H187.0 V98.4 H190.0 V100.1 H193.0 V104.5 H196.0 V103.8 H199.0 V106.1 H202.0 V109.2 H205.0 V111.6 H208.0 V112.7 H211.0 V113.0 H214.0 V110.7 H217.0 V107.0 H220.0 V100.0 H223.0 V95.6 H226.0 V93.7 H229.0 V94.7 H232.0 V94.5 H235.0 V94.8 H238.0 V95.1 H241.0 V95.7 H244.0 V96.0 H247.0 V95.8 H250.0 V93.4 H253.0 V91.8 H256.0 V91.6 H259.0 V91.7 H262.0 V93.9 H265.0 V98.2 H268.0 V97.7 H271.0 V99.6 H274.0 V103.3 H277.0 V105.4 H280.0 V106.6 H283.0 V106.8 H286.0 V105.6 H289.0 V102.3 H292.0 V95.5 H295.0 V92.2 H298.0 V90.5 H301.0 V91.6 H304.0 V91.5 H307.0 V91.6 H310.0 V92.2 H313.0 V93.0 H316.0 V93.4 H319.0 V93.4 H322.0 V91.5 H325.0 V90.1 H328.0 V90.2 H331.0 V90.2 H334.0 V91.8 H337.0 V95.8 H340.0 V94.9 H343.0 V96.7 H346.0 V98.8 H349.0 V100.7 H352.0 V100.8 H355.0 V100.7 H358.0 V98.0 H361.0 V94.1 H364.0 V87.4 H367.0 V83.7 H370.0 V81.9 H373.0 V83.0 H376.0 V82.3 H379.0 V83.2 H382.0 V84.4 H385.0 V86.0 H388.0 V87.1 H391.0 V87.6 H394.0 V85.1 H397.0 V83.6 H400.0 V83.9 H403.0 V83.9 H406.0 V85.5 H409.0 V89.0 H412.0 V87.5 H415.0 V89.0 H418.0 V91.7 H421.0 V93.6 H424.0 V93.3 H427.0 V93.6 H430.0 V92.5 H433.0 V92.3 H436.0 V89.4 H439.0 V87.7 H442.0 V85.0 H445.0 V84.5 H448.0 V83.6 H451.0 V84.0 H454.0 V85.4 H457.0 V86.7 H460.0 V87.4 H463.0 V87.0 H466.0 V82.6 H469.0 V79.5 H472.0 V79.0 H475.0 V79.1 H478.0 V80.2 H481.0 V83.0 H484.0 V80.8 H487.0 V81.4 H490.0 V83.7 H493.0 V85.3 H496.0 V85.4 H499.0 V85.2 H502.0 V84.8 H505.0 V85.0 H508.0 V83.9 H511.0 V84.2 H514.0 V81.9 H517.0 V81.0 H520.0 V79.9 H523.0 V79.8 H526.0 V82.1 H529.0 V83.6 H532.0 V84.6 H535.0 V84.5 H538.0 V80.9 H541.0 V78.1 H544.0 V77.4 H547.0 V76.7 H550.0 V77.1 H553.0 V79.7 H556.0 V78.0 H559.0 V78.7 H562.0 V81.4 H565.0 V82.8 H568.0"/>
+<line class="dg-axis" x1="64" y1="250" x2="568" y2="250"/>
+
+<a href="#which-countries-and-which-climate-years"><text class="dg-a" x="72" y="70">TYNDP 2024's hours: Finland, 22 to 28 January 1999</text>
+<g class="dg-badge"><circle cx="366" cy="66" r="9"/><text x="366" y="69.5">1</text></g></a>
+<a href="#the-calculation"><text class="dg-s" x="72" y="208">shaped share: 0.8 × 80 TWh, in the profile's hours</text>
+<g class="dg-badge"><circle cx="382" cy="204" r="9"/><text x="382" y="207.5">2</text></g></a>
+<a href="#why-constant_share-is-blank"><text class="dg-s" x="72" y="241">constant share: 0.2 × 80 TWh ÷ 8760 = 1,827 MW, every hour</text>
+<g class="dg-badge"><circle cx="424" cy="237" r="9"/><text x="424" y="240.5">3</text></g></a>
+
+<line class="dg-tick" x1="64" y1="250" x2="64" y2="256"/><line class="dg-tick" x1="136" y1="250" x2="136" y2="256"/><line class="dg-tick" x1="208" y1="250" x2="208" y2="256"/><line class="dg-tick" x1="280" y1="250" x2="280" y2="256"/><line class="dg-tick" x1="352" y1="250" x2="352" y2="256"/><line class="dg-tick" x1="424" y1="250" x2="424" y2="256"/><line class="dg-tick" x1="496" y1="250" x2="496" y2="256"/><line class="dg-tick" x1="568" y1="250" x2="568" y2="256"/>
+<text class="dg-a dg-mid" x="100" y="270">22 Jan</text><text class="dg-a dg-mid" x="172" y="270">23 Jan</text><text class="dg-a dg-mid" x="244" y="270">24 Jan</text><text class="dg-a dg-mid" x="316" y="270">25 Jan</text><text class="dg-a dg-mid" x="388" y="270">26 Jan</text><text class="dg-a dg-mid" x="460" y="270">27 Jan</text><text class="dg-a dg-mid" x="532" y="270">28 Jan</text>
+
+<text class="dg-h" x="600" y="14">A YEAR · TWh</text>
+<a href="#what-twhyear-means"><g class="dg-badge"><circle cx="700" cy="10" r="9"/><text x="700" y="13.5">4</text></g></a>
+<rect class="dg-band" x="600.5" y="150.0" width="3.0" height="8.6"/><rect class="dg-band" x="604.3" y="150.0" width="3.0" height="9.8"/><rect class="dg-band" x="608.2" y="150.0" width="3.0" height="10.9"/><rect class="dg-band" x="612.1" y="106.5" width="3.0" height="43.5"/><rect class="dg-band" x="616.0" y="138.9" width="3.0" height="11.1"/><rect class="dg-band" x="619.9" y="114.7" width="3.0" height="35.3"/><rect class="dg-band" x="623.8" y="142.4" width="3.0" height="7.6"/><rect class="dg-band" x="627.7" y="150.0" width="3.0" height="34.6"/><rect class="dg-band" x="631.5" y="150.0" width="3.0" height="26.0"/><rect class="dg-band" x="635.4" y="150.0" width="3.0" height="14.2"/><rect class="dg-band" x="639.3" y="150.0" width="3.0" height="9.5"/><rect class="dg-band" x="643.2" y="150.0" width="3.0" height="5.6"/><rect class="dg-band" x="647.1" y="145.5" width="3.0" height="4.5"/><rect class="dg-band" x="651.0" y="150.0" width="3.0" height="5.3"/><rect class="dg-band" x="654.9" y="135.5" width="3.0" height="14.5"/><rect class="dg-band" x="658.7" y="149.1" width="3.0" height="0.9"/><rect class="dg-band" x="662.6" y="142.4" width="3.0" height="7.6"/><rect class="dg-band" x="666.5" y="150.0" width="3.0" height="0.6"/><rect class="dg-band" x="670.4" y="150.0" width="3.0" height="20.9"/><rect class="dg-band" x="674.3" y="141.3" width="3.0" height="8.7"/><rect class="dg-band" x="678.2" y="141.0" width="3.0" height="9.0"/><rect class="dg-band" x="682.1" y="143.2" width="3.0" height="6.8"/><rect class="dg-band" x="685.9" y="147.7" width="3.0" height="2.3"/><rect class="dg-band" x="689.8" y="150.0" width="3.0" height="4.2"/><rect class="dg-band" x="693.7" y="148.5" width="3.0" height="1.5"/><rect class="dg-band" x="697.6" y="150.0" width="3.0" height="9.5"/><rect class="dg-band" x="701.5" y="150.0" width="3.0" height="21.7"/><rect class="dg-band" x="705.4" y="144.2" width="3.0" height="5.8"/><rect class="dg-band" x="709.2" y="106.2" width="3.0" height="43.8"/><rect class="dg-band" x="713.1" y="150.0" width="3.0" height="2.9"/><rect class="dg-band" x="717.0" y="129.6" width="3.0" height="20.4"/><rect class="dg-band" x="720.9" y="150.0" width="3.0" height="1.1"/><rect class="dg-band" x="724.8" y="150.0" width="3.0" height="11.6"/><rect class="dg-band" x="728.7" y="150.0" width="3.0" height="26.7"/><rect class="dg-band" x="732.6" y="142.2" width="3.0" height="7.8"/>
+<line class="dg-l-off" x1="600" y1="150" x2="736" y2="150"/>
+<text class="dg-a dg-end" x="594" y="153.5">80</text>
+<text class="dg-a dg-end" x="736" y="100">82.2, 2010</text>
+<text class="dg-a dg-mid" x="629" y="198">78.3, 1989</text>
+<line class="dg-leader" x1="668" y1="153" x2="668" y2="205"/>
+<text class="dg-a" x="600" y="216">1982</text><text class="dg-a-hi dg-mid" x="668" y="216">1999</text><text class="dg-a dg-end" x="736" y="216">2016</text>
+<text class="dg-s" x="600" y="236">dashed: TWh/year,</text>
+<text class="dg-s" x="600" y="250">the 35 years' mean</text>
+
+<a href="#only-the-2030-workbook-is-used"><g class="dg-badge"><circle cx="73" cy="291" r="9"/><text x="73" y="294.5">5</text></g>
+<text class="dg-a" x="88" y="295">the 2030 workbook's hours, whatever the scenario year: a build of 2040 gets them too</text></a>
+</svg></div>
+<figcaption>Finland's profile from TYNDP 2024's 2030 workbook, 22 to 28 January 1999, as a node of 80 TWh a year with a constant share of 0.2 would get it, in GW: grey is the constant share, blue the shaped share on top of it. The two values are made up; the hours are the workbook's. The build writes the total as negative <code>ts_influx</code>. Right: the same node's energy in each climate year from 1982 to 2016, with 1999 marked. Each number leads to its part.</figcaption></figure>
+<ol class="key">
+<li><a href="#which-countries-and-which-climate-years">The hours are TYNDP 2024's</a>: one sheet a zone of <code>elec_2030_National_Trends.xlsx</code> and one column a climate year, 8,760 hours each. Here Finland's 1999, which a build writes under its climate year 1999.</li>
+<li><a href="#the-calculation">The shaped share follows the profile</a>: <code>TWh/year × (1 − Constant_share)</code> a year, spread over the hours as the profile is, once the profile is scaled so that its mean climate year sums to one.</li>
+<li><a href="#why-constant_share-is-blank">The constant share is the same in every hour</a>: <code>TWh/year × Constant_share ÷ 8760</code>. Leave <code>Constant_share</code> empty, as a row usually does, and the profile carries the whole demand.</li>
+<li><a href="#what-twhyear-means"><code>TWh/year</code> is the mean of the climate years</a>: each year carries what its weather gives. With these values Finland's 35 years lie from 78.3 to 82.2 TWh.</li>
+<li><a href="#only-the-2030-workbook-is-used">Every scenario year reads the 2030 profiles</a>: a build of 2040 gets these hours, scaled to its own <code>TWh/year</code>.</li>
+</ol>
+</div>
+</section>
+
+<p class="group-h" data-toc="The series"><b>The series</b> · what a node gets, and where the source falls short</p>
+
+<section id="the-calculation"><h2>From a profile to a node's demand</h2>
+<p>The build takes a zone's profile over every climate year of the run, scales it so that its mean year sums to one, and gives each node of the zone <strong>two shares of its energy: one that follows the profile and one that is the same in every hour.</strong></p>
+<pre><code>demand(t) = A × profile(t) + B
+A = TWh/year × 10^6 × (1 − Constant_share)    the shaped share, MWh in the mean year
+B = TWh/year × 10^6 × Constant_share ÷ 8760   the constant share, MW in every hour</code></pre>
+<ol class="flow">
+<li><span class="fk">Read</span><a class="ft" href="#the-parquet-cache">A zone's profile</a><p>Its column for every climate year of the run, from the cache of the workbook.</p></li>
+<li><span class="fk">Scale</span><b>Mean year = 1</b><p>Across the run's climate years together, not year by year.</p></li>
+<li class="hi"><span class="fk">Size</span><a class="ft" href="#what-twhyear-means">A × profile + B</a><p>For each node of the zone, from its own row of <code>demanddata</code>.</p></li>
+<li><span class="fk">Write</span><b>Negative, as demand</b><p>Rounded by the runner to the spec's <code>rounding_precision</code>.</p><code class="out">ts_influx_elec_&lt;year&gt;.gdx</code></li>
+</ol>
+<ul>
+<li><strong>Several nodes of one zone share its profile</strong>, each with its own <code>TWh/year</code> and <code>Constant_share</code>: two rows for <code>FI00</code> give two nodes of the same shape.</li>
+<li><strong>An example, with the figure's made-up values.</strong> A node of 80 TWh a year with a <code>Constant_share</code> of 0.2 has A = 64,000,000 MWh and B = 16,000,000 ÷ 8,760 = 1,826.5 MW. In the week drawn above its demand runs from 8.9 to 12.4 GW, 1.8 GW of it flat.</li>
+</ul>
+<details class="fold"><summary>The exact rule</summary>
+<p>For each zone, take its value in every hour of the run's climate years, laid out on the calendar (<a href="#the-source-has-no-leap-years">the source has no leap years</a>). Divide each by the sum of them all and multiply by the number of climate years: that is <code>profile(t)</code>, which sums to one in the mean year. Each node writes <code>−(A × profile(t) + B)</code> in MW, and the runner rounds it to <code>rounding_precision</code>. Over the run, the shaped share carries exactly A in the mean year, and the constant share B in every hour.</p>
+</details>
+
+<section id="why-constant_share-is-blank" data-cited="tests/unit/timeseries/processors/test_elec_demand.py"><h3>When to set <code>Constant_share</code></h3>
+<p><strong>Leave it empty unless the node has a load the profile does not know.</strong> <code>Constant_share</code> is a cell of the node's <code>demanddata</code> row. A TYNDP 2024 profile is a projection of the zone's whole demand, so it already holds whatever part of it is flat; a constant share moves energy from the profile's hours to every hour alike.</p>
+<p>The case for one is a load the projection leaves out that runs the same in every hour. A made-up example: a zone of 80 TWh a year that adds 5 TWh of datacentres writes <code>TWh/year</code> 85 and <code>Constant_share</code> 5/85, about 0.0588. The profile then carries 80 TWh and the flat share 5. An empty cell counts as 0; a value outside 0 to 1 costs the node its demand, and the build names it.</p>
+<p><strong>The divisor is 8760 in every year.</strong> B is a constant in MW, so a leap year carries a day of it more than an ordinary one. <code>DH_demand_fromTemperature</code> divides by the same number, and a test holds the two equal: they change together or not at all.</p>
+</section>
+
+<section id="what-twhyear-means" data-cited="src/timeseries/processors/elec_demand_TYNDP2024.py"><h3>What <code>TWh/year</code> means</h3>
+<p><strong>A normal year's demand, not any one climate year's</strong>, and the mean is over the climate years the build runs: the config's <a href="timeseries.html#set-climate-data"><code>climate_data</code></a>, a global setting in <code>src_files/config_*.ini</code>. The build scales the profile so that the mean of those years carries <code>TWh/year</code>, and each year carries what its weather gives the profile: a cold year more, a mild one less. That variation is what running many climate years is for; scaling every year to the same total would remove it. A build of one ordinary year gives that year its <code>TWh/year</code> exactly.</p>
+<p><strong>How far a year strays is the profile's.</strong> Measured on the 2030 workbook over 1982 to 2016 with <code>Constant_share</code> empty, a zone's year lies from 95.5 % to 106.9 % of its <code>TWh/year</code>, both of them NOS0's; Finland's runs from 97.3 % to 103.4 %. A constant share narrows the spread in proportion: one of 0.2 leaves four fifths of it.</p>
+</section>
+</section>
+
+<section id="where-the-source-falls-short"><h2>Where the source falls short</h2>
+<p>Three things in the workbook are not what a model year needs, and the build makes up for each. The first is the one to know before a build of 2040; the other two repair a day and an hour.</p>
+
+<section id="only-the-2030-workbook-is-used" data-cited="src/timeseries/processors/elec_demand_TYNDP2024.py, CHANGELOG.md, docs/identified-gaps.html"><h3>Every scenario year reads the 2030 profiles</h3>
+<p><strong>A build of 2040 writes 2030's hours scaled to the 2040 rows' <code>TWh/year</code></strong>: 2040's energy on 2030's shapes. The processor names the workbook it reads, and the config's <code>scenario_years</code> chooses only the rows of <code>demanddata</code>.</p>
+<p><strong><code>elec_2040_National_Trends.xlsx</code> is not read, because three of its zones go below zero</strong>, which no zone of the 2030 workbook does. Measured over 1982 to 2016 on the 32 zones the build would read: SE04 is below zero in 168 hours of an average year, at its lowest by 57 % of its mean hour; UK00 in 36 hours a year; DKW1 in 4 hours in 35 years. A demand below zero is written as a positive <code>ts_influx</code>, which Backbone reads as electricity put into the node for nothing.</p>
+<ul class="rules trap">
+<li id="trap-2040"><strong>A 2040 build on 2030's hours</strong><p class="looks"><b>Looks like</b> any 2040 build: no line says the hours are 2030's.</p><p>What TYNDP projects to change in the shape of demand between the two years, where new loads fall in the day and the year, is not in it.</p><p class="by"><span class="badge warn">yours</span> whether the 2040 shapes can be used is an open question: <a href="identified-gaps.html#the-2040-demand-profiles-go-below-zero">identified gaps</a>.</p></li>
+</ul>
+</section>
+
+<section id="the-source-has-no-leap-years" data-cited="src/timeseries/processors/elec_demand_TYNDP2024.py, docs/dh-demand-timeseries.html"><h3>The source has no leap years</h3>
+<p><strong>Every sheet is a 365-day calendar of 8,760 hours</strong>, in every climate year, so a leap year's 8,784 hours are built from its 8,760:</p>
+<ul>
+<li>the sheet's day 60, its 1 March, becomes 29 February;</li>
+<li>its days 61 to 365 become 1 March to 30 December;</li>
+<li>its day 365 is used twice, also filling 31 December.</li>
+</ul>
+<p>So the days keep their order, and a leap year carries a day of late December more than its source year holds: 0.282 % more energy, measured on Finland's 2016.</p>
+</section>
+
+<section id="the-last-hour-of-the-year" data-cited="src/timeseries/processors/elec_demand_TYNDP2024.py, CHANGELOG.md"><h3>The last hour of the year</h3>
+<p><strong>ES00 and PL00 repeat 31 December 22:00 as 23:00</strong> in every climate year of the workbook, and at no other hour. On any other day that hour falls: by a median 10 % for ES00 and 6 % for PL00. Left as it is, the evening's fall lands on the year change: ES00 would drop by a median 14 % of its mean hour from 23:00 to the next climate year's first hour, twice the largest fall it takes at an ordinary midnight.</p>
+<p><strong>The build takes the copy as a missing hour</strong> and writes the mean of its neighbours, 22:00 and the next climate year's 1 January 00:00, so the one step becomes two, each about the size of an ordinary late-evening hour. Nothing on the Backbone side smooths a year change, and a window that does not start on 1 January meets it in its middle (<a href="timeseries.html#climate-years-and-the-window">climate years and the window</a>), so the repair is made here. Only a copy is replaced, so a workbook that fills the hour properly is left as it is. The last year the workbook has for a zone keeps its copy, since no year follows it: for ES00, 2016.</p>
+</section>
+</section>
+
+<p class="group-h" data-toc="Building it"><b>Building it</b> · the workbook, its zones, the spec</p>
+
+<section id="getting-the-workbook"><h2>The workbook and its cache</h2>
+<p><strong>ENTSO-E's TYNDP 2024 scenario package has National Trends' hourly demand profiles for 2030 and 2040</strong>, in <code>Demand-Profiles.zip</code>. README's <a href="../README.md#downloading-required-time-series-files">Downloading required time series files</a> says which two files to take from it and what to name them. They are 282 and 275 MB, not in git, and not covered by this repository's licence: ENTSO-E's terms apply (<a class="ref" href="../ATTRIBUTION.md"><code>ATTRIBUTION.md</code></a>).</p>
+<ul class="tree">
+<li><code>src_files/timeseries/</code>
+<ul>
+<li><code>elec_2030_National_Trends.xlsx</code><span class="c">the profiles, downloaded</span></li>
+<li><code>elec_2030_National_Trends.parquet</code><span class="c">the cache, written by the first build that reads the workbook</span></li>
+<li><code>elec_2040_National_Trends.xlsx</code><span class="c">downloaded with it, and not read</span></li>
+</ul></li>
+</ul>
+<p>A spec reads the workbook from <code>src_files/timeseries/</code>, or from a folder inside it that the spec names as <code>input_sub_folder</code>, per spec in <code>timeseries_specs</code>; the cache is written beside the workbook.</p>
+<p id="the-parquet-cache"><strong>The workbook is read once.</strong> The first build that needs it reads the sheet of every zone the build may use, which takes a minute or so, proves each sheet's layout and years, and writes the profiles into a parquet file. Its receipt, in the file's own metadata, records what was proved: the workbook's name, size and modification time, each sheet left out and why, and each zone's climate years. Later builds read the cache and trust the receipt, and one cache serves every config.</p>
+<p><strong>A replaced workbook is enough</strong>: the next build reruns the spec and rebuilds the cache. The cache is also rebuilt when a zone is added to <code>ALLOWED_COUNTRIES</code>, when the processor's file is edited, and when the cache file is deleted. A cache without its workbook is trusted on its receipt, and the build says so; with neither, the spec builds no demand, and the build says where to download the workbook.</p>
+</section>
+
+<section id="which-countries-and-which-climate-years" data-cited="docs/identified-gaps.html"><h2>Which zones and which climate years</h2>
+<p><strong>The workbook has a sheet for each of TYNDP 2024's 63 zones, and the build reads the 32 that <code>ALLOWED_COUNTRIES</code> names</strong>, a list on the processor of the zones that have been checked by hand. Each sheet has one column a climate year, 8,760 hours each. Measured on the 2030 workbook as ENTSO-E serves it:</p>
+<div class="tw"><table class="kv"><thead><tr><th>Climate years</th><th>Zones</th></tr></thead><tbody>
+<tr><td>1982 to 2019</td><td>BE00, CH00, DE00, DKE1, DKW1, EE00, FI00, IE00, ITCA, ITCN, ITCS, ITN1, ITS1, ITSA, ITSI, LT00, LV00, NL00, NOM1, NON1, NOS0, PL00, PT00, UK00</td></tr>
+<tr><td>1982 to 2016</td><td>AT00, ES00, FR00; and SE01, SE02, SE03, SE04, whose columns for 2017 to 2019 are there and empty</td></tr>
+<tr><td>none</td><td>CZ00: its sheet numbers its months 1 to 12 where the others have 0 to 11, so the build refuses the sheet and records why</td></tr>
+</tbody></table></div>
+<p><strong>A config's climate years run from 1982 to 2016</strong>, the only years the config reader takes, and every zone the build reads holds all of them, so the zones that stop at 2016 cost a build nothing: coverage is judged only against what a run asks for.</p>
+<p><strong>To read another zone of the workbook, add it to <code>ALLOWED_COUNTRIES</code></strong> in <a class="ref" href="../src/timeseries/processors/elec_demand_TYNDP2024.py"><code>elec_demand_TYNDP2024.py</code></a>; the next build reads the workbook again, once. A zone not on the list gets no demand, and the build names its nodes.</p>
+
+<section id="a-country-made-of-several-zones" data-cited="src/timeseries/processors/elec_demand_TYNDP2024.py"><h3>A country made of several zones</h3>
+<p><strong>A model zone that the workbook splits takes the sum of its zones' profiles as its shape</strong>, so each weighs in by its own demand; the energy is still the <code>TWh/year</code> of the model zone's own rows. The spec's <code>zone_folding</code> names the zones as a list, since this source sums and reads no weights (<a href="timeseries.html#a-model-zone-made-of-several-source-zones">a model zone made of several source zones</a>):</p>
+<pre><code>'zone_folding': {'ITS0': ['ITCS', 'ITS1', 'ITCA', 'ITSI', 'ITSA']},</code></pre>
+<p>Every zone named must be one the build reads. One without a usable profile is named in a warning, and the others carry the shape; with none usable, the model zone's nodes get no demand.</p>
+</section>
+</section>
+
+<section id="the-spec"><h2>Adding it to a config</h2>
+<p><strong>No config in git runs this processor.</strong> A config of your own adds one entry to <code>timeseries_specs</code>, in the shape of the demand specs of <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a>, whose comment block above <code>timeseries_specs</code> says what each key does:</p>
+<pre><code>'electricity demand': {
+    'processor_name': 'elec_demand_TYNDP2024',
+    'bb_parameter': 'ts_influx',
+    'bb_parameter_dimensions': ['grid', 'node', 'f', 't'],
+    'demand_grid': 'elec',
+    'gdx_name_suffix': 'elec',
+    },</code></pre>
+<p>The rows come from the workbooks the config lists as <code>demanddata_files</code>: one node a row of the spec's <code>demand_grid</code>, with its <code>TWh/year</code> and, where it has one, its <code>Constant_share</code>, for the build's scenario year.</p>
+</section>
+
+<p class="group-h" data-toc="Limits and checks"><b>Limits and checks</b> · what it leaves out, what a build says, what a zero means</p>
+
+<section id="what-this-does-not-model"><h2>What this does not model</h2>
+<ul>
+<li><strong>No shape below the workbook's zones.</strong> The nodes of a zone share its profile.</li>
+<li><strong>No 2040 shape</strong>: <a href="#only-the-2030-workbook-is-used">every scenario year reads the 2030 profiles</a>.</li>
+<li><strong>No response to price and no flexibility.</strong> Those belong to the units and storages at the node.</li>
+<li><strong>No trend within the climate years.</strong> <code>TWh/year</code> is the scenario year's, and every climate year of a build has it as its mean; they differ by weather only.</li>
+<li><strong>No tie to the other series' weather beyond the year's label.</strong> The profile's 1999 and the wind's 1999 are paired by name; how well they match is the sources' own.</li>
+</ul>
+</section>
+
+<section id="what-a-build-says"><h2>What a build says</h2>
+<p>The lines follow <a href="timeseries.html#what-a-build-says">the rule for what a build says</a>, and each names its cause and what to change. Four lines need more than their own words:</p>
+<div class="says">
+<div class="msg" data-level="info"><span class="lvl">info</span><code>Electricity demand built for &lt;n&gt; node(s).</code><p>A healthy build. In a build of two climate years or more it is followed by <code>Climate years span &lt;low&gt;%-&lt;high&gt;% of the workbook's normal-year twh/year (&lt;n&gt;-year mean).</code>: the lowest and the highest year of any node, each against that node's own mean. A year that misses its row is the weather, not a defect (<a href="#what-twhyear-means">what <code>TWh/year</code> means</a>). A build with ES00 or PL00 also says <code>Last hour of the year interpolated in &lt;n&gt; country-year(s).</code>, counting the climate years whose copied last hour it replaced (<a href="#the-last-hour-of-the-year">the last hour of the year</a>).</p></div>
+<div class="msg" data-level="warn"><span class="lvl">warn</span><code>1 country sheet(s) in '&lt;file&gt;' could not be read: CZ00 (its 'month' column runs 1..12 where 0..11 is expected, so the calendar columns are not where they are read from). The reason is recorded in the cache, so a run that asks for one of them is told why.</code><p>What every build that writes the cache from the 2030 workbook says, the first one included. <strong>Asks:</strong> nothing of a config without CZ00; one with it gets no demand for CZ00 from this source, and each build names its nodes.</p></div>
+<div class="msg" data-level="warn"><span class="lvl">warn</span><code>No electricity demand for &lt;n&gt; node(s) -- &lt;node&gt;: &lt;reason&gt;; &lt;node&gt;: &lt;reason&gt;. These reach GAMS as zero demand.</code><p>Every node is named, grouped by reason, not only the first three as the rule has it: the row asked for the node, and it sits in the model with nothing to serve. Each also gets the error of <a href="#zero-hours">a zero hour</a>. <strong>Asks:</strong> what its reason says: a zone the build reads, a run inside the zone's years, a number in the row.</p></div>
+<div class="msg" data-level="warn"><span class="lvl">warn</span><code>Processor 'elec_demand_TYNDP2024' raised an exception during execution: Missing required parameters: df_annual_demands. No GDX output will be written.</code><p>The spec has no <code>demand_grid</code>, so no demand rows reach it. <strong>Asks:</strong> <code>'demand_grid': 'elec'</code> in the spec.</p></div>
+</div>
+<p>Two cases say nothing: a configured country with no row of the spec's grid, since the workbooks say what the model has, and <a href="#trap-2040">a build of 2040</a>.</p>
+</section>
+
+<section id="zero-hours" data-cited="src/timeseries/processors/elec_demand_TYNDP2024.py"><h2>Zero hours</h2>
+<p><strong>Electricity demand does not stop, so an hour of zero is a fault here.</strong> A zero is written as an absent value, which Backbone reads as no demand at all (<a href="timeseries.html#why-zero-is-the-hard-case">why zero is the hard case</a>), and every way this processor can fail ends that way. So after building, it checks every hour of every node as it will be written, after rounding, and gives each node with an empty hour one line, <code>Electricity node '&lt;node&gt;' has no demand in &lt;n&gt; of &lt;m&gt; hour(s), first &lt;time&gt;</code>, with the reason where it knows one. The empty hours come from:</p>
+<div class="tw"><table><thead><tr><th>Where the zero comes from</th><th>Written</th><th>Build says</th></tr></thead><tbody>
+<tr><td>a node not built, for any reason the warning above names</td><td>zero in every hour</td><td><span class="lv" data-level="warn">warn</span> and <span class="lv" data-level="error">error</span></td></tr>
+<tr><td>a <code>TWh/year</code> of 0</td><td>zero in every hour</td><td><span class="lv" data-level="error">error</span></td></tr>
+<tr><td>a node so small that an hour rounds to zero: the spec's <code>rounding_precision</code>, per spec in <code>timeseries_specs</code>, is 0 by default, so an hour under 0.5 MW is written as nothing</td><td>those hours zero</td><td><span class="lv" data-level="error">error</span></td></tr>
+<tr><td>an hour of zero in a profile, with no constant share; the 2030 workbook has none, and its lowest hour is 22 % of its profile's mean (UK00)</td><td>that hour zero</td><td><span class="lv" data-level="error">error</span></td></tr>
+<tr><td>a climate year of zeros in the workbook: a gap written as a number, not a demand</td><td>the node is not built</td><td><span class="lv" data-level="warn">warn</span> and <span class="lv" data-level="error">error</span></td></tr>
+<tr><td>a profile that crosses zero on its way below it</td><td>those hours zero</td><td><span class="lv" data-level="warn">warn</span></td></tr>
+</tbody></table></div>
+<p><strong>An error, not a warning, because a fabricated zero must cost something.</strong> An error marks the build failed, so the next build reruns in full. A profile that crosses zero is the source's own, and would come back in every build, so its hours are a warning.</p>
+</section>
+
+<section id="where-the-electricity-demand-timeseries-is-defined"><h2>Where it is defined</h2>
+<dl class="glance files">
+<div><dt><a class="ref" href="../src/timeseries/processors/elec_demand_TYNDP2024.py"><code>src/timeseries/processors/elec_demand_TYNDP2024.py</code></a></dt><dd>the processor. The zones read: <code>ALLOWED_COUNTRIES</code>; the one workbook: <code>PROFILE_WORKBOOK</code>; the cache, its receipt and every check of a sheet, with its wording: <code>read_excel_to_parquet</code>, <code>_read_sheet</code>, <code>_year_coverage</code>, <code>_rebuild_reason</code>, <code>load_profiles</code>; the last hour: <code>PADDED_LAST_HOUR</code>, <code>_interpolate_padded_last_hour</code>; the leap days: <code>process_datetime_index</code>; which zones a run can use, folding included: <code>_country_problems</code>; the scaling and the row's checks: <code>normalize_profiles</code>, <code>build_demands</code>, <code>HOURS_PER_YEAR</code>; the lines a build prints: <code>_report_coverage</code>, <code>_report_climate_spread</code>, <code>_check_no_zero_hours</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/timeseries_helpers.py"><code>src/timeseries/timeseries_helpers.py</code></a></dt><dd>zone folding, shared with the other sources: <code>read_zone_folding</code>, <code>fold_zone_series</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/timeseries_processor.py"><code>src/timeseries/timeseries_processor.py</code></a></dt><dd><code>ProcessorRunner</code>: hands the processor its grid's rows, rounds to <code>rounding_precision</code>, and reports a processor that fails (<code>raised an exception during execution</code>)</dd></div>
+<div><dt><code>src_files/timeseries/elec_2030_National_Trends.xlsx</code></dt><dd>the profiles <span class="badge warn">downloaded</span>, not in git: <a href="#getting-the-workbook">where they come from</a></dd></div>
+<div><dt><code>src_files/timeseries/elec_2030_National_Trends.parquet</code></dt><dd>the cache, written by a build, not in git</dd></div>
+<div><dt><a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a></dt><dd>the comment block above <code>timeseries_specs</code>: what each key of a spec does; <code>climate_data</code>. Its own electricity demand spec reads <code>elec_demand_TYNDP2026</code></dd></div>
+<div><dt>the workbooks of <code>demanddata_files</code></dt><dd>the <code>demanddata</code> rows: a node, its <code>TWh/year</code> and its <code>Constant_share</code></dd></div>
+<div><dt><a class="ref" href="../tests/unit/timeseries/processors/test_elec_demand.py"><code>tests/unit/timeseries/processors/test_elec_demand.py</code></a>, <a class="ref" href="../tests/unit/timeseries/processors/test_elec_demand_leap_years.py"><code>test_elec_demand_leap_years.py</code></a></dt><dd>what the tests pin: the cache, the years, the zeros, the leap days, the shared divisor</dd></div>
+<div><dt><a class="ref" href="../README.md#downloading-required-time-series-files"><code>README.md</code></a></dt><dd>how to download the workbook</dd></div>
+</dl>
+</section>
+
+<footer class="foot" id="see-also">
+<p>See also <a href="tyndp2026-weather-timeseries.html#demand">TYNDP 2026 weather</a>, the electricity demand the shipped scenario uses; <a href="dh-demand-timeseries.html">District heating demand</a>, the same scaling driven by temperature; <a href="timeseries.html">Time series</a>, the part every source shares; and <a href="source-workbook-conventions.html">Workbook conventions</a>, how the demand rows are read.</p>
+<p>Data: TYNDP 2024 Scenarios, ENTSO-E and ENTSOG; ENTSO-E's terms apply (<a class="ref" href="../ATTRIBUTION.md"><code>ATTRIBUTION.md</code></a>).</p>
+</footer>
+</main></div>
+</body></html>

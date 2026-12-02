@@ -109,87 +109,19 @@ Contact the authors.
 
 ## Documentation
 
-Pages in [docs/](docs/). Add a new page here as well as in the folder, or nothing
-links to it.
+The documentation is a set of HTML pages in [docs/](docs/): how a build turns a scenario's
+source workbooks and hourly data into a folder Backbone runs, what to write so that it does
+what you mean, what a build says when it does not, and how to run the result.
 
-Several pages take their examples and their measured sizes and times from two scenarios
-that are not part of the repository: Observed Trends (`config_OT2030.ini`,
-`ObservedTrends.xlsx`, `input_ObservedTrends_2030`) and TYNDP 2024 National Trends
-(`config_NT2030.ini`, `config_NT2040.ini`, `TYNDP-2024_National_Trends.xlsx`). The
-mechanisms those pages show are the same for the config that is; the numbers are those
-scenarios'.
+GitHub shows an `.html` file as its source, so [docs/README.md](docs/README.md) lists the
+pages and opens each one rendered, through htmlpreview.github.io. In a clone, open
+`docs/index.html` in a browser: the pages work from disk, offline.
 
-- [Source workbook conventions](docs/source-workbook-conventions.md) — how the builder
-  reads the Excel files in `src_files/data_files/`: marking rows and columns as not
-  input, where a sheet ends, what happens to a cell that should be a number and is not,
-  how `method` combines rows from several files, how a node and a unit get their names,
-  and why renaming anything a formula keys on needs checking by number.
-- [The source data phase](docs/source-data.md) — what the builder does with those files:
-  the order the steps run in and why, how file order and Excel tab order together decide
-  which row wins, what excluding a node takes with it, and what the phase reports about a
-  column nothing reads.
-- [Variants](docs/variants.md) — several versions of the same data in one workbook, such
-  as district heating by country or by city: how a row is tagged, how a config build
-  chooses an option per country, how options are checked against each other, and what a
-  PARTIAL build is.
-- [Timeseries](docs/timeseries.md) — how the build turns any hourly data source into
-  Backbone input: what a processor is responsible for and what the shared pipeline does,
-  what climate years and windows are, why a zero is the hard case, and what is checked
-  before anything is written. Start here, then read the page for the source you care
-  about.
-- [Hydro data](docs/hydro.md) — the four hydro types and what they simplify away, which
-  file supplies which number and in what unit, which seasonal limits are not built and
-  why, and how gaps in the PECD data are repaired or refused.
-- [Hydro inflow from PECD 4.2](docs/hydro-pecd42.md) — inflow read from Copernicus's
-  weekly files as they are, for history years or one projected year, and seasonal
-  storage limits read as shares of a storage's size.
-- [District heating demand timeseries](docs/dh-demand-timeseries.md) — the whole
-  calculation from outdoor temperature, why `TWh/year` is a normal-year figure and no
-  single climate year reproduces it, what a zero hour would mean, and which countries
-  can be built.
-- [Electricity demand timeseries](docs/elec-demand-timeseries.md) — how a TYNDP profile
-  becomes each node's hourly demand, why `Constant_share` is blank, which countries and
-  climate years exist, and what the parquet cache proves before it is trusted.
-- [Electric vehicle fleets](docs/ev-fleets.html) — a zone's vehicles as a fixed share and
-  one flexible fleet that charges when the run chooses, as the TYNDP 2026 scenario builds
-  them: the flow drawn part by part, what each part assumes, and how a workbook holds it.
-- [EV charging timeseries](docs/ev-charging-timeseries.md) — the scenario's other option:
-  every vehicle on the hourly charging that TYNDP's own run decided.
-- [TYNDP 2026 weather timeseries](docs/tyndp2026-weather-timeseries.md) — wind, solar and
-  demand from TYNDP 2026's own weather scenarios, for comparing a run with TYNDP's results.
-- [The TYNDP 2026 scenario](docs/tyndp2026-scenario.md) — TYNDP 2026's capacities,
-  demands, grids and weather for 2030 to 2050 in 30 zones, with hydrogen and electric
-  vehicles: what is carried from TYNDP as it is, and every difference with its reason.
-- [Wind and solar timeseries](docs/vre-timeseries.md) — what a PECD download decides and
-  why the CSV cannot tell you, why one folder may hold only one download, how a node is
-  given one of several PECD zones, and what a zero capacity factor means.
-- [Input Excel builder](docs/input-excel.md) — the last phase: which sheets `inputData.xlsx`
-  gets, why a parameter column is missing whenever nothing set it, how a node is decided to
-  be a price or a balance or a storage node, which capacities and storage start levels are
-  derived rather than read, and what each of its warnings is asking you to change.
-- [Investment and unit lifetimes](docs/investment.md) — which source columns let an
-  investment run build units, transfer links and storage, how `becomeAvailable` and
-  `becomeUnavailable` say when a unit exists, and what an investment run needs that this
-  project does not ship.
-- [Identified gaps](docs/identified-gaps.md) — a working inventory rather than a
-  reference page: what Backbone can express that this build does not write, and which
-  of its own rules are known to be provisional. Read it before designing anything that
-  adds a parameter or a sheet.
-- [Running the model](docs/running-the-model.md) — how a built input folder becomes
-  a finished Backbone run: the one command that starts a run, why runs happen from the Backbone
-  checkout above rather than from here, why two runs of one input folder corrupt each other,
-  how to tell a run worth trusting from one that merely finished, and what the parent
-  checkout's skills and scripts already cover.
-- [A planned year](docs/mod-storage-tracker.md) — `mod-storage-tracker/`, a Backbone mod
-  that runs a year in two runs, a plan in one coarse solve and the rolling run held to
-  its weekly storage levels: what each run does, its settings, and how far it is from a
-  year solved hourly in one go.
-- [Simplifying the model for speed](docs/mod-simplifying-NEBB.md) — `mod-simplify-NEBB/`,
-  a Backbone mod that simplifies the problem for speed: what each of its four
-  simplifications does, what it moves in the results, and when to keep every balance
-  dummy.
-- [Migration guide](docs/Migration%20guide.md) — what to change in a workbook or a
-  config when an input format changes, newest entry last.
+**[Open the documentation](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/index.html)**
+
+A new page gets a line in `PAGES` in `docs/assets/docs.js`, which is the list the pages'
+sidebar shows, and one in `docs/README.md`; `docs/components.html` has the page skeleton and
+the markup the pages are made of.
 
 `tools/` holds standalone scripts that answer a question about a build rather than
 taking part in one, each documenting itself in its module docstring:
@@ -341,7 +273,7 @@ pip install gamsapi[transfer]==xx.y.z
 
 The North European model has some time series source files that are too large to be shared in this repository.
 
-The shared config, `config_NT2026.ini`, reads time series made from the TYNDP 2026 package. They are not in the repository yet; [The TYNDP 2026 scenario](docs/tyndp2026-scenario.md#building-and-running) names them.
+The shared config, `config_NT2026.ini`, reads time series made from the TYNDP 2026 package. They are not in the repository yet; [The TYNDP 2026 scenario](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/tyndp2026-scenario.html#building-and-running) names them.
 
 A config of your own that uses the `elec_demand_TYNDP2024` or the `VRE_PECD` processor needs these:
 * **Electricity demand profiles**
@@ -525,10 +457,10 @@ Users can create their own config files and store them locally. Editing any of t
 Python functions to build input data is called with syntax `python build_input_data.py <input_folder> <config_file_name>` where
  * `input_folder` is the directory for Excel data, large timeseries files, and GAMS file templates. In the repository, the default folder is `src_files`.
  * `config_file_name` is a list of instruction to generate the data for the scenario. The repository currently shares following config files:
-    * `config_NT2026.ini` for the TYNDP 2026 **National Trends+** scenario, scenario year 2030: [The TYNDP 2026 scenario](docs/tyndp2026-scenario.md).
+    * `config_NT2026.ini` for the TYNDP 2026 **National Trends+** scenario, scenario year 2030: [The TYNDP 2026 scenario](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/tyndp2026-scenario.html).
 	* H2 heavy will be added soon.
 
-Processed input files are written to `c:\Backbone\north_european_model\<output_folder>`, where the output folder name is a combination of `<output_folder_prefix>_<scenario>_<year>_<build>`, defined in the called config file. A build is an entry of the config's `variants`, which chooses between versions of the source data; the build `''` adds no suffix, and `--variant <build>` builds only that one. See [Variants](docs/variants.md).
+Processed input files are written to `c:\Backbone\north_european_model\<output_folder>`, where the output folder name is a combination of `<output_folder_prefix>_<scenario>_<year>_<build>`, defined in the called config file. A build is an entry of the config's `variants`, which chooses between versions of the source data; the build `''` adds no suffix, and `--variant <build>` builds only that one. See [Variants](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/variants.html).
 
 
 
@@ -549,7 +481,7 @@ The model supports the following command line options (use two hyphens in the be
 * `--input_file_excel` is a mandatory parameter for defining the used input Excel file name (e.g. inputData.xlsx)
 * `--climateYear` [0, 1982-2016]. Default 2015. This parameter allows a quick selection of which time series year the model uses for profiles and annual demands and water inflows. Giving this parameter greatly reduces the solve time as the model drops ts (time series) data from other years and loops the selected time series year. By giving value 0, user can run the model with multiyear time series, but the user is responsible for giving the correct starting time step and checking for error. This feature (tsYear=0) is untested.
 * `--modelledDays` [1-365]. Default 365. This option defines the amount of modelled days. If used with tsYear, the maximum value is 365. Otherwise user can give longer time periods, but must check that original timeseries length will not be exceeded.
-* `--forecasts` [0 to the number of branches built]. Default: every branch the config's `energy_quantiles` names. Sets how many forecast branches the model carries beside the realized time series, taking the first ones: 1 is the realized values and the central forecast f01, 3 adds f02 and f03. It is recommended to keep the difficult and the easy branch due to improved hydro power modelling. What the branches are is set in the config, see [Forecast branches](docs/timeseries.md#forecast-branches).
+* `--forecasts` [0 to the number of branches built]. Default: every branch the config's `energy_quantiles` names. Sets how many forecast branches the model carries beside the realized time series, taking the first ones: 1 is the realized values and the central forecast f01, 3 adds f02 and f03. It is recommended to keep the difficult and the easy branch due to improved hydro power modelling. What the branches are is set in the config, see [Forecast branches](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/timeseries.html#forecast-branches).
 * `--input_dir` allows setting a custom location for the input directory. The default value is 'input' pointing `backbone\input` by default. 
 * `--output_dir` allows setting a custom location for the output directory. The default value is 'output' pointing `backbone\output` by default.
 
@@ -591,7 +523,7 @@ the tests work that way:
 ```
 
 **Starting a run.** `run_model.py` is the one command, and [Running the
-model](docs/running-the-model.md) is the page behind it: where a run's output goes, why
+model](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/running-the-model.html) is the page behind it: where a run's output goes, why
 two runs of one input folder corrupt each other, how to tell a run worth trusting from one
 that merely finished, and what the Backbone checkout above already covers.
 
@@ -616,7 +548,7 @@ nothing in the pipeline can produce those.
 **Telling whether the run worked.** A run that finishes is not a run to trust: the exit
 code, then `warnings.log` in full, then the solve status, the realised cost and the
 dummy tables. The order and the traps are in [Running the
-model](docs/running-the-model.md), and the Backbone checkout's `backbone-result-reader`
+model](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/running-the-model.html), and the Backbone checkout's `backbone-result-reader`
 skill owns the ones that quietly give a wrong number. `tools/input_data_summary.py`
 describes a *build*, not a result; it is not the tool for this.
 
@@ -648,7 +580,9 @@ than taking part in one; they are listed under [Documentation](#documentation). 
 there before writing a throwaway script.
 
 **Running faster.** `mod-simplify-NEBB/` is a Backbone mod that takes 15-20 % off a run's
-time, with results close to a run without it. Load it after the bare `--`:
+time, with results close to a run without it. It is for schedule runs at a day a solve, and
+it stops before the first solve on the folders `config_NT2026.ini` builds, which solve a
+week at a time and carry user constraints. Load it after the bare `--`:
 
 ```
 python run_model.py <input folder> --year <climate year> --days 3 -- --mod1_dir=north_european_model/mod-simplify-NEBB
@@ -656,7 +590,7 @@ python run_model.py <input folder> --year <climate year> --days 3 -- --mod1_dir=
 
 By hand, add `--mod1_dir="./north_european_model/mod-simplify-NEBB"` to the `backbone.gms`
 options in [Examples](#examples). [Simplifying the model for
-speed](docs/mod-simplifying-NEBB.md) says what it changes in the results and when to run
+speed](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/mod-simplifying-NEBB.html) says what it changes in the results and when to run
 it with `--msn_keepDummies=yes`.
 
 **Running a year with seasonal storage.** `--tracker` runs a plan of the whole year in
@@ -667,5 +601,5 @@ levels, using `mod-storage-tracker/`:
 python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364 --tracker
 ```
 
-[A planned year](docs/mod-storage-tracker.md) says what the two runs do and how to run
+[A planned year](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/mod-storage-tracker.html) says what the two runs do and how to run
 them with GAMS alone.

@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Running the model · North European model docs</title>
+<!-- Edited by hand: the how-to page for running Backbone on a built input folder, and for telling a
+     run worth trusting from one that merely finished. It holds what a person reads; the code holds
+     the rest, and "Where it is defined" is the index into it. The lead is a drawing of one run whose
+     badge numbers are the rule cards under it, in order: renumber both together. The body follows the
+     task (the command, while it runs, did it work, several at once), then the settings, grouped by
+     what they change. The mods' mechanisms live on their own pages; this page keeps one paragraph and
+     the flag for each. Sections with data-cited are linked or quoted from the files named: keep the
+     id, and keep the title word for word.
+     Keep in step:
+     - "What a run says" quotes run_model.py, the parent checkout's scripts/run_backbone.py and
+       Backbone's warnings.log as they print. It keeps only the lines whose meaning the line does not
+       carry itself: a refusal or warning that states its own cause and remedy stays off the page.
+     - The table in "A day or a week a solve" is src_files/GAMS_files/scheduleInit.gms's step layout
+       (config_reader.schedule_step_blocks says the same).
+     Shared looks and behaviour, and the list of pages: assets/docs.css and assets/docs.js. -->
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-toc-depth="3">
+<header class="bar"><a class="brand" href="index.html">North European model <small>docs</small></a>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+<button class="theme" id="theme" type="button">Theme</button></header>
+<div class="layout">
+<aside class="side" id="side"><div class="search"><input id="q" type="search" placeholder="Search this page and the page list" aria-label="Search this page and the page list" autocomplete="off"><div class="qc" id="qc"></div></div>
+<nav class="nav" id="nav" aria-label="Pages"></nav></aside>
+<main id="main">
+<header class="page-head"><p class="crumb" id="crumb"><a href="index.html">Docs</a></p>
+<h1>Running the model</h1>
+<p class="lede">A built input folder becomes a Backbone run with one command, typed in this project. The Backbone checkout above runs it, and the results come back here. Six rules keep a run your own and its answer one to trust; the drawing shows where each one acts.</p></header>
+
+<section id="abstract" class="abstract"><span id="one-minute-summary"></span>
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 880 300" style="--min:700px; --max:980px" role="img" aria-label="One run. In this project, run_model.py takes the input folder's lock and hands the run to the Backbone checkout above, whose scripts/run_backbone.py picks GAMS and the solver and starts Backbone.gms from the checkout's own folder. Backbone prepares the run inside the input folder, under fixed names, and writes the results into this project's results/tag folder: warnings.log, results.gdx, info.txt and backbone.log, whose time stamp says the run is alive. The checkout's ../input and ../output are its defaults, shared with whatever else runs there, and a run from here never writes them.">
+<defs><marker id="ah-run" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="ah-run-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head-hi" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+<text class="dg-h" x="0" y="13">THIS PROJECT</text>
+<text class="dg-h" x="456" y="13">THE BACKBONE CHECKOUT ABOVE IT · ../</text>
+<rect class="dg-frame" x="0" y="22" width="430" height="270" rx="10"/>
+<rect class="dg-ext" x="456" y="22" width="424" height="270" rx="10"/>
+<rect class="dg-hi" x="16" y="40" width="200" height="66" rx="7"/>
+<text class="dg-mb" x="28" y="60">run_model.py &lt;folder&gt;</text>
+<text class="dg-s" x="28" y="78">you start here, in this project</text>
+<text class="dg-s" x="28" y="96">--tracker: a plan, then the run</text>
+<g class="dg-badge"><circle cx="232" cy="92" r="9"/><text x="232" y="95.5">4</text></g>
+<path class="dg-l-hi" d="M216 73 H468" marker-end="url(#ah-run-hi)"/>
+<text class="dg-a" x="250" y="66">hands the run over</text>
+<rect class="dg-box" x="472" y="40" width="186" height="66" rx="7"/>
+<text class="dg-mb" x="484" y="60">scripts/run_backbone.py</text>
+<text class="dg-s" x="484" y="78">picks GAMS and the solver</text>
+<text class="dg-s" x="484" y="96">own scratch, listing and log</text>
+<path class="dg-l" d="M658 73 H676" marker-end="url(#ah-run)"/>
+<rect class="dg-box" x="680" y="40" width="184" height="66" rx="7"/>
+<text class="dg-mb" x="692" y="60">Backbone.gms</text>
+<g class="dg-badge"><circle cx="850" cy="56" r="9"/><text x="850" y="59.5">2</text></g>
+<text class="dg-s" x="692" y="78">runs from its own folder</text>
+<text class="dg-s" x="692" y="96">and reads input relative to it</text>
+<path class="dg-l" d="M740 106 V128 H116 V142" marker-end="url(#ah-run)"/>
+<text class="dg-a" x="470" y="122">prepares the run in the input folder</text>
+<path class="dg-l" d="M800 106 V256 H420" marker-end="url(#ah-run)"/>
+<text class="dg-a dg-end" x="864" y="274">writes the results here, never to ../output</text>
+<rect class="dg-store" x="16" y="146" width="200" height="136" rx="6"/>
+<text class="dg-mb" x="28" y="166">input_&lt;…&gt;/</text>
+<g class="dg-badge"><circle cx="200" cy="162" r="9"/><text x="200" y="165.5">1</text></g>
+<text class="dg-m" x="28" y="188">inputData.xlsx</text><text class="dg-s" x="28" y="202">converted in place</text>
+<text class="dg-m" x="28" y="222">tempFiles/</text><text class="dg-s" x="28" y="236">written under fixed names</text>
+<rect class="dg-cell-hi" x="28" y="248" width="136" height="22" rx="4"/><text class="dg-m" x="36" y="263">.run_model.lock</text>
+<rect class="dg-store" x="236" y="146" width="180" height="136" rx="6"/>
+<text class="dg-mb" x="248" y="166">results/&lt;tag&gt;/</text>
+<g class="dg-badge"><circle cx="400" cy="162" r="9"/><text x="400" y="165.5">3</text></g>
+<text class="dg-m" x="248" y="190">warnings.log</text>
+<text class="dg-m" x="248" y="208">results.gdx</text>
+<g class="dg-badge"><circle cx="400" cy="199" r="9"/><text x="400" y="202.5">6</text></g>
+<text class="dg-m" x="248" y="226">info.txt</text>
+<text class="dg-m" x="248" y="248">backbone.log</text>
+<text class="dg-s" x="248" y="264">its time stamp: alive</text>
+<g class="dg-badge"><circle cx="400" cy="248" r="9"/><text x="400" y="251.5">5</text></g>
+<rect class="dg-cell-bad" x="472" y="146" width="186" height="70" rx="6"/>
+<text class="dg-m" x="484" y="168">../input/  ../output/</text>
+<text class="dg-s" x="484" y="186">Backbone's defaults, shared</text>
+<text class="dg-s" x="484" y="202">with whatever else runs here</text>
+</svg></div>
+<figcaption>One run, from the command to the folder its checks read. The numbers are the rules below.</figcaption></figure>
+<ol class="rules">
+<li><strong>One input folder, one run at a time</strong><p>Backbone prepares a run by writing into the input folder, under fixed names. Different folders can run side by side.</p><p class="if"><b>If not</b> both runs finish, each with numbers from the other's input, and nothing says so.</p><p class="by"><span class="badge ok">run_model.py</span> its lock refuses a second run; a <code>run-*.cmd</code> does not see it. <a href="#running-more-than-one">Running more than one</a></p></li>
+<li><strong>Start it here; it runs from the checkout</strong><p><code>Backbone.gms</code> reads its includes relative to its own folder, so <code>run_model.py</code> finds the checkout above this project and runs from there. You never <code>cd ..</code> yourself.</p><p class="if"><b>If not</b> a <code>gams</code> line of your own leaves its scratch files in the checkout's root, where a second run beside it collides with them and stops with exit code 7 and no message.</p><p class="by"><span class="badge ok">run_model.py</span> the checkout's runner gives each run its own scratch, listing and log.</p></li>
+<li><strong>Every run gets its own <code>results/&lt;tag&gt;/</code></strong><p>Results, logs and <code>warnings.log</code> together, named by <code>--tag</code>. <code>../input</code> and <code>../output</code> belong to the Backbone checkout and whatever else runs there.</p><p class="if"><b>If not</b> two runs overwrite each other's files, and the checks read the wrong run. A tag used again is the same folder, not cleared first: a run that stops early leaves the last one's <code>results.gdx</code> there.</p><p class="by"><span class="badge ok">run_model.py</span> refuses a valueless <code>--flag</code> after <code>--</code>, which would swallow the folder; <span class="badge warn">yours</span> a new tag for each run you keep.</p></li>
+<li><strong>A year with long storages is two runs</strong><p><code>--tracker</code> solves a plan of the whole year first, then holds the rolling run's long storages to the levels the plan left at each week's end. Both share the folder and its lock.</p><p class="by"><a href="#a-planned-year">A planned year</a></p></li>
+<li><strong>Silence is not a symptom</strong><p>Nothing prints while a run is alive, by design. The time stamp of <code>results/&lt;tag&gt;/backbone.log</code> says it is.</p><p class="by"><a href="#is-it-still-running">Is it still running?</a></p></li>
+<li><strong>A finished run is not yet one to trust</strong><p>A failed solve still writes <code>results.gdx</code>. It covers fewer hours than asked for and is marked in no way.</p><p class="looks"><b>Looks like</b> a cheaper scenario.</p><p class="by"><span class="badge warn">yours</span> <a href="#did-it-work">six checks</a>, in order, before a number is used.</p></li>
+</ol>
+<p>The six checks, in order. The run ends with a line that names its exit code and its folder:</p>
+<ol class="chain">
+<li><a href="#check-exit-code">The exit code</a></li>
+<li><a href="#check-warnings-log"><code>warnings.log</code>, in full</a></li>
+<li><a href="#check-every-solve">Every solve succeeded</a></li>
+<li><a href="#check-cost">The cost is plausible</a></li>
+<li><a href="#check-dummies">The dummies</a></li>
+<li><a href="#check-horizon">The horizon is complete</a></li>
+</ol>
+</section>
+
+<p class="group-h" data-toc="Running a case"><b>Running a case</b> · the command, while it runs, did it work, several at once</p>
+
+<section id="running-one-case" data-cited="docs/mod-simplifying-NEBB.html, docs/mod-storage-tracker.html, docs/tyndp2026-scenario.html"><h2>Running one case</h2>
+<p>The Backbone checkout this model sits in, not this repository, owns running: which GAMS, which solver, how to keep two runs apart. <code>run_model.py</code> adds what the checkout cannot know: which input folders this project builds.</p>
+<figure class="fig">
+<ol class="flow">
+<li><span class="fk">This project</span><b>A built input folder</b><p>Written by <code>build_input_data.py</code>, one for each scenario, year and build of a config.</p><code class="out">input_&lt;…&gt;/</code></li>
+<li class="hi"><span class="fk">This project</span><a class="ft" href="../run_model.py">run_model.py</a><p>Finds the folder and the checkout above, takes the folder's lock, passes the year and the days, adds <code>--tracker</code> and <code>--threads</code>.</p></li>
+<li class="ext"><span class="fk">The Backbone checkout</span><b>scripts/run_backbone.py</b><p>Checks the folders, picks GAMS and a solver and names the solver on the command line, gives the run its own scratch, listing and log, and reads <code>warnings.log</code> when the run ends.</p></li>
+<li class="ext"><span class="fk">The Backbone checkout</span><b>Backbone.gms</b><p>Runs from the checkout's root and reads the input folder relative to it.</p><code class="out">results/&lt;tag&gt;/</code></li>
+</ol>
+<figcaption>Who does what. <code>run_model.py</code> builds no <code>gams</code> command line of its own; its module docstring lists what it does that a hand-written one would not.</figcaption>
+</figure>
+<pre><code>python run_model.py --list
+python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 7 --show
+python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 7
+python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364
+python run_model.py input_tyndp2026_NationalTrends2026_2030_ev-timeseries --year 1982 --days 364</code></pre>
+<p class="note">Commands run from the model folder, and paths on this page are written from there.</p>
+<p>In order: the built folders; the command a one-week run would start, with nothing solved; that run, one solve and the cheapest check that the whole chain works; a year; a year of the other build. Each is a schedule run, the default (<a href="#schedule-runs-and-investment-runs">Schedule runs and investment runs</a>); <a href="tyndp2026-scenario.html#building-and-running">the scenario page</a> runs its year with <code>--tracker</code> (<a href="#a-planned-year">A planned year</a>).</p>
+<p>The argument is the input folder a build wrote, <code>&lt;output_folder_prefix&gt;_&lt;scenario&gt;_&lt;year&gt;[_&lt;build&gt;]</code>: one for each scenario, year and build of a config's <a href="variants.html#folders-and-add_scen_tags">variants</a>. <code>src_files/config_NT2026.ini</code>, the config in git, writes the two above, and its folders take <code>--year 1982</code> (<a href="tyndp2026-weather-timeseries.html#water-of-the-same-year">the year a run takes is a label</a>). A full path works too, if it is inside the Backbone checkout, which Backbone reads its input relative to. <code>--list</code> prints every built folder, whether a run holds it, and which config and build wrote it:</p>
+<pre><code>input_tyndp2026_NationalTrends2026_2030      BUSY (input_tyndp2026_NationalTrends2026_2030-1982-364d) config_NT2026.ini
+input_tyndp2026_NationalTrends2026_2030_ev-timeseries free                   config_NT2026.ini, build 'ev-timeseries'</code></pre>
+<ul class="rules trap" id="traps-that-have-already-cost-time-here">
+<li><strong>A year the folder was not built with</strong><p class="looks"><b>Looks like</b> a run that finished.</p><p><code>run_model.py</code> takes <code>--year 1998</code> when none is given, and nothing checks the year against the folder. A run loads the time series files of its own year, so in a folder built for other years it finds none of those the build wrote by year.</p><p class="by"><span class="badge warn">yours</span> <code>--year 1982</code> for the folders of the shipped config.</p></li>
+<li><strong>A misspelled Backbone parameter</strong><p class="looks"><b>Looks like</b> the run the command reads.</p><p>Not an error: GAMS takes any <code>--name=value</code>, Backbone reads only the names it knows, and the run gets the default.</p><p class="by"><span class="badge warn">yours</span> read the line <code>--show</code> prints before trusting a batch of it.</p></li>
+<li><strong>A dry run that is not dry</strong><p class="looks"><b>Looks like</b> a check that did nothing.</p><p>A wrapper that mis-parses its own arguments can start a solve.</p><p class="by"><span class="badge warn">yours</span> see <code>--show</code> print a command and exit before believing a check was free.</p></li>
+</ul>
+<div class="settings">
+<div class="setting" id="set-year"><div class="sk"><code class="sn">--year</code><span class="scope item">per run</span><span class="sf"><code>run_model.py</code>, passed as <code>--climateYear</code></span></div>
+<p>The climate year to run: one the folder was built with. Nothing checks it (the first trap above); the years a folder holds end the names of the files in its <code>timeseries/</code> folder, such as <code>ts_influx_elec_1982.gdx</code>. <code>--climate-year</code> is the same flag.</p>
+<p class="sd">Default <code>1998</code>. The folders of <code>config_NT2026.ini</code> take <code>1982</code>.</p></div>
+<div class="setting" id="set-days"><div class="sk"><code class="sn">--days</code><span class="scope item">per run</span><span class="sf"><code>run_model.py</code>, passed as <code>--modelledDays</code></span></div>
+<p>How many days to model, cut down to whole solve steps, and to at least one: <a href="#a-day-or-a-week-a-solve">A day or a week a solve</a>.</p>
+<p class="sd">Default <code>1</code>: one solve step, a week on the folders of <code>config_NT2026.ini</code>. A year there is <code>364</code>.</p></div>
+<div class="setting" id="set-tag"><div class="sk"><code class="sn">--tag</code><span class="scope item">per run</span><span class="sf"><code>run_model.py</code></span></div>
+<p>The name of the run's folder under <code>results/</code>. A tag used again writes into the same folder, and nothing clears it first: a run that stops early leaves the last run's <code>results.gdx</code> there.</p>
+<p class="sd">Default <code>&lt;input folder&gt;-&lt;year&gt;-&lt;days&gt;d</code>, such as <code>input_tyndp2026_NationalTrends2026_2030-1982-364d</code></p></div>
+<div class="setting" id="set-show"><div class="sk"><code class="sn">--show</code><span class="scope item">per run</span><span class="sf"><code>run_model.py</code></span></div>
+<p>Prints the command that would run, both with <code>--tracker</code>, and exits: nothing is solved, written or locked. GAMS starts only to find a usable solver, in a temporary folder.</p>
+<p class="sd">Default off</p></div>
+<div class="setting" id="set-debug"><div class="sk"><code class="sn">--debug</code><span class="scope item">per run</span><span class="sf"><code>run_model.py</code>, passed as Backbone's <code>--debug</code></span></div>
+<p><code>1</code> writes <code>debug.gdx</code>, the inputs beside the results. <code>2</code> also writes one gdx per solve, which is how a solve's infeasibility is inspected and which grows fast.</p>
+<p class="sd">Default <code>1</code></p></div>
+<div class="setting" id="set-force"><div class="sk"><code class="sn">--force</code><span class="scope item">per run</span><span class="sf"><code>run_model.py</code></span></div>
+<p>Starts although a lock holds the folder: for a lock whose run is gone, which the refusal helps judge by saying how old the lock is.</p>
+<p class="sd">Default off</p></div>
+<div class="setting" id="set-solver"><div class="sk"><code class="sn">--solver</code>, <code class="sn">--gams</code><span class="scope item">per run</span><span class="sf"><code>run_model.py</code>, passed to the checkout's runner</span></div>
+<p>Override the Backbone checkout's pick: the solver, and GAMS as a path or a short alias; <code>BB_SOLVER</code> and <code>BB_GAMS</code> do the same. Left alone, the runner takes the first solver on its list that solves, a fully licensed one before a size-limited one, and names it in the command <code>--show</code> prints and in the run's <code>info.txt</code>, under <em>METADATA</em>. No solver is named in this project: a solver is a fact about the machine.</p>
+<p class="sd">Default: the checkout's pick</p></div>
+<div class="setting" id="set-passthrough"><div class="sk"><code class="sn">-- --key=value</code><span class="scope item">per run</span><span class="sf">after a bare <code>--</code></span></div>
+<p>Backbone's own switches, and a mod's, go last, each with a value: a <code>--flag</code> without <code>=</code> is refused, because GAMS would give it the next argument. A key set here wins over the one <code>run_model.py</code> would pass. Backbone's own are in <code>../docs/running-backbone/command-line-parameters.md</code>.</p>
+<p class="sd">For example <code>-- --debug=2 --diag=yes</code></p></div>
+</div>
+<p>Every refusal comes before anything starts, and says what to do. <code>--tracker</code>, <code>--threads</code> and <code>--cpus</code> are set where their subject is: <a href="#a-planned-year">A planned year</a>, <a href="#solver-threads">Solver threads</a> and <a href="#performance-cores-an-optional-safeguard">Performance cores</a>.</p>
+</section>
+
+<section id="where-the-output-goes"><h2>Where the output goes</h2>
+<ul class="tree">
+<li><code>results/</code><span class="c">in this project, kept out of git</span>
+<ul>
+<li><code>&lt;tag&gt;/</code><span class="c">one run</span>
+<ul>
+<li><code>warnings.log</code><span class="c">read first, and in full</span></li>
+<li><code>info.txt</code><span class="c">run times, seven of the dummy totals, the run's settings with its planned last time step, and what ran</span></li>
+<li><code>results.gdx</code><span class="c">the results</span></li>
+<li><code>debug.gdx</code><span class="c">the inputs beside the results, for the result plotter and for replaying the run</span></li>
+<li><code>backbone.log</code><span class="c">the GAMS log; its timestamp says the run is alive</span></li>
+<li><code>Backbone.lst</code><span class="c">the listing; a run that stopped while compiling says why here</span></li>
+<li><code>gams_scratch/</code><span class="c">this run's scratch, of its own</span></li>
+<li><code>solver-threads/</code><span class="c">with <code>--threads</code>: the mod folder that sets them</span></li>
+</ul></li>
+<li><code>&lt;tag&gt;-plan/</code><span class="c">with <code>--tracker</code>: the plan, and the <code>stateTargets.gdx</code> it wrote</span></li>
+</ul></li>
+</ul>
+<p><strong>Giving each run its own folder is not tidiness.</strong> Two runs sharing one overwrite each other's per-solve gdx files, named from the solve's time step, and <code>info.txt</code> and <code>warnings.log</code> are one file a folder, so <a href="#did-it-work">the checks</a> would read the wrong run. Results in <code>../output</code>, Backbone's default folder, come from a run started another way.</p>
+</section>
+
+<section id="is-it-still-running"><h2>Is it still running?</h2>
+<p>After the lines it prints as it starts, a run writes its log to a file, and the terminal hears from it when it is over. The liveness probe is the timestamp of <code>results/&lt;tag&gt;/backbone.log</code>, not its contents: a solver can go minutes without a line, so the question is whether it has been quiet for longer than one solve should take.</p>
+<pre><code>Get-Content -Wait -Tail 20 results/&lt;tag&gt;/backbone.log    # PowerShell
+tail -f results/&lt;tag&gt;/backbone.log                       # POSIX</code></pre>
+<p>A tracked run prints a line as each of its two runs starts, <code>[tracker] &lt;tag&gt;-plan -&gt; &lt;folder&gt;</code> and then <code>[tracker] &lt;tag&gt; -&gt; &lt;folder&gt;</code>.</p>
+</section>
+
+<section id="did-it-work" data-cited="docs/investment.html, docs/mod-simplifying-NEBB.html, docs/mod-storage-tracker.html, docs/tyndp2026-scenario.html, docs/components.html"><h2>Did it work?</h2>
+<p><strong>A failed solve still writes <code>results.gdx</code></strong>, covering fewer time steps than asked for and marked in no way: it reads as a cheaper scenario. Check, in order.</p>
+<ol class="steps">
+<li id="check-exit-code"><strong>The exit code</strong><p>An execution error makes GAMS exit non-zero whatever <code>--debug</code> is set to. The checkout's runner prints <code>[ok]</code> or <code>[exit &lt;code&gt;]</code>, and <code>run_model.py</code> exits with the same code (<a href="#every-message">What a run says</a>).</p></li>
+<li id="check-warnings-log"><strong><code>warnings.log</code>, in full</strong><p>Backbone opens it before any of its own logic, so a missing one is a run that never got that far. <code>Note:</code> lines are the defaults Backbone filled in; <code>!!! Warning:</code> lines are not informational. The runner prints the first line of each warning when the run ends, but read the file: know what it says on a good run of your build, so that a new line stands out.</p></li>
+<li id="check-every-solve"><strong>Every solve succeeded</strong><p><code>r_info_solveStatus</code>, one row per solve: <code>modelStat</code> 1 or 8, and <code>solveStat</code> 1. Backbone goes on through a <code>solveStat</code> of 2 or 3, a solve an iteration or time limit stopped, as long as its <code>modelStat</code> is 1 or 8, and no warning names it: a run with many wants more time, not trust.</p></li>
+<li id="check-cost"><strong>The cost is plausible</strong><p><code>r_cost_realizedCost</code>, in MEUR. Near zero almost always means nothing drove the model, such as a run that loaded no demand. It includes <code>r_cost_penalty</code>, so a cost far above what the system could pay is usually dummies.</p></li>
+<li id="check-dummies"><strong>The dummies</strong><p><code>r_cost_penalty</code> and the <code>r_q*</code> tables. <code>info.txt</code> prints seven dummy totals at its top, the cheapest look, but not those of the user constraints or the ramps, which <code>r_cost_penalty</code> counts. A dummy means the solver bought its way out of an infeasibility, unless the data priced it on purpose, as a price of lost load does: <a href="#the-penalty-of-a-dummy">The penalty of a dummy</a>.</p><p><strong>The <code>r_q*</code> tables cover the realized hours only.</strong> A dummy a solve used only further out in its horizon, or only in a forecast branch, is not in them. <code>-- --diag=yes</code> adds <code>d_q*</code> tables with every solve's dummies over its whole horizon and every branch, and <code>--debug=2</code> writes each solve's own variables, its dummies among them, into a gdx of their own.</p></li>
+<li id="check-horizon"><strong>The horizon is complete</strong><p>The last time step of <code>r_info_t_realized</code>, against <code>info.txt</code>'s <em>Last time step for results</em>. That line is the end the run planned, not how far it got: <code>--days 364</code> plans 8736.</p></li>
+</ol>
+<pre><code>python ../scripts/print_results.py results/&lt;tag&gt; -s r_info_solveStatus,r_cost_realizedCost,r_cost_penalty
+python ../scripts/print_results.py results/*/ -p r_cost_        # several runs side by side
+python ../scripts/compare_gdx.py results/base results/variant   # do two runs agree?</code></pre>
+<p>The printer shows numbers and never judges them; the comparer gives one verdict per symbol, and an exit code a script can gate on. The traps that give a plausible wrong number, such as MEUR against EUR or an absent row that means zero, are in <code>../.claude/skills/backbone-result-reader/</code>.</p>
+
+<section id="every-message" data-cited="docs/index.html"><h3>What a run says</h3>
+<p>Refusals, and the warnings before a run starts, say in their own words what to do. These are the lines a run ends with, and the <code>warnings.log</code> lines that need more than theirs.</p>
+<div class="says">
+<div class="msg" id="msg-exit-runner" data-level="info"><span class="lvl">says</span><code>[ok] &lt;s&gt;s&nbsp;&nbsp;&lt;folder&gt;<br>[warnings] none in &lt;folder&gt;/warnings.log; &lt;n&gt; note(s) there, the defaults Backbone filled in, are worth reading once</code><p>A healthy run, as the checkout's runner ends it. A failed one prints <code>[exit &lt;code&gt;]</code> instead, then its warnings, the <code>[abort]</code> lines that give its cause, and the path of <code>Backbone.lst</code>, which holds a compile error's detail.</p></div>
+<div class="msg" id="msg-end" data-level="info"><span class="lvl">says</span><code>&lt;tag&gt;: exit &lt;code&gt; after &lt;s&gt;s -&gt; &lt;folder&gt;<br>A run that finishes is not a run to trust. In order:<br>&nbsp;&nbsp;1. read all of &lt;folder&gt;/warnings.log -- absent means the run never got that far<br>&nbsp;&nbsp;2. python &lt;checkout&gt;/scripts/print_results.py &lt;folder&gt; -s r_info_solveStatus r_cost_realizedCost r_cost_penalty<br>&nbsp;&nbsp;3. the rest of the checklist is in &lt;checkout&gt;/.claude/skills/backbone-result-reader</code><p><code>run_model.py</code>'s last lines, after every run that started. <strong>Asks:</strong> the <a href="#did-it-work">six checks</a>. Write the second line's symbols with commas, <code>-s r_info_solveStatus,r_cost_realizedCost,r_cost_penalty</code>: the printer stops on names after a space.</p></div>
+<div class="msg" id="msg-dummy-note" data-level="info"><span class="lvl">notes</span><code>Note: Completed run has dummies in the r_qGen_gn for the nodes with custom penalty values lower than the default penalty value.</code><p>Dummies priced under the base, by the data's own choice; the same line names <code>r_qUserconstraint</code> for user constraints. In the shipped config: demand a run cannot meet on an electricity or hydrogen node, or a storage's missed end level. <strong>Asks:</strong> whether it is a shortfall you expected, from that table (<a href="#the-penalty-of-a-dummy">The penalty of a dummy</a>).</p></div>
+<div class="msg" id="msg-dummy-warn" data-level="warn"><span class="lvl">warns</span><code>!!! Warning: Completed run has dummies in the &lt;r_q table&gt;, check the results file.</code><p>A dummy at or above the base, or of a kind Backbone always warns about. <strong>Asks:</strong> what gave way, from that table; <code>-- --diag=yes</code> for the whole horizon and every branch.</p></div>
+<div class="msg" id="msg-solve-loop" data-level="warn"><span class="lvl">warns</span><code>!!! Warning: The solve loop did not complete. Attempted &lt;n&gt; of &lt;m&gt; planned solves, …</code><p><strong>Asks:</strong> treat the results as a run that stopped, not a scenario. <code>&lt;n&gt;</code> counts solves attempted, so a run that failed on its last solve reports the full number.</p></div>
+<div class="msg" id="msg-exit7" data-level="error"><span class="lvl">failed</span><code>exit 7 with no output is a GAMS scratch-directory collision: another run is using the same one. This script passes its own scrdir per run, so the other run is not from here.</code><p>A run's scratch is <code>gams_scratch/</code> in its results folder, so the other run can be from here. <strong>Asks:</strong> which other run writes into this one's folder: one given the same <code>--tag</code>, or one started another way.</p></div>
+</div>
+</section>
+</section>
+
+<section id="running-more-than-one" data-cited="docs/investment.html, docs/mod-storage-tracker.html"><h2>Running more than one</h2>
+<div class="callout trap"><p><strong>Two runs against the same input folder corrupt each other.</strong> Backbone prepares every run by writing into <code>&lt;input folder&gt;/tempFiles/</code> under fixed names and by converting <code>inputData.xlsx</code> in place, and no flag makes those names unique. Both runs finish and both report numbers.</p></div>
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 760 272" style="--min:680px; --max:840px" role="img" aria-label="Two runs of two different input folders each write into their own folder and their own results folder: safe. Of three runs of one input folder, the first run_model.py takes the folder's lock, a second run_model.py is refused at the lock, and a run-*.cmd or a run from another checkout does not see the lock and writes into the same tempFiles and inputData.xlsx, so both runs finish with a wrong answer and no error.">
+<defs>
+<marker id="ah-par" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="ah-par-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head-hi" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="ah-par-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head-bad" d="M0 0 L10 5 L0 10 z"/></marker>
+</defs>
+<text class="dg-h" x="0" y="12">DIFFERENT INPUT FOLDERS · SAFE SIDE BY SIDE</text>
+<rect class="dg-box" x="0" y="22" width="220" height="36" rx="7"/><text class="dg-t" x="12" y="37">run_model.py</text><text class="dg-s" x="12" y="51">input folder A</text>
+<path class="dg-l" d="M220 40 H326" marker-end="url(#ah-par)"/>
+<rect class="dg-store" x="330" y="22" width="200" height="36" rx="5"/><text class="dg-mb" x="342" y="37">input folder A/</text><text class="dg-s" x="342" y="51">its own tempFiles/</text>
+<path class="dg-l" d="M530 40 H596" marker-end="url(#ah-par)"/>
+<rect class="dg-store" x="600" y="22" width="160" height="36" rx="5"/><text class="dg-m" x="612" y="44">results/&lt;tag A&gt;/</text>
+<rect class="dg-box" x="0" y="66" width="220" height="36" rx="7"/><text class="dg-t" x="12" y="81">run_model.py</text><text class="dg-s" x="12" y="95">input folder B</text>
+<path class="dg-l" d="M220 84 H326" marker-end="url(#ah-par)"/>
+<rect class="dg-store" x="330" y="66" width="200" height="36" rx="5"/><text class="dg-mb" x="342" y="81">input folder B/</text><text class="dg-s" x="342" y="95">its own tempFiles/</text>
+<path class="dg-l" d="M530 84 H596" marker-end="url(#ah-par)"/>
+<rect class="dg-store" x="600" y="66" width="160" height="36" rx="5"/><text class="dg-m" x="612" y="88">results/&lt;tag B&gt;/</text>
+<text class="dg-h" x="0" y="132">ONE INPUT FOLDER · ONE RUN AT A TIME</text>
+<rect class="dg-box" x="0" y="142" width="220" height="36" rx="7"/><text class="dg-t" x="12" y="157">run_model.py</text><text class="dg-s" x="12" y="171">takes the folder's lock</text>
+<rect class="dg-box" x="0" y="186" width="220" height="36" rx="7"/><text class="dg-t" x="12" y="201">run_model.py, a second</text><text class="dg-s" x="12" y="215">refused: names the first</text>
+<rect class="dg-box" x="0" y="230" width="220" height="36" rx="7"/><text class="dg-t" x="12" y="245">run-*.cmd, another checkout</text><text class="dg-s" x="12" y="259">does not see the lock</text>
+<rect class="dg-hi" x="248" y="142" width="54" height="80" rx="6"/><text class="dg-t dg-mid" x="275" y="186">lock</text>
+<path class="dg-l-hi" d="M220 160 H244" marker-end="url(#ah-par-hi)"/>
+<path class="dg-l-hi" d="M302 160 H326" marker-end="url(#ah-par-hi)"/>
+<path class="dg-l-off" d="M220 204 H228"/><text class="dg-bad dg-mid" x="237" y="209" style="font-size:16px">×</text>
+<path class="dg-l-bad" d="M220 248 H326" marker-end="url(#ah-par-bad)"/>
+<rect class="dg-store" x="330" y="142" width="200" height="124" rx="5"/>
+<text class="dg-mb" x="342" y="162">input folder C/</text>
+<text class="dg-m" x="342" y="184">tempFiles/</text><text class="dg-s" x="342" y="198">fixed names</text>
+<text class="dg-m" x="342" y="220">inputData.xlsx</text><text class="dg-s" x="342" y="234">converted in place</text>
+<text class="dg-bad" x="342" y="256">both runs write here</text>
+<path class="dg-l" d="M530 160 H596" marker-end="url(#ah-par)"/>
+<rect class="dg-store" x="600" y="142" width="160" height="36" rx="5"/><text class="dg-m" x="612" y="164">results/&lt;tag 1&gt;/</text>
+<text class="dg-bad" x="604" y="202">both finish:</text><text class="dg-bad" x="604" y="216">a wrong answer, no error</text>
+<path class="dg-l-bad" d="M530 248 H596" marker-end="url(#ah-par-bad)"/>
+<rect class="dg-store" x="600" y="230" width="160" height="36" rx="5"/><text class="dg-m" x="612" y="252">results/&lt;tag 3&gt;/</text>
+</svg></div>
+<figcaption>The input folder, not the run, is what two runs must not share. <code>run_model.py</code> keeps a <code>.run_model.lock</code> in the folder while it runs it; a run started any other way does not look for one.</figcaption></figure>
+<ul class="rules">
+<li><strong>Side by side, different input folders only</strong><p>The two builds of the shipped config are two folders, and run side by side. One folder runs side by side only from copies, one for each run at once, inside the Backbone checkout, at the folder's size on disk each.</p><p class="by"><span class="badge ok">run_model.py</span> locks a folder, not the machine; the checkout's batch runner makes the copies itself, below.</p></li>
+<li><strong>Add runs while the runs an hour still rise</strong><p>A run's solver uses one core (<a href="#solver-threads">Solver threads</a>), so a machine with several cores carries several runs. Each one added slows the others, which share the processor and its memory, so the gain flattens, and where it stops is a fact about the machine. Leave the runs unpinned, so the operating system can use every core.</p><p class="by"><span class="badge warn">yours</span> measure it: the checkout's <code>scripts/measure_settings.py --at-once 1,2,4</code> runs a short case one, two and four at a time and reports runs an hour. What it finds belongs in the machine's own <code>local-setup.txt</code>.</p></li>
+<li><strong>Start no more runs than memory holds</strong><p>A year run holds more memory as it goes, its results so far beside its problem; an investment run holds its whole problem at once. Watch free memory as the runs start.</p><p class="if"><b>If not</b> the operating system moves memory to disk, and every run slows to a crawl.</p></li>
+<li><strong>A shared solver licence caps runs at once</strong><p>A run booked through a licence manager's wrapper holds a token for its whole length, one a colleague cannot get.</p><p class="by"><span class="badge warn">yours</span> ask before taking more than one.</p></li>
+<li id="the-run-cmd-files"><strong>The lock sees <code>run_model.py</code> and nothing else</strong><p>It stops the script colliding with itself, which is what a sweep would otherwise do. It cannot see a run from another checkout, or one started by a <code>run-*.cmd</code>: somebody's own script at the model folder's root, kept out of git, that calls <code>gams</code> directly for a run they watch, one at a time. One that ends in a bare <code>cmd</code>, left open so its log can be read, hangs forever under a script. A tracked run's plan and run share the lock, and count as one run.</p><p class="by"><span class="badge warn">yours</span> <code>run_model.py</code> for anything unattended; where several people or sessions share a machine, ask before starting a run.</p></li>
+<li><strong>A batch goes through the checkout's batch runner, not a loop</strong><p>The checkout's <code>scripts/sweep_backbone.py</code> resumes where a batch stopped, keeps a wall-clock budget and one toolchain per batch, and its <code>run_cells(..., workers=N)</code> runs cells side by side, each from its own copy of the input folder. A loop around <code>run_model.py</code> has none of these.</p></li>
+</ul>
+</section>
+
+<p class="group-h" data-toc="Settings"><b>Settings</b> · what a run solves, how fast it solves, and where each is defined</p>
+
+<section id="what-a-run-solves"><h2>What a run solves</h2>
+<p>A setting is one of two kinds. <span class="scope item">per run</span> A flag on the command line, for that run alone. <span class="scope global">per folder</span> A key of <code>src_files/config_*.ini</code>, or a line in <code>src_files/GAMS_files/</code>, written into the input folder when it is built: every run of the folder gets it, and a change needs a rebuild, whose log lists the values under <em>GAMS settings written</em>.</p>
+
+<section id="schedule-runs-and-investment-runs" data-cited="docs/investment.html, docs/mod-storage-tracker.html"><h3>Schedule runs and investment runs</h3>
+<p>Both start with <code>run_model.py</code> on the same built input folder, and the init file makes the difference: what is solved, and which settings are read.</p>
+<div class="pair choice">
+<div class="hi"><span class="fk">The default · <code>scheduleInit.gms</code></span><strong>Schedule run</strong>
+<p>One day or one week after another, each solve looking a horizon ahead.</p>
+<div class="cmd"><code>python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364</code></div>
+<ul>
+<li><code>--days</code>, the solve step, the horizon and its discount, and the forecast branches are set or read by <code>scheduleInit.gms</code>.</li>
+<li>This page is about this one, where the two differ.</li>
+</ul></div>
+<div><span class="fk">An init file of your own · none is shipped</span><strong>Investment run</strong>
+<p>One large solve over the periods its init file picks.</p>
+<div class="cmd"><code>python run_model.py &lt;input folder&gt; --year 1982 --tag &lt;name&gt; -- --init_file=investInit.gms</code></div>
+<ul>
+<li><code>--days</code> and the horizon belong to <code>scheduleInit.gms</code>: your init file reads them only if it is written to.</li>
+<li>The default tag says nothing of the init file, so give the run a <code>--tag</code> of its own.</li>
+<li><a href="investment.html#starting-an-investment-run">Starting an investment run</a> is its side.</li>
+</ul></div>
+</div>
+<div class="settings">
+<div class="setting" id="set-init-file"><div class="sk"><code class="sn">--init_file=&lt;file&gt;</code><span class="scope item">per run</span><span class="sf">after the bare <code>--</code>; declared in <code>src_files/GAMS_files/modelsInit.gms</code></span></div>
+<p>Which init file sets the run's time structure and run mode. Backbone reads it from the input folder, and a build copies every file of <code>src_files/GAMS_files/</code> there, so that is where one of your own goes. The checkout's runner refuses a name the folder does not hold, before GAMS starts.</p>
+<p class="sd">Default <code>scheduleInit.gms</code></p></div>
+</div>
+</section>
+
+<section id="horizon-and-horizon-discount" data-cited="CHANGELOG.md, docs/timeseries.html, docs/tyndp2026-scenario.html, src_files/GAMS_files/scheduleInit.gms"><h3>Horizon and horizon discount</h3>
+<p>Schedule runs only: this section and the next are what <code>scheduleInit.gms</code> sets.</p>
+<div class="settings">
+<div class="setting" id="set-bb-horizon-weeks"><div class="sk"><code class="sn">bb_horizon_weeks</code><span class="scope global">per folder</span><span class="sf"><code>src_files/config_*.ini</code>, written into <code>scheduleInit.gms</code></span></div>
+<p>How far each solve looks ahead, in whole weeks: 3 to 156, and long enough for a week of weekly steps after a solve's finer ones, 4 at a week a solve. A build with too short a horizon stops and names the weeks it needs. It also sizes the model's <code>t</code> set, so a change rebuilds the folder in full.</p>
+<p class="sd">Default <code>52</code>. Horizons shorter than a year have worked poorly in year runs, and <code>config_NT2026.ini</code> keeps 52, which its storage end levels need (<a href="tyndp2026-scenario.html#storages-end-where-they-start">Storages end where they start</a>).</p></div>
+<div class="setting" id="set-horizon-discount"><div class="sk"><code class="sn">horizonDiscount…</code><span class="scope global">per folder</span><span class="sf"><code>src_files/GAMS_files/scheduleInit.gms</code>, copied into every built folder</span></div>
+<p>How the objective weighs the hours of one solve: 1 on the realized hours and the three days after them, then less, falling linearly to <code>horizonDiscountFloor</code> at the horizon's end.</p>
+<p class="sd">Default: flat for three days past the realized hours, down to <code>0.95</code></p></div>
+</div>
+<p>That is Backbone's horizon discount (<code>../docs/features/horizon-discount.md</code>). <strong>It is a solver control, not a valuation:</strong></p>
+<ul>
+<li><strong>A falling weight orders hours that would otherwise cost the same</strong>, and an LP with fewer ties needs fewer iterations.</li>
+<li><strong>A floor of 0.95 moves no hour's weight by more than five percent</strong>, so it can reorder only choices whose costs lie that close. The hours a solve realizes always weigh exactly 1, so no result is discounted.</li>
+<li><strong>The three days at 1</strong> keep the daily cycling of pumped hydro, batteries and heat storage at full weight.</li>
+</ul>
+<div class="says"><div class="msg" data-level="error"><span class="lvl">stops</span><span class="mt">A domain error on <code>horizonDiscountFlatLength</code>.</span><p><strong>Asks:</strong> a Backbone checkout whose CHANGELOG lists the horizon discount.</p></div></div>
+</section>
+
+<section id="a-day-or-a-week-a-solve" data-cited="CHANGELOG.md, docs/mod-simplifying-NEBB.html, docs/mod-storage-tracker.html, docs/tyndp2026-scenario.html"><h3>A day or a week a solve</h3>
+<div class="settings">
+<div class="setting" id="set-bb-t-jump"><div class="sk"><code class="sn">bb_t_jump</code><span class="scope global">per folder</span><span class="sf"><code>src_files/config_*.ini</code>, written into <code>scheduleInit.gms</code></span></div>
+<p>How many hours a solve realizes before the next one starts: <code>24</code>, a day, or <code>168</code>, a week. Any whole number of days up to a week is accepted.</p>
+<p class="sd">Default <code>24</code>. <code>config_NT2026.ini</code> sets <code>168</code>.</p></div>
+</div>
+<p><code>scheduleInit.gms</code> lays each solve's time steps out from it, the hour where each length of step ends:</p>
+<div class="tw"><table class="kv"><thead><tr><th>Steps</th><th>A day a solve (24)</th><th>A week a solve (168)</th></tr></thead><tbody>
+<tr><td>an hour</td><td>to 27</td><td>to 171</td></tr>
+<tr><td>three hours</td><td>to 54</td><td>to 198</td></tr>
+<tr><td>six hours</td><td>to 168</td><td>to 336</td></tr>
+<tr><td>a day</td><td>to 336</td><td>to 504</td></tr>
+<tr><td>a week</td><td>to the horizon's end</td><td>to the horizon's end</td></tr>
+</tbody></table></div>
+<p><strong>At a week a solve, every week from a solve's start ends on a step edge.</strong> So a constraint on the state at the last hour of a whole week, such as a storage held at its start level at <code>t008736</code>, is built on exactly that hour in every solve. At a day a solve the weekly steps slide a day per solve, and the step that holds a given hour ends up to six days after it. That is why <code>config_NT2026.ini</code>, whose storages are held at <code>t008736</code>, solves a week at a time.</p>
+<p><strong>A run models whole jumps, at least one.</strong> Backbone stops a run that is not a whole number of jumps, so <code>scheduleInit.gms</code> cuts <code>--days</code> down to them. At a week a solve <code>--days 365</code> models 364 days and leaves out 31 December, and a run of fewer than seven days models one week. With a 52-week horizon a weekly solve has 259 time steps against a daily one's 112, by the layout above, and a year needs 52 of them instead of 364.</p>
+</section>
+
+<section id="a-planned-year" data-cited="docs/mod-storage-tracker.html"><h3>A planned year</h3>
+<p>A rolling solve sees most of its horizon in steps of a week, which average away the daily cycle of solar and undervalue what a storage holds there, so a year with seasonal storages spends them at the wrong time. <code>--tracker</code> runs the year twice with <code>mod-storage-tracker/</code>: first a plan, the whole run as one solve in 8-hour steps; then the ordinary rolling run, every long storage held at a price to the level the plan left at each week's end. It is for schedule runs, and holds every level at a week a solve, as the shipped config's folders are. <a href="mod-storage-tracker.html">A planned year</a> has how it works, what it stops on and what it moves.</p>
+<div class="settings">
+<div class="setting" id="set-tracker"><div class="sk"><code class="sn">--tracker</code><span class="scope item">per run</span><span class="sf"><code>run_model.py</code></span></div>
+<p>Makes the run two, the plan into <code>results/&lt;tag&gt;-plan/</code> and the run held to it into <code>results/&lt;tag&gt;/</code>, under one lock. Without it the mod is not loaded. The mod's own settings go after the bare <code>--</code>, such as <code>-- --trk_cost=60</code>.</p>
+<p class="sd">Default off</p></div>
+</div>
+<div class="cmd"><code>python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364 --tracker</code></div>
+</section>
+
+<section id="forecast-branches"><h3>Forecast branches</h3>
+<p>How many branches a folder has, how long each lasts and how it ends come from the config and are written into the folder when it is built: <a href="timeseries.html#forecast-branches">Forecast branches</a> has the settings and what they cost. <code>config_NT2026.ini</code> builds none (<code>energy_quantiles = {}</code>), so its runs see the realized weather alone.</p>
+<div class="settings">
+<div class="setting" id="set-forecasts"><div class="sk"><code class="sn">--forecasts=&lt;n&gt;</code><span class="scope item">per run</span><span class="sf">after the bare <code>--</code>; declared in <code>src_files/GAMS_files/changes.inc</code></span></div>
+<p>Runs the first <code>n</code> of the branches built, and rescales the remaining probabilities to sum to one. <code>-- --forecasts=3</code> on a four-branch folder drops <code>f04</code> and nothing else.</p>
+<p class="sd">Default: every branch the folder was built with</p></div>
+</div>
+<div class="says"><div class="msg" data-level="error"><span class="lvl">stops</span><span class="mt">A domain error on <code>forecastLength</code>.</span><p>A built folder states its branch lengths as <code>forecastLength</code>. <strong>Asks:</strong> a Backbone checkout whose CHANGELOG lists per-branch end methods and lengths.</p></div></div>
+</section>
+
+<section id="the-penalty-of-a-dummy" data-cited="CHANGELOG.md, docs/investment.html, docs/mod-simplifying-NEBB.html, docs/tyndp2026-scenario.html"><h3>The penalty of a dummy</h3>
+<p>A dummy lets a run break a constraint at a penalty: energy added to or taken from a node, a minimum missed, a user constraint not met. Backbone sets every penalty from one base, and input data that gives its own wins: a node's <code>balancePenalty</code>, a unit's <code>rampUpPenalty</code>, <code>rampDownPenalty</code> or <code>minGenPenalty</code>, or a user constraint's <code>penalty</code>. <code>../docs/features/dummy-variables.md</code> has every kind and what it costs against the base.</p>
+<div class="settings">
+<div class="setting" id="set-bb-penalty"><div class="sk"><code class="sn">bb_penalty</code><span class="scope global">per folder</span><span class="sf"><code>src_files/config_*.ini</code>, written into <code>changes.inc</code></span></div>
+<p>The base for every run of the folder. <code>changes.inc</code> is read before Backbone sets its penalties. Left out, the folder keeps Backbone's own.</p>
+<p class="sd">Default: Backbone's, <code>1e4</code> in a schedule run. <code>config_NT2026.ini</code> sets <code>3010</code>.</p></div>
+<div class="setting" id="set-penalty"><div class="sk"><code class="sn">--penalty=&lt;value&gt;</code><span class="scope item">per run</span><span class="sf">after the bare <code>--</code>; Backbone's own</span></div>
+<p>The base for this run, over <code>bb_penalty</code>.</p>
+<p class="sd">Default: <code>bb_penalty</code>, else Backbone's: <code>1e4</code> for a schedule run, <code>1e6</code> for an investment run</p></div>
+</div>
+<p><strong>A lower base narrows the range of the numbers in each solve.</strong> It stays above every real cost, or a dummy becomes cheaper than running a plant.</p>
+<p><strong>Backbone writes a node's dummy or a user constraint's as a warning when its price is at or above the base, and as a note when it is under it.</strong> Every other kind of dummy is a warning whatever its price. That is how a price of lost load reads: <code>config_NT2026.ini</code> sets the base to 3,010 and its workbook gives electricity and hydrogen nodes 3,000, so demand a run cannot meet is a note, and energy added to any other node is a warning, a fault. <a href="tyndp2026-scenario.html#shortfalls-and-penalties">Shortfalls and penalties</a> has every price of the scenario.</p>
+</section>
+</section>
+
+<section id="how-fast-it-solves"><h2>How fast it solves</h2>
+<p>A batch is fast through several input folders at once, each run on one solver thread (<a href="#running-more-than-one">Running more than one</a>), not through giving one run more of the machine.</p>
+
+<section id="solver-threads" data-cited="docs/investment.html, src_files/GAMS_files/1_options.gms"><h3>Solver threads</h3>
+<div class="settings">
+<div class="setting" id="set-threads-file"><div class="sk"><code class="sn">threads</code><span class="scope global">per folder</span><span class="sf"><code>src_files/GAMS_files/1_options.gms</code>, copied into every built folder</span></div>
+<p>The solver's threads for every run of the folder: <code>0</code> every core, a negative number every core but that many.</p>
+<p class="sd">Default <code>1</code></p></div>
+<div class="setting" id="set-threads"><div class="sk"><code class="sn">--threads N</code><span class="scope item">per run</span><span class="sf"><code>run_model.py</code></span></div>
+<p>The solver's threads for this run alone, over the folder's own. It writes <code>option threads = N;</code> into a mod folder inside the run's output folder, passed in the highest <code>--modN_dir</code> slot your own arguments leave free. A later slot wins, so it overrides the folder and any mod of yours below it.</p>
+<p class="sd">Default: the folder's <code>1_options.gms</code></p></div>
+</div>
+<p><strong>One thread, for every run, schedule or investment.</strong> Given more, a solver can race several LP algorithms at once on each solve, and the threads that lose only take cores from the runs beside it. The Backbone checkout timed every run type on several solvers: every core but one never beat one thread on a single run of either kind, the one run where more threads helped was small, and several runs at <code>-1</code> at once was the worst setting measured (<code>../docs/running-backbone/performance-settings.md</code>, <em>One solver thread per run</em>). <code>--threads</code> is there to try another count on your own model, kept only once it has been timed there.</p>
+</section>
+
+<section id="performance-cores-an-optional-safeguard" data-cited="CHANGELOG.md"><h3 data-toc="Performance cores">Performance cores: an optional safeguard</h3>
+<p>Many recent processors have fast performance cores and slower efficiency cores. The operating system usually gives a run a fast one, but not reliably: a run started beside other work, on battery or during a virus scan can land on a slow one. The pin is for one-thread runs, which every run here is by default.</p>
+<div class="settings">
+<div class="setting" id="set-cpus"><div class="sk"><code class="sn">--cpus &lt;list&gt;</code><span class="scope item">per run</span><span class="sf"><code>run_model.py</code>, passed to the checkout's runner</span></div>
+<p>Holds GAMS and the solver on the logical processors listed, such as <code>0-3</code> or <code>0,2,4-5</code>, for as long as the run lasts. It works through processor affinity, which macOS lacks: there the flag is refused before GAMS starts, as is a processor the machine does not have.</p>
+<p class="sd">Default: not pinned</p></div>
+</div>
+<ul>
+<li><strong>A safeguard, not a speed-up.</strong> On a quiet machine an unpinned run already gets a fast core. What the pin buys is that a long run cannot slip onto a slow core when something else starts.</li>
+<li><strong>Fewer pinned runs than performance cores.</strong> A pinned run cannot move: with every performance core held, other work lands on the same cores and slows all of them. Run the rest unpinned.</li>
+<li><strong>Only with a list proven on the machine.</strong> The machine's <code>local-setup.txt</code> records which processors are the fast ones, and the Backbone checkout's <code>backbone-quickstart</code> skill has the check that finds them and proves the pin. With no list recorded, do not guess one.</li>
+<li><strong>Pin any run you time.</strong> An unpinned run's wall time includes whichever kind of core it landed on, so compare runs by solver iterations, not by wall clock.</li>
+</ul>
+<div class="callout trap"><p><strong>With <code>--cpus</code>, never more threads than the processors listed.</strong> The threads that lose the race crowd the one that finishes, and the run is slower than unpinned.</p></div>
+<p>A pinned run starts with <code>[pin] processors &lt;list&gt;, which GAMS and the solver inherit</code>, and every <code>--cpus</code> from here brings this warning:</p>
+<div class="says">
+<div class="msg" id="msg-cpus-threads" data-level="warn"><span class="lvl">warns</span><code>[warn] --cpus &lt;list&gt; without --threads leaves the thread count to the model's 1_options.gms, and at threads = -1 that is &lt;n&gt; threads on &lt;m&gt; processors. Give --threads 1, the measured default, or at most &lt;m&gt;.</code><p><code>run_model.py</code>'s <code>--threads</code> reaches the run through a mod folder that the runner does not see. <strong>Asks:</strong> nothing of a folder this project built, whose <code>1_options.gms</code> gives the solver one thread, unless <code>--threads</code> was raised above the processors listed.</p></div>
+</div>
+</section>
+
+<section id="simplifying-for-speed" data-cited="docs/mod-simplifying-NEBB.html"><h3>Simplifying for speed</h3>
+<p><code>mod-simplify-NEBB/</code> writes each solve of a schedule run with fewer equations and variables, for production runs at a day a solve on data that already runs cleanly without it. <strong>It stops on every folder <code>config_NT2026.ini</code> builds</strong>: their Polish hydro, their week a solve and their user constraints each stop it. <a href="mod-simplifying-NEBB.html">Simplifying for speed</a> says which folders it is for, and what each part moves in the results.</p>
+<div class="settings">
+<div class="setting" id="set-mod-simplify"><div class="sk"><code class="sn">--mod1_dir=&lt;mod&gt;</code><span class="scope item">per run</span><span class="sf">after the bare <code>--</code>; the path is from the Backbone checkout</span></div>
+<p><code>-- --mod1_dir=north_european_model/mod-simplify-NEBB</code> loads the mod. Everything it does is on whenever it is loaded; its own settings, such as <code>--msn_keepDummies=yes</code>, are on its page.</p>
+<p class="sd">Default: not loaded</p></div>
+</div>
+</section>
+</section>
+
+<section id="where-it-is-defined"><h2>Where it is defined</h2>
+<dl class="glance files">
+<div><dt><a class="ref" href="../run_model.py"><code>run_model.py</code></a></dt><dd>the command, its reasoning in the module docstring, and every refusal (each a <code>SystemExit</code>): <code>resolve_input_folder</code> and <code>do_list</code> for the folder, <code>take_lock</code> for <code>.run_model.lock</code>, <code>default_tag</code>, <code>check_passthrough</code>, <code>tracker_stages</code> for <code>--tracker</code>, <code>write_threads_layer</code> for <code>--threads</code></dd></div>
+<div><dt><a class="ref" href="../tests/unit/test_run_model.py"><code>tests/unit/test_run_model.py</code></a></dt><dd>what the tests pin of it</dd></div>
+<div><dt><a class="ref" href="../src_files/GAMS_files/scheduleInit.gms"><code>src_files/GAMS_files/scheduleInit.gms</code></a></dt><dd>a schedule run: <code>t_horizon</code>, <code>t_jump</code>, <code>t_end</code> from <code>--days</code>, <code>horizonDiscountFloor</code>, the step layout (<code>mInterval</code>), the forecast structure</dd></div>
+<div><dt><a class="ref" href="../src_files/GAMS_files/changes.inc"><code>src_files/GAMS_files/changes.inc</code></a></dt><dd>the switches this model declares, with their defaults (<code>modelYear</code>, <code>climateYear</code>, <code>modelledDays</code>, <code>forecasts</code>), and <code>penalty</code></dd></div>
+<div><dt><a class="ref" href="../src_files/GAMS_files/modelsInit.gms"><code>src_files/GAMS_files/modelsInit.gms</code></a>, <a class="ref" href="../src_files/GAMS_files/1_options.gms"><code>1_options.gms</code></a></dt><dd><code>init_file</code>; <code>threads</code> and the other solver options</dd></div>
+<div><dt><a class="ref" href="../build_input_data.py"><code>build_input_data.py</code></a></dt><dd>the config's keys written into the GAMS files: <code>_patch_gams_file_content</code>, and <code>_log_gams_settings</code> for the log's <em>GAMS settings written</em></dd></div>
+<div><dt><a class="ref" href="../src/infrastructure/config_reader.py"><code>src/infrastructure/config_reader.py</code></a></dt><dd>the checks on <code>bb_horizon_weeks</code>, <code>bb_t_jump</code> and <code>bb_penalty</code>; <code>schedule_step_blocks</code></dd></div>
+<div><dt><a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a></dt><dd>the shipped values, each key explained in its comment block</dd></div>
+<div><dt><a class="ref" href="../mod-storage-tracker/README.md"><code>mod-storage-tracker/</code></a>, <a class="ref" href="../mod-simplify-NEBB/README.md"><code>mod-simplify-NEBB/</code></a></dt><dd>the two mods; their pages are <a href="mod-storage-tracker.html">A planned year</a> and <a href="mod-simplifying-NEBB.html">Simplifying for speed</a></dd></div>
+</dl>
+
+<section id="what-the-backbone-checkout-above-adds"><h3 data-toc="The checkout above">What the Backbone checkout above adds</h3>
+<p>Named, not repeated, and read by path from the model folder.</p>
+<dl class="glance files">
+<div><dt><code>../scripts/run_backbone.py</code></dt><dd>one run with its own scratch, listing, log and solver; every <code>[FAIL]</code>, <code>[warn]</code> and <code>[note]</code> before it starts, and its closing lines (<code>warnings_report</code>, <code>abort_report</code>, <code>threads_warning</code>)</dd></div>
+<div><dt><code>../inc/4b_outputInvariant.gms</code></dt><dd>what Backbone writes into <code>warnings.log</code> at a run's end</dd></div>
+<div><dt><code>../scripts/sweep_backbone.py</code>, <code>../scripts/measure_settings.py</code></dt><dd>a batch side by side (<code>run_cells</code>); timing a setting, or runs at once (<code>--at-once</code>)</dd></div>
+<div><dt><code>../scripts/print_results.py</code>, <code>../scripts/compare_gdx.py</code></dt><dd>a run's result symbols; whether two runs agree</dd></div>
+<div><dt><code>../.claude/skills/backbone-scenario-runner/</code></dt><dd>running and varying a model, sweeps, batches</dd></div>
+<div><dt><code>../.claude/skills/backbone-result-reader/</code></dt><dd>reading, comparing and plotting results</dd></div>
+<div><dt><code>../.claude/skills/backbone-performance-tuner/</code></dt><dd>where a run's time goes</dd></div>
+<div><dt><code>../.claude/skills/backbone-quickstart/</code></dt><dd>install, environment, "why won't it run at all", and the check that finds the fast cores</dd></div>
+<div><dt><code>../docs/automation/scripted-and-batch-runs.md</code></dt><dd>batches, runs at once and timed runs, for a person</dd></div>
+<div><dt><code>../docs/running-backbone/</code></dt><dd>command line parameters, schedule and investment runs, performance settings, solver option files</dd></div>
+<div><dt><code>../docs/features/horizon-discount.md</code>, <code>../docs/features/dummy-variables.md</code></dt><dd>the horizon discount; every kind of dummy and its penalty</dd></div>
+<div><dt><code>../docs/dictionary.md</code>, <code>../docs/features.md</code></dt><dd>the authoritative parameter and feature reference</dd></div>
+</dl>
+</section>
+</section>
+
+<footer class="foot"><p>See also <a href="investment.html#starting-an-investment-run">Starting an investment run</a>, <a href="timeseries.html#forecast-branches">Forecast branches</a>, and <a href="tyndp2026-scenario.html#checking-a-build-and-a-run">Checking a build and a run</a> for the scenario's own checks. The runner is <a class="ref" href="../run_model.py"><code>run_model.py</code></a>; its module docstring is the reasoning behind it.</p></footer>
+</main></div>
+</body></html>

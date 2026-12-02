@@ -43,7 +43,7 @@ if (mType('schedule'),
 
     // Horizon discount: weight 1 for the realized hours (t_jump) and 3 more days, then a
     // linear fall to 0.95 at the horizon end. It orders otherwise equal-cost hours for the
-    // solver rather than valuing the far horizon less. See docs/running-the-model.md
+    // solver rather than valuing the far horizon less. See docs/running-the-model.html
     mSettings('schedule', 'horizonDiscountFlat') = 1;
     mSettings('schedule', 'horizonDiscountFlatLength') = 24*3;
     mSettings('schedule', 'horizonDiscountRampLength') = mSettings('schedule', 't_horizon') - mSettings('schedule', 't_jump') - mSettings('schedule', 'horizonDiscountFlatLength');

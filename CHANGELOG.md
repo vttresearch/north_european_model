@@ -10,92 +10,92 @@ history in [README.md](README.md).
 Every processor now proves its input data before using it, names what it could
 not build and why, and has a documentation page of its own.
 
-- How the build turns an hourly source into Backbone input: [docs/timeseries.md](docs/timeseries.md).
+- How the build turns an hourly source into Backbone input: [docs/timeseries.html](docs/timeseries.html).
 - hydro: built only for the hydro nodes `nodedata` carries; reservoir sizes come
   from `nodedata` `upwardLimit` and `PECD-hydro-capacities.csv` is removed; inflow
   and the seasonal fill limits are continuous over the year change; several
   zero-inflow and zero-limit periods from partial source data fixed; AT00 has its
-  seasonal limits back. [docs/hydro.md](docs/hydro.md)
+  seasonal limits back. [docs/hydro-pecd42.html](docs/hydro-pecd42.html)
 - electricity demand: every scenario year reads the 2030 profiles, because the
-  2040 ones contain hours of negative demand. [docs/elec-demand-timeseries.md](docs/elec-demand-timeseries.md)
-- district heating: [docs/dh-demand-timeseries.md](docs/dh-demand-timeseries.md)
-- wind and solar: [docs/vre-timeseries.md](docs/vre-timeseries.md)
+  2040 ones contain hours of negative demand. [docs/elec-demand-timeseries.html](docs/elec-demand-timeseries.html)
+- district heating: [docs/dh-demand-timeseries.html](docs/dh-demand-timeseries.html)
+- wind and solar: [docs/vre-timeseries.html](docs/vre-timeseries.html)
 - `VRE_MAF2019` and `hydro_mingen_limits_MAF2019` removed. A config still naming
   either writes no timeseries for it; switch to `VRE_PECD`.
 - Demand grids with no processor of their own get a constant `influx` instead of
   a flat timeseries; `ts_influx_other_demands.gdx` is no longer written.
 - A processor contributes to the source data tables instead of returning a
   secondary result; the `secondary_output_name` spec field is retired.
-  [docs/timeseries.md](docs/timeseries.md)
+  [docs/timeseries.html](docs/timeseries.html)
 - A `node`, `grid` or `flow` a processor builds data for that the source data
   does not have is reported.
 - wind and solar: capacity factors are built only for the nodes `unitdata`
-  attaches a unit of that flow to. [docs/vre-timeseries.md](docs/vre-timeseries.md)
+  attaches a unit of that flow to. [docs/vre-timeseries.html](docs/vre-timeseries.html)
 - The build reports what needs acting on rather than what happened: an absence
   the source workbooks already state is silent, and what the rules handled is a
-  line of counts. [docs/timeseries.md](docs/timeseries.md)
+  line of counts. [docs/timeseries.html](docs/timeseries.html)
 - `is_input_data_dependent` is retired and a timeseries processor is never copied
   between scenario folders; a config still setting it is ignored, and a
   multi-scenario build costs about a minute more per scenario.
 - A processor reruns when the input it is given changed or its own code changed,
   and the build names the value that changed. Editing a cost in `unitdata` no
   longer rebuilds the wind and solar timeseries.
-  [docs/timeseries.md](docs/timeseries.md)
+  [docs/timeseries.html](docs/timeseries.html)
 - `requires_source_data` names the columns of each table a processor reads, and
   a processor receives only those. The older tuple-of-table-names form still
   works and delivers the whole frame.
-  [docs/timeseries.md](docs/timeseries.md)
+  [docs/timeseries.html](docs/timeseries.html)
 - `reads_input_files` declares the files a processor opens, so a replaced PECD
   download is noticed. A processor declaring none is rerun every build.
-  [docs/timeseries.md](docs/timeseries.md)
+  [docs/timeseries.html](docs/timeseries.html)
 - The annual summary CSVs are removed; the `annual_summary` spec field is
   retired and a config still setting it is ignored.
 - A cold build is about a third faster.
 - electricity demand: ES00 and PL00 no longer step at the year change; the
-  workbook's copied last hour is interpolated. [docs/elec-demand-timeseries.md](docs/elec-demand-timeseries.md#the-last-hour-of-the-year)
+  workbook's copied last hour is interpolated. [docs/elec-demand-timeseries.html](docs/elec-demand-timeseries.html#the-last-hour-of-the-year)
 - A climate window that is not a whole number of years, or is longer than five,
-  warns. [docs/timeseries.md](docs/timeseries.md#climate-years-and-the-window)
+  warns. [docs/timeseries.html](docs/timeseries.html#climate-years-and-the-window)
 - Forecast branches are quantiles across the climate windows, so a forecast and
   a realized `t` name the same hour and no New Year step sits inside a window.
-  [docs/timeseries.md](docs/timeseries.md#forecast-branches)
+  [docs/timeseries.html](docs/timeseries.html#forecast-branches)
 - A timeseries spec can set its own `energy_quantiles`, and `forecast_branches`
   sets each branch's length and end: cut, bound to the central branch, or continued
   on its data.
-  [docs/timeseries.md](docs/timeseries.md#how-long-a-branch-lasts-and-how-it-ends)
+  [docs/timeseries.html](docs/timeseries.html#how-long-a-branch-lasts-and-how-it-ends)
 - `energy_quantiles` replaces `forecast_quantiles`: a branch's value is an energy,
   per series and over the branch's length. `0.5` is each series' mean (a per-hour
   median carried 70 % of onshore wind's), `0.1` a one-in-ten low. A config with
-  the old key stops with the reason. [docs/timeseries.md](docs/timeseries.md#what-an-energy-quantile-means)
+  the old key stops with the reason. [docs/timeseries.html](docs/timeseries.html#what-an-energy-quantile-means)
 - `ts_node` files carry `t000000`, a copy of `t000001`, so Backbone no longer
   copies it and notes so in warnings.log.
 - The timeseries GDX files go into a `timeseries/` subfolder of the built folder,
   which `import_timeseries.inc` loads them from.
 - `zone_folding` spec key: a model zone made of several zones of the source file.
   Demand and inflow are summed, capacity factors take the capacity-weighted mean.
-  [docs/timeseries.md](docs/timeseries.md#a-model-zone-made-of-several-source-zones)
-- `EV_charging_TYNDP2026` processor. [docs/ev-charging-timeseries.md](docs/ev-charging-timeseries.md)
+  [docs/timeseries.html](docs/timeseries.html#a-model-zone-made-of-several-source-zones)
+- `EV_charging_TYNDP2026` processor. [docs/ev-charging-timeseries.html](docs/ev-charging-timeseries.html)
 - `VRE_PECD` reads solar thermal power, flow `CSP`.
 - Weather folders are named `<PECD version>-<main technology>-<sub technology>`.
   Rename `PECD-PV`, `PECD-onshore` and `PECD-offshore` in `src_files/timeseries/` to
   `PECD41-PV-single`, `PECD41-onshore-current` and `PECD41-offshore-future21`.
 - `fill_sub_folder` spec key: a second PECD folder for the nodes the first leaves
-  empty. [docs/vre-timeseries.md](docs/vre-timeseries.md#a-second-folder-for-empty-zones)
+  empty. [docs/vre-timeseries.html](docs/vre-timeseries.html#a-second-folder-for-empty-zones)
 - `unit_limits_monthly` processor: unit availability and minimum generation by month,
-  from a table of shares. [docs/unit-limits-timeseries.md](docs/unit-limits-timeseries.md)
+  from a table of shares. [docs/unit-limits-timeseries.html](docs/unit-limits-timeseries.html)
 - `VRE_TYNDP2026` and `elec_demand_TYNDP2026` processors: wind, solar and demand of
   TYNDP 2026's own weather scenarios.
-  [docs/tyndp2026-weather-timeseries.md](docs/tyndp2026-weather-timeseries.md)
+  [docs/tyndp2026-weather-timeseries.html](docs/tyndp2026-weather-timeseries.html)
 - `hydro_inflow_PECD42` and `hydro_storage_limits_shares` processors: inflow from
   PECD 4.2's weekly files, and level limits from a table of shares.
-  [docs/hydro-pecd42.md](docs/hydro-pecd42.md)
+  [docs/hydro-pecd42.html](docs/hydro-pecd42.html)
 - `EV_fleet_demand` and `EV_fleet_availability` processors: a zone's vehicles as a
   fixed share and one flexible fleet. `EV_charging_TYNDP2026` leaves a fleet's nodes
   alone. [docs/ev-fleets.html](docs/ev-fleets.html)
 - `hydro_inflow_PECD42`: `zone_factors`, one factor per zone of the files. Norway's
   five zones take their observed water of 2015-2025 in `NationalTrends2026`.
-  [docs/hydro-pecd42.md](docs/hydro-pecd42.md#zone-factors)
+  [docs/hydro-pecd42.html](docs/hydro-pecd42.html#zone-factors)
 - `processors/base_*.py`: a base class a family of processors shares, watched by the cache.
-  [docs/timeseries.md](docs/timeseries.md#code-that-several-processors-share)
+  [docs/timeseries.html](docs/timeseries.html#code-that-several-processors-share)
 - `copernicusAPI/` and `entsoeAPI/`: scripts that fetch PECD 4.2 and ENTSO-E
   transparency data, each with a personal key that stays out of git.
 
@@ -115,12 +115,12 @@ not build and why, and has a documentation page of its own.
   reservoir floor looks a week ahead in its level limits. A zone's vehicles are a
   fixed share and one flexible fleet (variant `ev`: `1fleet`, the default); the
   build `ev-timeseries` has them as a charging profile.
-  [docs/tyndp2026-scenario.md](docs/tyndp2026-scenario.md)
+  [docs/tyndp2026-scenario.html](docs/tyndp2026-scenario.html)
 
 ### Source workbooks
 
 - `unittypedata_compilation.xlsx`: hydro turbines convert at 1, because inflow is
-  electricity, and pumps at 0.75 ([docs/hydro.md](docs/hydro.md#inflow-is-electricity));
+  electricity, and pumps at 0.75 ([docs/hydro-pecd42.html](docs/hydro-pecd42.html#inflow-is-electricity));
   batteries and heat storages lose only on charging, 0.90 and 0.99, as hydrogen
   storage does, so a storage holds its hours times its discharge MW exactly: batteries
   6 % and heat storages 1 % less than before; electrolysers at 0.69, and
@@ -130,7 +130,7 @@ not build and why, and has a documentation page of its own.
   only. Hydro turbines and pumps have none (were 3 to 5.5); hydrogen turbines and coal
   heat-only boilers gain them.
 - A row for one scenario or year below its sheet's `all` / `1` row is no longer
-  reported as a key written twice in one sheet. [docs/source-data.md](docs/source-data.md#a-key-written-twice-in-one-sheet)
+  reported as a key written twice in one sheet. [docs/source-data.html](docs/source-data.html#a-key-written-twice-in-one-sheet)
 - Variants replace `scenario_alternatives` … `scenario_alternatives4`, which a
   config may no longer carry, even empty. A workbook declares variants in a
   `variantdata` sheet and tags rows `variant:option`; the config's `variants`
@@ -138,7 +138,7 @@ not build and why, and has a documentation page of its own.
   `<prefix>_<scenario>_<year>_<build>` each, and `--variant <build>` builds one.
   `add_scen_tags` is `scenario`, `year`, `variant`, `name`: the `alternative*`
   cells are gone, and its GDX set has four dimensions.
-  [docs/variants.md](docs/variants.md)
+  [docs/variants.html](docs/variants.html)
 - Finnish district heating is the variant `dh-level`: `national`, `capitals` (the
   default: the capital region and the rest) or `cities` (the eight nodes as before).
   The shipped configs build two Finnish heat nodes where they built eight.
@@ -150,7 +150,7 @@ not build and why, and has a documentation page of its own.
   maximum as `availability`, and revised minimum generation, dropped for the
   `AT00` and `SE04` reservoirs (7 and 5 MW). `FR00_ror` capacity falls
   20 500 -> 13 614 MW, the one fleet its inflow could not support.
-  [docs/hydro.md](docs/hydro.md)
+  [docs/hydro-pecd42.html](docs/hydro-pecd42.html)
 - `AT00` and `DE00` run-of-river ramp limits are 0.001 higher, 0.00331 and 0.00395,
   from runs of difficult hydro years.
 - Hydro minimum generation is Backbone's `minGen` and `minGenPenalty` on the
@@ -164,13 +164,13 @@ not build and why, and has a documentation page of its own.
 - `generator_ID` is removed. A `unitdata` row names its `unittype` directly, and
   `unittypedata` is keyed on `unittype` with a free-text `## Description` column
   in place of the old name.
-  [docs/source-workbook-conventions.md](docs/source-workbook-conventions.md)
+  [docs/source-workbook-conventions.html](docs/source-workbook-conventions.html)
 - `transferdata` is unidirectional: one row per line per direction, with
   `transferCap` in place of `export_capacity` and `import_capacity`. Either old
   column is named by the build and contributes nothing.
-  [docs/source-workbook-conventions.md](docs/source-workbook-conventions.md)
+  [docs/source-workbook-conventions.html](docs/source-workbook-conventions.html)
 - `##` in a cell skips the row, `##` in a column header skips the column.
-  [docs/source-workbook-conventions.md](docs/source-workbook-conventions.md)
+  [docs/source-workbook-conventions.html](docs/source-workbook-conventions.html)
 - A build no longer holds every source workbook open for its whole run, which
   made them read-only in Excel while it ran.
 - Excel error values now reach the report at all. pandas turns every error cell
@@ -186,7 +186,7 @@ not build and why, and has a documentation page of its own.
 - A blank key column, or a year that is neither a real year nor the `1` meaning
   every year, is an error naming the spreadsheet row. Such a row used to be
   dropped in silence.
-  [docs/source-workbook-conventions.md](docs/source-workbook-conventions.md)
+  [docs/source-workbook-conventions.html](docs/source-workbook-conventions.html)
 - Source workbooks renamed for what they hold: `dheat_balticData.xlsx`,
   `dheat_unitdata_PL_DE_AT.xlsx`, `dheat_unitdata_SE_DK.xlsx`. The unused
   `unitdata_TYNDP-2020.xlsx` and `unitdata_additional-*.xlsx` are removed, and
@@ -202,9 +202,9 @@ not build and why, and has a documentation page of its own.
 - `merge_row_by_row`: column titles compared case-insensitively, first spelling kept.
 - Excluding a grid or node says how many units it removed.
 - A column no stage reads is reported by file and sheet.
-  [docs/source-workbook-conventions.md](docs/source-workbook-conventions.md)
+  [docs/source-workbook-conventions.html](docs/source-workbook-conventions.html)
 - What the source data phase does with a workbook:
-  [docs/source-data.md](docs/source-data.md)
+  [docs/source-data.html](docs/source-data.html)
 - A demand written as `0` is kept instead of being deleted as an empty row.
 - `multiply` leaves a value unchanged when either side is missing, instead of
   writing `0`.
@@ -225,30 +225,30 @@ not build and why, and has a documentation page of its own.
 ### Input excel builder
 
 - How the builder turns the source data tables into `inputData.xlsx`:
-  [docs/input-excel.md](docs/input-excel.md).
+  [docs/input-excel.html](docs/input-excel.html).
 - p_gn/p_gnn/p_gnu_io/p_unit/p_gnBoundaryPropertiesForStates: empty parameter
   columns are dropped, always keeping one.
 - storage starts: a node with no determinable start level is reported. It was
   already left unbounded, but `boundStart=1` and a 0 reference made it look bound.
 - Node state boundaries are read from one table, and it states whether each one
   is a constant or a timeseries instead of that following from where it came
-  from. [docs/source-workbook-conventions.md](docs/source-workbook-conventions.md)
+  from. [docs/source-workbook-conventions.html](docs/source-workbook-conventions.html)
 - hydro storage starts: a share of the band, from `nodedata` `relative`, written
   as `boundStartRelative`; the `changes.inc` override is removed. Needs Backbone
-  with `boundStartRelative`. [docs/hydro.md](docs/hydro.md#start-levels)
+  with `boundStartRelative`. [docs/hydro-pecd42.html](docs/hydro-pecd42.html#start-levels)
 - `useTimeSeries` and `storageValueUseTimeSeries` spelled `useTimeseries` and
   `storageValueUseTimeseries`, following Backbone.
 - `boundStart` is dropped when no node has a storage start level, rather than
   written as a column of zeros.
 - Warnings name the first three offenders and then count the rest, instead of
-  one line each. [docs/timeseries.md](docs/timeseries.md)
+  one line each. [docs/timeseries.html](docs/timeseries.html)
 - `p_gn` `maxInvest`, `invCost`, `annuityFactor` and `p_gnu_io` `profitMargin` are read.
 - `becomeAvailable` / `becomeUnavailable` are written as `utAvailabilityLimits`, not
-  `p_unit`; a cell is a time step number, `1` = `t000001`. [docs/investment.md](docs/investment.md)
+  `p_unit`; a cell is a time step number, `1` = `t000001`. [docs/investment.html](docs/investment.html)
 - A unit dropped for zero capacity is left out of `unit`, `unittype` and
   `unitUnittype` too, so Backbone no longer defaults and deactivates it.
 - A unit with two inputs tied by `cb` gets its input capacities filled in: the fuel
-  capacity of one input, split in the ratio. [docs/input-excel.md](docs/input-excel.md)
+  capacity of one input, split in the ratio. [docs/input-excel.html](docs/input-excel.html)
 
 ### Test suite
 
@@ -387,23 +387,23 @@ not build and why, and has a documentation page of its own.
 - `run_model.py` takes the built input folder (`run_model.py <input folder>`)
   instead of a scenario name, and `--input-dir` is gone. `--list` lists built folders
   and which config wrote each; the default tag is `<folder>-<year>-<days>d`.
-- `docs/running-the-model.md`: how a built folder becomes a solved model.
+- `docs/running-the-model.html`: how a built folder becomes a solved model.
 - `mod-simplify-NEBB/`: a mod that takes 15-20 % less time, with results close to a
   run without it.
-  [docs/mod-simplifying-NEBB.md](docs/mod-simplifying-NEBB.md)
+  [docs/mod-simplifying-NEBB.html](docs/mod-simplifying-NEBB.html)
 - `run_model.py --tracker` and `mod-storage-tracker/`: a year as a plan in one coarse
   solve and the rolling run held to its weekly storage levels.
-  [docs/mod-storage-tracker.md](docs/mod-storage-tracker.md)
+  [docs/mod-storage-tracker.html](docs/mod-storage-tracker.html)
 - `1_options.gms`: `threads = 1`, was -1, for schedule runs. CPLEX raced LP
   algorithms on seven threads and dual simplex, which uses one, won every solve;
   one thread does the same work faster and leaves the other cores to parallel
   runs. An investment run takes more with `--threads`.
-- `docs/running-the-model.md`: schedule and investment runs side by side; the
+- `docs/running-the-model.html`: schedule and investment runs side by side; the
   threads, parallel and pinning rules are for schedule runs.
 - `run_model.py --cpus <list>` holds a run on those processors, through the
   parent's `run_backbone.py --cpus`; `--threads <n>` sets one run's solver threads,
   and a run on another `--init_file` without it gets a note.
-  [docs/running-the-model.md](docs/running-the-model.md#performance-cores-an-optional-safeguard)
+  [docs/running-the-model.html](docs/running-the-model.html#performance-cores-an-optional-safeguard)
 - One solver thread for investment runs too, as the parent checkout measured;
   `run_model.py` no longer points another `--init_file` at `--threads -1`.
 - run-*.cmd: the comment claiming unique `scrdir` makes parallel runs safe was
@@ -414,13 +414,13 @@ not build and why, and has a documentation page of its own.
   The Spine Toolbox Backbone item passed 4 and now passes 3.
 - `bb_horizon_weeks` config key sets the schedule horizon, default 52 weeks (was a
   fixed 65); it also sizes the `t` set.
-  [docs/running-the-model.md](docs/running-the-model.md#horizon-and-horizon-discount)
+  [docs/running-the-model.html](docs/running-the-model.html#horizon-and-horizon-discount)
 - `bb_t_jump` config key: hours a solve realizes, default 24. 168 solves a week at a
   time, steps laid out from it; a run models whole jumps (364 of 365 days).
-  [docs/running-the-model.md](docs/running-the-model.md#a-day-or-a-week-a-solve)
+  [docs/running-the-model.html](docs/running-the-model.html#a-day-or-a-week-a-solve)
 - `bb_penalty` config key: the dummies' base penalty, Backbone's `--penalty`,
   written into `changes.inc`; unset keeps Backbone's 1e4.
-  [docs/running-the-model.md](docs/running-the-model.md#the-penalty-of-a-dummy)
+  [docs/running-the-model.html](docs/running-the-model.html#the-penalty-of-a-dummy)
 - scheduleInit.gms: horizon discount, weight 1 for four days then a linear fall to
   0.95 at the horizon end. A solver control: 5-8% fewer iterations. Needs a
   Backbone with the horizon discount (`horizonDiscount*` mSettings).
@@ -439,3 +439,11 @@ not build and why, and has a documentation page of its own.
   10 % higher floor in f02 (15 % for the FR00 and ES00 reservoirs) and a 10 % lower ceiling in
   f03 (f02 was 10 % narrower and f03 10 % wider). `--forecasts` takes any count up
   to the branches built.
+
+### Documentation
+
+- The pages in `docs/` are HTML on one shared stylesheet and script, each checked against
+  the code; open `docs/index.html`, or on GitHub [docs/README.md](docs/README.md), which
+  opens them through htmlpreview. A page keeps its name with `.html`, and its section links.
+- `docs/hydro.md` is gone with the MAF2019 hydro: [docs/hydro-pecd42.html](docs/hydro-pecd42.html)
+  holds what every hydro source shares. Wind and solar are documented on PECD 4.2 alone.

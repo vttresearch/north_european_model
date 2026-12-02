@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page components · North European model docs</title>
+<!-- Edited by hand: the markup vocabulary of docs/, each component live with its HTML beside it.
+     The HTML panel is read from the live sample by docs.js (hooks.components), so the two never
+     differ: edit the sample, not the panel. Shared looks and behaviour, and the list of pages:
+     assets/docs.css and assets/docs.js. -->
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-toc-depth="2">
+<header class="bar"><a class="brand" href="index.html">North European model <small>docs</small></a>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+<button class="theme" id="theme" type="button">Theme</button></header>
+<div class="layout">
+<aside class="side" id="side"><div class="search"><input id="q" type="search" placeholder="Search this page and the page list" aria-label="Search this page and the page list" autocomplete="off"><div class="qc" id="qc"></div></div>
+<nav class="nav" id="nav" aria-label="Pages"></nav></aside>
+<main id="main">
+<header class="page-head"><p class="crumb" id="crumb"><a href="index.html">Docs</a></p>
+<h1>Page components</h1>
+<p class="lede">The markup the docs pages are made of, for whoever writes one. Each component is shown live, with its HTML beside it. The vocabulary is small on purpose: use what is here before adding anything, and add to <code>assets/docs.css</code> and this page together.</p></header>
+
+<section id="skeleton"><h2>The page skeleton</h2>
+<p>Copy this, keep the file name the page had in <code>docs/</code> with <code>.html</code>, and add one line for it to <code>PAGES</code> in <code>assets/docs.js</code>. Everything inside <code>&lt;aside&gt;</code> and the bar's buttons is filled in by the script; the page carries only its content.</p>
+<pre><code>&lt;!doctype html&gt;
+&lt;html lang="en"&gt;&lt;head&gt;&lt;meta charset="utf-8"&gt;
+&lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+&lt;title&gt;Page title · North European model docs&lt;/title&gt;
+&lt;!-- Edited by hand: what this page is for, in one line. Shared looks and behaviour,
+     and the list of pages: assets/docs.css and assets/docs.js. --&gt;
+&lt;script&gt;document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}&lt;/script&gt;
+&lt;link rel="stylesheet" href="assets/docs.css"&gt;
+&lt;script src="assets/docs.js" defer&gt;&lt;/script&gt;
+&lt;/head&gt;
+&lt;body data-toc-depth="2"&gt;
+&lt;header class="bar"&gt;&lt;a class="brand" href="index.html"&gt;North European model &lt;small&gt;docs&lt;/small&gt;&lt;/a&gt;
+&lt;button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side"&gt;Menu&lt;/button&gt;
+&lt;button class="theme" id="theme" type="button"&gt;Theme&lt;/button&gt;&lt;/header&gt;
+&lt;div class="layout"&gt;
+&lt;aside class="side" id="side"&gt;&lt;div class="search"&gt;&lt;input id="q" type="search" placeholder="Search this page and the page list" aria-label="Search this page and the page list" autocomplete="off"&gt;&lt;div class="qc" id="qc"&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;nav class="nav" id="nav" aria-label="Pages"&gt;&lt;/nav&gt;&lt;/aside&gt;
+&lt;main id="main"&gt;
+&lt;header class="page-head"&gt;&lt;p class="crumb" id="crumb"&gt;&lt;a href="index.html"&gt;Docs&lt;/a&gt;&lt;/p&gt;
+&lt;h1&gt;Page title&lt;/h1&gt;
+&lt;p class="lede"&gt;What the page gives its reader, in three or four lines.&lt;/p&gt;&lt;/header&gt;
+
+&lt;section id="abstract" class="abstract"&gt;
+&lt;div class="anatomy"&gt;&lt;figure class="fig"&gt; ... the graphical abstract ... &lt;/figure&gt;
+&lt;ol class="key"&gt; ... one item a numbered part ... &lt;/ol&gt;&lt;/div&gt;
+&lt;/section&gt;
+
+&lt;section id="a-stable-id"&gt;&lt;h2&gt;A section&lt;/h2&gt;
+&lt;p&gt; ... &lt;/p&gt;
+&lt;section id="a-stable-sub-id"&gt;&lt;h3&gt;A part of it&lt;/h3&gt; ... &lt;/section&gt;
+&lt;/section&gt;
+
+&lt;footer class="foot"&gt;&lt;p&gt;See also ...&lt;/p&gt;&lt;/footer&gt;
+&lt;/main&gt;&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;</code></pre>
+</section>
+
+<section id="sections"><h2>Sections, ids, contents and search</h2>
+<ul>
+<li><strong>Every <code>h2</code> sits in its own <code>&lt;section id&gt;</code></strong>, every <code>h3</code> in a <code>&lt;section id&gt;</code> nested inside it. The contents list in the sidebar is built from them; <code>&lt;body data-toc-depth="3"&gt;</code> adds the <code>h3</code>s. <code>data-toc="..."</code> on a heading gives it a shorter label there.</li>
+<li><strong>An id is lowercase with hyphens, and it never changes.</strong> Code, tests, the changelog and other pages link to it. Keep the id the Markdown page's heading had, even when the title is rewritten.</li>
+<li><strong><code>data-cited="&lt;files&gt;"</code></strong> on a section says who links to it or quotes its title. Keep both the id and the title word for word.</li>
+<li><strong>A <code>&lt;p class="group-h" data-toc="..."&gt;</code></strong> between top-level sections starts a group for one kind of reader, on the page and in the contents list. A page needs groups only when it serves several readers, as the <a href="timeseries.html">time series hub</a> does.</li>
+<li><strong>The search hides every section that does not hold all the words typed</strong>, highlights them, and opens the folded details that hold them. It also narrows the page list by title and line. Text inside a section is found; nothing needs marking.</li>
+</ul>
+</section>
+
+<p class="group-h" data-toc="Opening a page"><b>Opening a page</b> · an abstract and a graphical abstract</p>
+
+<section id="page-head"><h2>Page head</h2>
+<p>A crumb, a title and a lede that is the page's abstract: three or four lines that say what the page gives its reader. The crumb's group is added by the script from <code>PAGES</code>; give the crumb <code>id="crumb"</code> in a real page.</p>
+<div class="demo"><div class="demo-live">
+  <header class="page-head"><p class="crumb"><a href="index.html">Docs</a></p>
+  <h1>Unit limits by month</h1>
+  <p class="lede">One processor gives units a maximum and a minimum that change over the year: maintenance outside the peak season, a must-run that follows the season, or both.</p></header>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<section id="abstract-figure"><h2>The graphical abstract</h2>
+<p>Straight after the page head, with no heading of its own: <code>&lt;section id="abstract" class="abstract"&gt;</code>. It holds the one figure that carries the page, so that a reader who stops there knows what the page offers and where each part of it is. There is no "In one minute" section: the abstract and its figure are the minute.</p>
+<p>The usual form is an <strong>anatomy</strong>: the figure carries numbered <code>dg-badge</code> circles and nothing else to read, and the key beside it says what each number is, in HTML, so its words wrap, link and read on a phone. Each item opens with a link to the section that has the detail. The key sits beside the figure on a wide screen and under it on a narrow one; <code>.anatomy.under</code> keeps it under. For a key whose items are statements to act on, the figure is followed by <a href="#rules">rules</a> instead, as on <a href="running-the-model.html">Running the model</a>.</p>
+<div class="demo"><div class="demo-live">
+  <div class="anatomy under">
+  <figure class="fig"><div class="fig-box"><svg viewBox="0 0 300 60" style="--min:240px; --max:360px" role="img" aria-label="Two parts, numbered one and two.">
+  <rect class="dg-box" x="0" y="14" width="130" height="34" rx="6"/><text class="dg-t" x="12" y="35">a part</text>
+  <g class="dg-badge"><circle cx="118" cy="14" r="9"/><text x="118" y="17.5">1</text></g>
+  <rect class="dg-hi" x="160" y="14" width="130" height="34" rx="6"/><text class="dg-t" x="172" y="35">another</text>
+  <g class="dg-badge"><circle cx="278" cy="14" r="9"/><text x="278" y="17.5">2</text></g>
+  </svg></div></figure>
+  <ol class="key">
+  <li><a href="#flow">What the first part is</a>, and the setting that drives it.</li>
+  <li><a href="#setting">What the second is</a>, in one line.</li>
+  </ol>
+  </div>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<section id="strip"><h2>Strip: a source page at a glance</h2>
+<p>The facts a reader of a source page checks before reading on, straight after the lede: which processors and parameters, what they read, whether the data is in git or downloaded, the weather years it holds, and whether <code>src_files/config_NT2026.ini</code> runs it. Five or six cells, each a label and a line or two; a cell may link to the section with the detail. Not a place for rules.</p>
+<div class="demo wide"><div class="demo-live">
+  <dl class="strip">
+  <div><dt>Processors</dt><dd><code>unit_limits_monthly</code> <span class="badge param">ts_unit</span> <span class="badge param">ts_gnu_io</span></dd></div>
+  <div><dt>Reads</dt><dd>a table of monthly shares, one row a unit type and country</dd></div>
+  <div><dt>Data in git</dt><dd><span class="badge ok">in git</span> with the workbook</dd></div>
+  <div><dt>Weather years</dt><dd>the same twelve months under every year</dd></div>
+  <div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> two specs</dd></div>
+  <div><dt>A zero means</dt><dd>not set: the unit keeps its yearly value</dd></div>
+  </dl>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<section id="glance"><h2>Glance list: a glossary</h2>
+<p>A term and what it means: the words a page uses, or files and what each holds. Never for statements a reader must act on, which disappear in a list like this: those are <a href="#rules">rules</a>.</p>
+<div class="demo"><div class="demo-live">
+  <dl class="glance">
+  <div><dt>climate year</dt><dd>A weather year. A config of <code>1982-2016</code> builds 35 versions of the same scenario year, each with another year's weather.</dd></div>
+  <div><dt>forecast branch</dt><dd>What a solve expects of the weather beyond the day it realizes, on Backbone's <code>f</code> index.</dd></div>
+  </dl>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+<p>With <code>class="glance files"</code> the terms are file paths: "where it is defined".</p>
+</section>
+
+<section id="rules"><h2>Rules</h2>
+<p>Statements a reader acts on, one card each, so that each stands out: the statement, why it holds, what breaking it costs (<code>p.if</code>), and what guards it (<code>p.by</code>, with a badge: <code>.badge.ok</code> when a tool stops it, <code>.badge.warn</code> when only the reader does). <code>ol.rules</code> numbers them, to key a figure; <code>ul.rules</code> does not. <code>.rules.trap</code> is for traps, with <code>p.looks</code> for how one looks from outside.</p>
+<div class="demo wide"><div class="demo-live">
+  <ol class="rules">
+  <li><strong>One input folder, one run at a time</strong><p>Backbone prepares a run by writing into the input folder, under fixed names.</p><p class="if"><b>If not</b> both runs finish, each with numbers from the other's input.</p><p class="by"><span class="badge ok">run_model.py</span> its lock refuses a second run.</p></li>
+  <li><strong>Silence is not a symptom</strong><p>Nothing prints while a run is alive. The time stamp of its <code>backbone.log</code> says it is.</p></li>
+  </ol>
+  <ul class="rules trap">
+  <li><strong>A dry run that is not dry</strong><p class="looks"><b>Looks like</b> a check that did nothing.</p><p>A wrapper that mis-parses its own arguments can start a solve.</p><p class="by"><span class="badge warn">yours</span> see <code>--show</code> print a command and exit.</p></li>
+  </ul>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<p class="group-h" data-toc="Leading on"><b>Leading on</b> · to the next page, along a process</p>
+
+<section id="cards"><h2>Cards</h2>
+<p>Pages to go to next, each a title, a line and what it is made of. A <code>p.cards-h</code> labels a group of cards.</p>
+<div class="demo"><div class="demo-live">
+  <div class="cards">
+  <a class="card" href="vre-timeseries.html"><b>Wind and solar</b><span>Capacity factors from a PECD download.</span><span class="meta"><span><code>VRE_PECD</code><span class="badge param">ts_cf</span></span></span></a>
+  <a class="card" href="unit-limits-timeseries.html"><b>Unit limits by month</b><span>Availability and must-run that change over the year.</span><span class="meta"><span><code>unit_limits_monthly</code><span class="badge param">ts_unit</span><span class="badge param">ts_gnu_io</span></span></span></a>
+  </div>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<section id="flow"><h2>Flow</h2>
+<p>Stages in order, left to right, and top to bottom when the page is narrow. Plain HTML, so it is edited like text: a kicker, a title (a link when the stage has a page or section), a line, and what it leaves behind. <code>li.hi</code> marks the stage in focus, <code>li.ext</code> one outside this project. A stage may hold an <code>&lt;ol&gt;</code> of steps. A <code>p.flow-band</code> above it says what spans every stage.</p>
+<div class="demo wide"><div class="demo-live">
+  <ol class="flow">
+  <li><span class="fk">Processor and runner</span><b>A gap stays NaN</b><p>Through the processor, the checks and the forecast branches.</p></li>
+  <li class="hi"><span class="fk">The one crossing</span><a class="ft" href="timeseries.html#why-zero-is-the-hard-case">prepare_values_for_gdx</a><p>NaN becomes <code>0</code>, counted.</p><code class="out">src/GDX_exchange.py</code></li>
+  <li class="ext"><span class="fk">Backbone</span><b>0 is absent</b><p>A zero and a missing value are the same.</p></li>
+  </ol>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<section id="chain"><h2>Chain</h2>
+<p>A short order of one-line items on one row that wraps, numbered by CSS, each a link to where it is explained: checks to make in order, or stages too short for a flow's boxes.</p>
+<div class="demo"><div class="demo-live">
+  <ol class="chain">
+  <li><a href="running-the-model.html#did-it-work">The exit code</a></li>
+  <li><a href="running-the-model.html#did-it-work"><code>warnings.log</code>, in full</a></li>
+  <li><a href="running-the-model.html#did-it-work">Every solve succeeded</a></li>
+  </ol>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<p class="group-h" data-toc="Reference"><b>Reference</b> · settings, tables, lookups, files, code</p>
+
+<section id="setting"><h2>Setting reference</h2>
+<p>Name a setting where it is used: its name, whether it is global or set per item, the file it lives in, what it says, and its default. The scope label is the page's own word: per source, per row, per country.</p>
+<div class="demo"><div class="demo-live">
+  <div class="settings">
+  <div class="setting" id="set-demo-length"><div class="sk"><code class="sn">bb_timeseries_length</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+  <p>How many days each window runs. <code>365*5</code> is five years.</p>
+  <p class="sd">Default <code>365</code></p></div>
+  <div class="setting" id="set-demo-cutoff"><div class="sk"><code class="sn">cutoff_below</code><span class="scope item">per source</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
+  <p>Values whose size is below it become zero.</p>
+  <p class="sd">Default none</p></div>
+  </div>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<section id="table"><h2>Table</h2>
+<p>A table always sits in <code>div.tw</code>, which scrolls on its own when it is wider than the page. <code>table.kv</code> keeps a short first column on one line. A table holds short cells; a cell that needs a paragraph wants a glance list or a section instead.</p>
+<div class="demo"><div class="demo-live">
+  <div class="tw"><table class="kv"><thead><tr><th><code>end</code></th><th>After its length the branch</th></tr></thead><tbody>
+  <tr><td><code>cut</code></td><td>stops, and the others share its probability</td></tr>
+  <tr><td><code>bound</code></td><td>ends at the central branch's storage levels</td></tr>
+  </tbody></table></div>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<section id="lookup"><h2>Lookup: a reference the reader filters</h2>
+<p>For a table, or a list of entries, that a reader comes to with one thing in mind: what they wrote, a kind of entry, or a line the build printed. The rows sit in groups, <code>tbody[data-topic][data-label]</code> under a <code>tr.tg</code> heading row, and each group's label becomes a chip; <code>data-counts</code> on the lookup adds how many rows each holds. A row's <code>data-k</code> adds words to search on. Entries that want more room than a row are <code>.lk-item</code> cards inside any element with <code>data-topic</code> and <code>data-label</code>. Build messages are not a lookup: a page quotes the few that need more than their own words in a plain list, as <a href="#build-says">What a build says</a> shows.</p>
+<p>Three things narrow further. A row with a <code>span.lv[data-level="silent"]</code> answers the <em>Silent</em> chip, which appears when there is one. A row's <code>data-tags="a b"</code> answers a <code>&lt;button class="chip" data-tag="a"&gt;</code> the page writes inside <code>div.chips</code>. And a row's <code>data-msg</code> names the <code>.msg[id][data-match]</code> it is about: a line pasted from a build log that holds one of the fragments in <code>data-match</code> (split by <code>|</code>) shows that row, and <code>div.found</code> says where the message is explained. <code>page.html?find=words</code> links a filtered lookup. With scripts off the tools are hidden and everything reads in full.</p>
+<div class="demo wide"><div class="demo-live">
+  <div class="lookup" data-noun="rules" data-counts>
+  <div class="tools">
+  <input type="search" placeholder="What you wrote, or a line the build printed" aria-label="Filter the rules" autocomplete="off">
+  <span class="count" aria-live="polite"></span>
+  <div class="chips" role="group" aria-label="Show one topic"></div>
+  </div>
+  <div class="found" hidden></div>
+  <div class="tw"><table class="lk">
+  <thead><tr><th>You write</th><th>The builder</th><th>Build says</th></tr></thead>
+  <tbody data-topic="sheet" data-label="Sheets">
+  <tr class="tg"><th colspan="3">Sheets and where they end</th></tr>
+  <tr data-k="blank spacer"><td>a fully empty row</td><td>stops reading the sheet there</td><td><span class="lv" data-level="warn">warn</span></td></tr>
+  <tr><td>a column with no header, past the last named one</td><td>ignores it</td><td><span class="lv" data-level="none">—</span></td></tr>
+  </tbody>
+  <tbody data-topic="names" data-label="Names">
+  <tr class="tg"><th colspan="3">Naming things</th></tr>
+  <tr data-k="typo misspelt"><td>a mistyped <code>node_suffix</code></td><td>makes a new node</td><td><span class="lv" data-level="silent">silent</span></td></tr>
+  </tbody>
+  </table></div>
+  </div>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+<p><a href="source-workbook-conventions.html#quick-reference">Workbook conventions</a> opens its rules with one.</p>
+</section>
+
+<section id="tree"><h2>File tree</h2>
+<p>What lands where: a folder's files with a word on each.</p>
+<div class="demo"><div class="demo-live">
+  <ul class="tree">
+  <li><code>import_timeseries.inc</code><span class="c">loads every GDX</span></li>
+  <li><code>timeseries/</code><span class="c">the GDX files</span>
+  <ul><li><code>ts_cf_PV_1982.gdx</code><span class="c">one a source and climate year</span></li></ul></li>
+  </ul>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<section id="code"><h2>Code, commands and file links</h2>
+<p>Inline <code>code</code> for names. A file of this repository links with <code>a.ref</code>. A block gets a copy button; <code>div.cmd</code> is one command to copy.</p>
+<p><strong>A file of the Backbone checkout above is named, not linked</strong>, written from the model folder: <code>../docs/dictionary.md</code>. A link that leaves this repository works from a clone and breaks online, through htmlpreview or on GitHub. Local things, such as <code>local-setup.txt</code> or a gitignored folder, are named too. Linking the checkout's files to Backbone's public <code>master</code> online is planned.</p>
+<div class="demo"><div class="demo-live">
+  <p>Set <code>rounding_precision</code> in <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a>.</p>
+  <div class="cmd"><code>python tools/forecast_branch_energy.py &lt;built_folder&gt;</code></div>
+  <pre><code>'zone_folding': {'ITS0': ['ITCS', 'ITS1']}</code></pre>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<p class="group-h" data-toc="Explaining"><b>Explaining</b> · figures, steps, side by side, folded</p>
+
+<section id="figure"><h2>Figure with caption</h2>
+<p>Inline SVG whose colours come from <code>dg-*</code> classes, so it follows the theme; never write a colour into the SVG. Draw a figure only where it shows the mechanism better than words. <code>--min</code> is the width below which the figure scrolls in its box instead of shrinking its text; <code>--max</code> keeps a small figure from growing. Give each figure's marker ids a prefix of its own.</p>
+<div class="demo wide"><div class="demo-live">
+  <figure class="fig"><div class="fig-box"><svg viewBox="0 0 560 92" style="--min:460px; --max:700px" role="img" aria-label="A processor returns a long table; the runner writes a GDX.">
+  <defs><marker id="ah-demo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+  <text class="dg-h" x="0" y="12">KNOWS ITS SOURCE</text><text class="dg-h" x="300" y="12">KNOWS BACKBONE</text>
+  <rect class="dg-box" x="0" y="22" width="200" height="54" rx="8"/><text class="dg-t" x="12" y="44">A processor</text><text class="dg-s" x="12" y="62">returns a long table</text>
+  <path class="dg-l" d="M200 49 H296" marker-end="url(#ah-demo)"/><text class="dg-a dg-mid" x="248" y="42">every hour</text>
+  <a href="timeseries.html#what-the-runner-checks-before-it-writes"><rect class="dg-hi" x="300" y="22" width="200" height="54" rx="8"/><text class="dg-t" x="312" y="44">ProcessorRunner</text><text class="dg-m" x="312" y="62">writes the GDX</text></a>
+  <g class="dg-badge"><circle cx="488" cy="34" r="9"/><text x="488" y="37.5">1</text></g>
+  </svg></div>
+  <figcaption>A caption says what to look at and what the figure leaves out. A box wrapped in a link outlines on hover.</figcaption></figure>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+<p>The classes: shapes <code>dg-box</code>, <code>dg-hi</code> (the part in focus), <code>dg-ext</code> (outside this project), <code>dg-store</code> (a file), <code>dg-cell</code>, <code>dg-cell-hi</code>, <code>dg-cell-bad</code>, <code>dg-band</code>, <code>dg-soft</code>, <code>dg-kept</code>, <code>dg-frame</code>, <code>dg-floor</code>; lines <code>dg-l</code>, <code>dg-l-hi</code>, <code>dg-l-off</code>, <code>dg-l-bad</code>, <code>dg-leader</code>, <code>dg-axis</code>, <code>dg-tick</code>; arrowheads <code>dg-head</code>, <code>dg-head-hi</code>, <code>dg-head-off</code>, <code>dg-head-bad</code>; text <code>dg-h</code>, <code>dg-t</code>, <code>dg-s</code>, <code>dg-m</code>, <code>dg-mb</code>, <code>dg-a</code>, <code>dg-a-hi</code>, <code>dg-w</code>, <code>dg-bad</code>, with <code>dg-mid</code> and <code>dg-end</code> to anchor; <code>dg-badge</code> a numbered circle.</p>
+<details class="fold" id="from-ev-fleets"><summary>Moving ev-fleets.html's flowchart onto these classes</summary>
+<div class="tw"><table class="kv"><thead><tr><th>ev-fleets.html</th><th>Here</th></tr></thead><tbody>
+<tr><td><code>d-box</code>, <code>d-new</code></td><td><code>dg-box</code>, <code>dg-hi</code></td></tr>
+<tr><td><code>d-line</code>, <code>d-line-new</code>, <code>d-off</code>, <code>d-leader</code></td><td><code>dg-l</code>, <code>dg-l-hi</code>, <code>dg-l-off</code>, <code>dg-leader</code></td></tr>
+<tr><td><code>m-fg</code>, <code>m-new</code>, <code>m-off</code></td><td><code>dg-head</code>, <code>dg-head-hi</code>, <code>dg-head-off</code></td></tr>
+<tr><td><code>t-title</code>, <code>t-detail</code>, <code>t-head</code></td><td><code>dg-t</code>, <code>dg-s</code>, <code>dg-h</code></td></tr>
+<tr><td><code>t-arrow</code>, <code>t-arrow-new</code>, <code>t-row</code>, <code>t-row-new</code></td><td><code>dg-a</code>, <code>dg-a-hi</code></td></tr>
+<tr><td><code>t-mid</code>, <code>t-mini</code>, <code>t-mini-note</code></td><td><code>dg-mid</code>, <code>dg-s</code>, <code>dg-a</code></td></tr>
+<tr><td><code>badge</code>, <code>g-band</code>, <code>g-kept</code>, <code>g-frame</code>, <code>g-floor</code></td><td><code>dg-badge</code>, <code>dg-band</code>, <code>dg-kept</code>, <code>dg-frame</code>, <code>dg-floor</code></td></tr>
+<tr><td><code>.n</code>, the numbered circle in a table cell</td><td><span class="badge">1</span> a <code>span.badge</code></td></tr>
+<tr><td><code>.pill</code>, <code>.pill.ours</code></td><td><code>span.badge</code>, <code>span.badge.param</code> or a word of the page's own</td></tr>
+</tbody></table></div>
+</details>
+</section>
+
+<section id="steps"><h2>Steps</h2>
+<p>Things to do in order. CSS numbers them, so a step can be added without renumbering. Each starts with what to do, in bold.</p>
+<div class="demo"><div class="demo-live">
+  <ol class="steps">
+  <li><strong>Write the processor</strong><p><code>src/timeseries/processors/&lt;Name&gt;.py</code>, with a class of the same name.</p></li>
+  <li><strong>Add an entry to <code>timeseries_specs</code></strong><p>The comment block above it documents every field.</p></li>
+  </ol>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<section id="pair"><h2>Side by side</h2>
+<p>Two things that are understood together: who knows what, shape and energy, a list and a weight.</p>
+<div class="demo"><div class="demo-live">
+  <div class="pair">
+  <div><strong>A processor knows its source</strong>Where the files are, what a zero means in them.</div>
+  <div><strong>The runner knows Backbone</strong>How an hour becomes a <code>t</code> label.</div>
+  </div>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<section id="choice"><h2>Choice</h2>
+<p>Two ways of doing one thing, each with a kicker, its own command and what follows from it: <code>div.pair.choice</code>. <code>.hi</code> marks the default.</p>
+<div class="demo wide"><div class="demo-live">
+  <div class="pair choice">
+  <div class="hi"><span class="fk">The default</span><strong>With forecast branches</strong>
+  <p>Every solve sees the climate's average and a low and a high of it.</p>
+  <div class="cmd"><code>energy_quantiles = {'f01': 0.5, 'f02': 0.1, 'f03': 0.9}</code></div>
+  <ul><li>Needs two climate windows or more.</li></ul></div>
+  <div><span class="fk"><code>config_NT2026.ini</code></span><strong>Without forecasts</strong>
+  <p>Every solve sees the realized weather to the end of its horizon.</p>
+  <div class="cmd"><code>energy_quantiles = {}</code></div>
+  <ul><li>No branches and no forecast file.</li></ul></div>
+  </div>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<section id="fits"><h2>Fits: works with, stops on</h2>
+<p>What a mod, or any optional part, works with and what it stops on, at a glance: two lists side by side, each item a condition in bold and what follows from it. <code>li.less</code> marks a case that runs but gives less. <a href="mod-storage-tracker.html">A planned year</a> opens with one.</p>
+<div class="demo wide"><div class="demo-live">
+  <div class="fits">
+  <div class="works"><span class="fk">Works with</span>
+  <ul>
+  <li><strong>A week a solve.</strong> Every level is held at the end of the week it belongs to.</li>
+  <li class="less"><strong>A day a solve, holding less.</strong> A level inside a week-long step is not held there.</li>
+  </ul></div>
+  <div class="stops"><span class="fk">Stops on</span>
+  <ul>
+  <li><strong>An investment run.</strong> The plan stops, and the run is not started.</li>
+  </ul></div>
+  </div>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<section id="fold"><h2>Folded detail</h2>
+<p>The exact rule or a derivation: what a few readers need and most skip. Not a place for a long list that should have been cut. The search opens a fold that holds its words, and a link to an id inside one opens it.</p>
+<div class="demo"><div class="demo-live">
+  <details class="fold"><summary>The exact rule</summary>
+  <p>Over every window of the branch's length, the branch carries <code>Q_p + (mean − Q_0.5) × (1 − |1 − 2p|)</code> of the climate years' energy.</p>
+  </details>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<section id="callout"><h2>Callout</h2>
+<p>A trap is something that goes wrong silently or costs a run; it says what to do. A plain callout is a rule worth stopping for. Use them rarely: two on a screen and neither is read.</p>
+<div class="demo"><div class="demo-live">
+  <div class="callout trap"><p><strong>Never run two runs of one input folder at once.</strong> They corrupt each other, and nothing says so.</p></div>
+  <div class="callout"><p><strong>Report a problem with a node; do not raise.</strong> One bad cell that raises costs every node its series.</p></div>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<p class="group-h" data-toc="Messages and marks"><b>Messages and marks</b></p>
+
+<section id="build-says"><h2>What a build says</h2>
+<p>A message as the build prints it, its level as a word, and what it asks of the reader. <code>silent</code> shows a case where the build rightly prints nothing. Quote real messages; where the values are placeholders, write them as <code>&lt;node&gt;</code>. A page quotes few: the lines of a healthy build and what their counts mean, the warnings that need more than their own words, and what prints nothing though it matters. A message that states its own cause and remedy is left to the log.</p>
+<div class="demo"><div class="demo-live">
+  <div class="says">
+  <div class="msg" data-level="silent"><span class="lvl">nothing</span><span class="mt">A landlocked country with no offshore wind.</span><p>Absence is what the workbooks say.</p></div>
+  <div class="msg" data-level="warn"><span class="lvl">warn</span><code>Processor '&lt;processor&gt;' built data for 5 'node' value(s) the source data does not have: &lt;node&gt;, &lt;node&gt;, &lt;node&gt; and 2 more. …</code><p><strong>Asks:</strong> fix a spelling, or add the rows.</p></div>
+  <div class="msg" data-level="info"><span class="lvl">info</span><code>Gaps interpolated at 7 node(s), 3 large year change(s) left as they are.</code></div>
+  <div class="msg" data-level="error"><span class="lvl">error</span><code>&lt;what stopped, and what was not built&gt;</code></div>
+  </div>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<section id="badges"><h2>Badges</h2>
+<p>A short mark beside a name: a Backbone parameter, a state, a scope. Never a sentence.</p>
+<div class="demo"><div class="demo-live">
+  <p><span class="badge">in git</span> <span class="badge param">ts_influx</span> <span class="badge ok">default</span> <span class="badge warn">not shipped</span> <span class="scope global">global</span> <span class="scope item">per source</span></p>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+<p>A <strong>level mark</strong> is a message level in a table cell or beside a name, in the colours of a message's bar. <code>silent</code> is what a build cannot report, a trap; <code>none</code>, written as a dash, is behaviour that needs no message.</p>
+<div class="demo"><div class="demo-live">
+  <p><span class="lv" data-level="error">error</span> <span class="lv" data-level="warn">warn</span> <span class="lv" data-level="info">info</span> <span class="lv" data-level="silent">silent</span> <span class="lv" data-level="none">—</span></p>
+</div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
+</section>
+
+<section id="writing"><h2>Writing for these pages</h2>
+<p>The rules that hold in any format, as Tomi set them for <code>docs/</code>:</p>
+<ul class="rules">
+<li><strong>Abstract first, then the figure</strong><p>A title, three or four lines that say what the page gives its reader, and the one figure that carries the page.</p></li>
+<li><strong>A page is for a person; the code is the specification</strong><p>Keep what no code and no log line shows: the reason for a design, a modelling choice and what it costs, a failure that stays silent, a decision the reader takes. Leave out what mirrors the code: every message, every check, every setting, every column. Whoever needs those reads the code.</p></li>
+<li><strong>In the order a newcomer needs it</strong><p>Reading downward, nobody needs a section that comes later, and what most readers need comes before what few need. A trap sits at the step where it bites. Several short sections that answer one question are one section.</p></li>
+<li><strong>Where it is defined, last</strong><p>Every page ends with its index into the code, for a person and an assistant alike: for each file, what is decided there and the names to search for. Check each name with a grep.</p></li>
+<li><strong>Say what it gives before how it works</strong><p>Open with what the reader can do with the thing, in their words; the mechanism comes after, for those who read on.</p></li>
+<li><strong>Every list has a purpose its form shows</strong><p>Rules are rules, traps are traps, words are a glossary. Things that matter never sit in a term-and-line list where they look like everything else.</p></li>
+<li><strong>Mechanisms, not one build's numbers</strong><p>What a thing is for, what each setting means, one generic example, the exact rule at the end, in a fold. A number from one build says which build; explorations belong in <code>results/</code>.</p></li>
+<li><strong>What is true now</strong><p>Never what something used to do, and nothing about a source the project no longer keeps. The changelog is the only place for transitions.</p></li>
+<li><strong>Name the setting and the file</strong><p>At each point of use, and whether it is global or per item: the <a href="#setting">setting reference</a>. Only the settings a reader chooses between, not every key the config reader accepts: the keys every time series spec shares are documented once, in the comment block above <code>timeseries_specs</code> in <code>src_files/config_NT2026.ini</code>.</p></li>
+<li><strong>Numbers are measured</strong><p>Never estimated, and they say where they were measured.</p></li>
+<li><strong>No machine specifics</strong><p>No interpreter paths, environment names, GAMS versions, solver choices or one laptop's timings.</p></li>
+<li><strong>What a build says</strong><p>A warning asks the reader to change something; absence is not a defect. The log is terse on purpose, so a page holds what it leaves out: what a healthy build's counts stand for, and the few warnings that need more than their own words. Never a list of every message.</p></li>
+<li><strong>Plain English</strong><p>Short sentences, British spelling, no marketing tone, no emoji.</p></li>
+</ul>
+</section>
+
+<footer class="foot"><p>The looks: <a class="ref" href="assets/docs.css"><code>assets/docs.css</code></a>, whose header lists this vocabulary. The behaviour and the list of pages: <a class="ref" href="assets/docs.js"><code>assets/docs.js</code></a>.</p></footer>
+</main></div>
+</body></html>

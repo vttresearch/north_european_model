@@ -20,7 +20,7 @@ DK_2, and Bornholm is inside no Danish zone at all. So the operation is
 assignment and never intersection -- an intersection would delete Copenhagen.
 
 The zones are those of TYNDP 2026 National Trends as this model builds it
-(``docs/tyndp2026-scenario.md``). The ENTSO-E source spells zones ``DE_LU``,
+(``docs/tyndp2026-scenario.html``). The ENTSO-E source spells zones ``DE_LU``,
 ``DK_1``, ``NO_5``, ``IT_CSUD``; the model spells the same places ``DE00``,
 ``DKW1``, ``NOS3``, ``ITS0``, and folds five Italian zones into one. The
 translation is ``CROSSWALK``, and the zone list it has to match is
@@ -122,7 +122,7 @@ COORD_DECIMALS = 3
 DEFAULT_SPLIT_STEP = 0.02
 
 #: ENTSO-E bidding zone to model zone, for TYNDP 2026 National Trends as this
-#: model builds it: the fold table in ``docs/tyndp2026-scenario.md``, "Scenario
+#: model builds it: the fold table in ``docs/tyndp2026-scenario.html``, "Scenario
 #: years and zones". The zone list is ``country_codes`` in
 #: ``src_files/config_NT2026.ini``, and a test holds this table to it.
 #:

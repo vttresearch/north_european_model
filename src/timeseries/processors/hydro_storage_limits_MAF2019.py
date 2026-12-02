@@ -531,7 +531,7 @@ class hydro_storage_limits_MAF2019(BaseProcessor):
         complete answer, and the same nodes would be named every run. A node with
         ratios but no size, or one whose bounds all come out zero, is the
         opposite: something a person has to fix. See "What a build says" in
-        docs/timeseries.md, and "What is not built, and why" in docs/hydro.md for
+        docs/timeseries.html, and "What is not built, and why" in docs/hydro.md for
         which nodes those are.
 
         The build's own check that a node ends up bounded by *neither* route is

@@ -21,7 +21,7 @@ zone has, and the loop that turns each zone's column into its nodes' series.
     WeatherScenarioProcessor      VRE_TYNDP2026
         WeatherScenarioDemand     elec_demand_TYNDP2026, EV_charging_TYNDP2026
 
-docs/tyndp2026-weather-timeseries.md and docs/ev-charging-timeseries.md are the
+docs/tyndp2026-weather-timeseries.html and docs/ev-charging-timeseries.html are the
 documentation of the processors themselves.
 """
 import calendar

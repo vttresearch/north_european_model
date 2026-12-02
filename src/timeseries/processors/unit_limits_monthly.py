@@ -34,7 +34,7 @@ class unit_limits_monthly(BaseProcessor):
 
     A unit the table has no row for keeps its constant availability and no minimum,
     and is not reported: which units have a profile is a property of the table, the
-    same every run. docs/unit-limits-timeseries.md is the documentation.
+    same every run. docs/unit-limits-timeseries.html is the documentation.
 
     Parameters
     ----------

@@ -15,7 +15,7 @@ gate turns into a plausible zero. District heating is the worst parameter for
 that, because a large part of every year already sits at zero *weather-driven*
 demand and only the flat share keeps those hours off the floor; a fabricated zero
 and a modelled summer look identical downstream. So the alarm is checked as
-carefully as the arithmetic. ``docs/dh-demand-timeseries.md`` has the per-country
+carefully as the arithmetic. ``docs/dh-demand-timeseries.html`` has the per-country
 numbers.
 """
 
@@ -445,7 +445,7 @@ class TestCountrySetTolerance:
 
         The workbooks are the statement of what the model contains, so a country
         with no rows is an answer rather than an absence -- see "What a build
-        says" in docs/timeseries.md.
+        says" in docs/timeseries.html.
         """
         _, logger = build(
             clean_folder, demands(row("FI00", "FI00_dheat")), countries=["FI00", "SE01", "NOS0"]

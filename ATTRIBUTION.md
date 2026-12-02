@@ -101,7 +101,7 @@ Changes made, which the licence requires be stated:
 - TYNDP's nodes are folded into the model's 30 zones; its capacities, demands, grids,
   prices and costs are rewritten as the model's source workbook, and every difference
   from TYNDP's own figures is listed in the workbook's check sheets and in
-  [docs/tyndp2026-scenario.md](docs/tyndp2026-scenario.md).
+  [docs/tyndp2026-scenario.html](docs/tyndp2026-scenario.html).
 - The hourly wind, solar, demand and EV series are cut to the model's zones and kept
   per weather scenario and target year as published.
 - The thermal units' outages and must-run are turned into shares by month, and the

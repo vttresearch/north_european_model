@@ -152,7 +152,7 @@ _RENAMED_QUANTILES = (
     "forecast_quantiles is now energy_quantiles, and its values mean energy: 0.5 is "
     "each series' mean energy, 0.1 a one-in-ten low over the branch's length. The "
     "old key took a quantile of every hour, which carries a different energy in "
-    "every country. Rename the key; see docs/timeseries.md, 'Forecast branches'."
+    "every country. Rename the key; see docs/timeseries.html, 'Forecast branches'."
 )
 
 _TIMESERIES_SPEC_MANDATORY = ('processor_name', 'bb_parameter', 'bb_parameter_dimensions')
@@ -162,7 +162,7 @@ _REPLACED_ALTERNATIVES = (
     "scenario_alternatives ... scenario_alternatives4 are replaced by 'variants', a dict "
     "of named builds that each choose options per country, e.g. "
     "variants = {'': {}, 'sens1': {'bio-price': {'FI00': 'high'}}}. Remove the "
-    "scenario_alternatives* line(s), even an empty one; see docs/variants.md."
+    "scenario_alternatives* line(s), even an empty one; see docs/variants.html."
 )
 
 #: A variant, option or build name: letters, digits and '-'. No '_', which the

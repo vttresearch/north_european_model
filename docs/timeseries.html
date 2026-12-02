@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time series · North European model docs</title>
+<!-- Edited by hand: the hub of the time series pages, and the owner of the rule for what a build
+     says. Its lead says what the time series give a run; then what a build produces, what the
+     reader sets (the weather, the forecasts), how a build makes its files, and last what a
+     processor's author needs. A source's own facts belong on its page, and a card in "The
+     processors in git" leads there. The figure's badge numbers are the key's items, in order.
+     The page holds what a person reads; the code holds the rest, found from "Where the time series
+     code lives". No catalogue of messages, checks or settings: a build message is quoted, in the
+     code's own words, only where its reader needs more than the line says, and "What no build
+     says" keeps the failures that print nothing. A processor's own messages belong on its source
+     page. Examples are from src_files/config_NT2026.ini and its workbook; made-up values say so.
+     Sections with data-cited are linked or quoted from the files named: keep the id, and keep
+     the title word for word. Shared looks and behaviour, and the list of pages:
+     assets/docs.css and assets/docs.js. -->
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-toc-depth="3">
+<header class="bar"><a class="brand" href="index.html">North European model <small>docs</small></a>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+<button class="theme" id="theme" type="button">Theme</button></header>
+<div class="layout">
+<aside class="side" id="side"><div class="search"><input id="q" type="search" placeholder="Search this page and the page list" aria-label="Search this page and the page list" autocomplete="off"><div class="qc" id="qc"></div></div>
+<nav class="nav" id="nav" aria-label="Pages"></nav></aside>
+<main id="main">
+<header class="page-head"><p class="crumb" id="crumb"><a href="index.html">Docs</a></p>
+<h1>Time series</h1>
+<p class="lede">A build writes every hourly series a Backbone run reads, from wind and hydro to heat and vehicle demand, once for each weather year the config names, from 1982 to 2016. A run takes one of those years, or several in a row, with forecasts of the weather or without. A new source is one processor; the shared pipeline does the rest.</p></header>
+
+<section id="abstract" class="abstract">
+<div class="anatomy">
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 600 262" style="--min:520px; --max:720px" role="img" aria-label="Eight kinds of hourly series, each written by a processor of its own source: wind and solar, hydro inflow, hydro levels, electricity demand, heat demand, vehicles, unit limits, and a processor of your own. Each is written for every weather year the config names. PECD 4.2's history holds 46 years, 1980 to 2025, and a build takes those from 1982 to 2016, one file a year; or a source holds one projected year, written under every label. A run reads one year, or several in a row as one run, with forecast branches of the climate or without.">
+<defs><marker id="ah-ts" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+<text class="dg-h" x="0" y="13">EVERY SERIES</text>
+<g class="dg-badge"><circle cx="101" cy="9" r="9"/><text x="101" y="12.5">1</text></g>
+<rect class="dg-box" x="0" y="24" width="196" height="23" rx="5"/><text class="dg-s" x="10" y="39.5">wind · solar</text><text class="dg-m dg-end" x="188" y="39.5">ts_cf</text>
+<rect class="dg-box" x="0" y="53" width="196" height="23" rx="5"/><text class="dg-s" x="10" y="68.5">hydro inflow</text><text class="dg-m dg-end" x="188" y="68.5">ts_influx</text>
+<rect class="dg-box" x="0" y="82" width="196" height="23" rx="5"/><text class="dg-s" x="10" y="97.5">hydro levels</text><text class="dg-m dg-end" x="188" y="97.5">ts_node</text>
+<rect class="dg-box" x="0" y="111" width="196" height="23" rx="5"/><text class="dg-s" x="10" y="126.5">electricity demand</text><text class="dg-m dg-end" x="188" y="126.5">ts_influx</text>
+<rect class="dg-box" x="0" y="140" width="196" height="23" rx="5"/><text class="dg-s" x="10" y="155.5">heat demand</text><text class="dg-m dg-end" x="188" y="155.5">ts_influx</text>
+<rect class="dg-box" x="0" y="169" width="196" height="23" rx="5"/><text class="dg-s" x="10" y="184.5">vehicles</text><text class="dg-m dg-end" x="188" y="184.5">ts_influx ts_unit</text>
+<rect class="dg-box" x="0" y="198" width="196" height="23" rx="5"/><text class="dg-s" x="10" y="213.5">unit limits</text><text class="dg-m dg-end" x="188" y="213.5">ts_unit ts_gnu_io</text>
+<rect class="dg-ext" x="0" y="227" width="196" height="23" rx="5"/><text class="dg-s" x="10" y="242.5">a processor of yours</text>
+<g class="dg-badge"><circle cx="182" cy="238.5" r="9"/><text x="182" y="242">5</text></g>
+<path class="dg-l" d="M196 35.5 H212 M196 64.5 H212 M196 93.5 H212 M196 122.5 H212 M196 151.5 H212 M196 180.5 H212 M196 209.5 H212 M196 238.5 H212 M212 35.5 V238.5"/>
+<path class="dg-l" d="M212 87 H232" marker-end="url(#ah-ts)"/>
+<path class="dg-l" d="M212 199 H232" marker-end="url(#ah-ts)"/>
+<text class="dg-h" x="236" y="13">WEATHER YEARS</text>
+<g class="dg-badge"><circle cx="342" cy="9" r="9"/><text x="342" y="12.5">2</text></g>
+<rect class="dg-box" x="236" y="24" width="210" height="126" rx="6"/>
+<text class="dg-t" x="248" y="44">PECD 4.2's history</text>
+<g class="dg-kept"><rect x="248" y="52" width="3.4" height="22"/><rect x="252.15" y="52" width="3.4" height="22"/><rect x="401.55" y="52" width="3.4" height="22"/><rect x="405.7" y="52" width="3.4" height="22"/><rect x="409.85" y="52" width="3.4" height="22"/><rect x="414" y="52" width="3.4" height="22"/><rect x="418.15" y="52" width="3.4" height="22"/><rect x="422.3" y="52" width="3.4" height="22"/><rect x="426.45" y="52" width="3.4" height="22"/><rect x="430.6" y="52" width="3.4" height="22"/><rect x="434.75" y="52" width="3.4" height="22"/></g>
+<g class="dg-band"><rect x="256.3" y="52" width="3.4" height="22"/><rect x="260.45" y="52" width="3.4" height="22"/><rect x="264.6" y="52" width="3.4" height="22"/><rect x="268.75" y="52" width="3.4" height="22"/><rect x="272.9" y="52" width="3.4" height="22"/><rect x="277.05" y="52" width="3.4" height="22"/><rect x="281.2" y="52" width="3.4" height="22"/><rect x="285.35" y="52" width="3.4" height="22"/><rect x="289.5" y="52" width="3.4" height="22"/><rect x="293.65" y="52" width="3.4" height="22"/><rect x="297.8" y="52" width="3.4" height="22"/><rect x="301.95" y="52" width="3.4" height="22"/><rect x="306.1" y="52" width="3.4" height="22"/><rect x="310.25" y="52" width="3.4" height="22"/><rect x="314.4" y="52" width="3.4" height="22"/><rect x="318.55" y="52" width="3.4" height="22"/><rect x="322.7" y="52" width="3.4" height="22"/><rect x="326.85" y="52" width="3.4" height="22"/><rect x="331" y="52" width="3.4" height="22"/><rect x="335.15" y="52" width="3.4" height="22"/><rect x="339.3" y="52" width="3.4" height="22"/><rect x="343.45" y="52" width="3.4" height="22"/><rect x="347.6" y="52" width="3.4" height="22"/><rect x="351.75" y="52" width="3.4" height="22"/><rect x="355.9" y="52" width="3.4" height="22"/><rect x="360.05" y="52" width="3.4" height="22"/><rect x="364.2" y="52" width="3.4" height="22"/><rect x="368.35" y="52" width="3.4" height="22"/><rect x="372.5" y="52" width="3.4" height="22"/><rect x="376.65" y="52" width="3.4" height="22"/><rect x="380.8" y="52" width="3.4" height="22"/><rect x="384.95" y="52" width="3.4" height="22"/><rect x="389.1" y="52" width="3.4" height="22"/><rect x="393.25" y="52" width="3.4" height="22"/><rect x="397.4" y="52" width="3.4" height="22"/></g>
+<text class="dg-a" x="248" y="88">1980</text><text class="dg-a-hi dg-mid" x="328.5" y="88">1982 to 2016</text><text class="dg-a dg-end" x="438.2" y="88">2025</text>
+<text class="dg-s" x="248" y="106">a build takes those it names</text>
+<text class="dg-s" x="248" y="122">one file a year: …_1995.gdx</text>
+<text class="dg-s" x="248" y="138">a run takes one with --year</text>
+<rect class="dg-box" x="236" y="160" width="210" height="78" rx="6"/>
+<text class="dg-t" x="248" y="180">or a projected year</text>
+<text class="dg-s" x="248" y="198">of a climate model, written</text>
+<text class="dg-s" x="248" y="214">under every label: TYNDP 2026's</text>
+<text class="dg-s" x="248" y="230">weather is one</text>
+<path class="dg-l" d="M446 87 H466" marker-end="url(#ah-ts)"/>
+<text class="dg-h" x="470" y="13">A RUN READS</text>
+<text class="dg-t" x="470" y="40">one year</text>
+<rect class="dg-cell" x="470" y="48" width="8" height="14" rx="1.5"/><rect class="dg-cell" x="480.5" y="48" width="8" height="14" rx="1.5"/><rect class="dg-cell" x="491" y="48" width="8" height="14" rx="1.5"/><rect class="dg-cell" x="501.5" y="48" width="8" height="14" rx="1.5"/><rect class="dg-cell" x="512" y="48" width="8" height="14" rx="1.5"/><rect class="dg-cell-hi" x="522.5" y="48" width="8" height="14" rx="1.5"/><rect class="dg-cell" x="533" y="48" width="8" height="14" rx="1.5"/><rect class="dg-cell" x="543.5" y="48" width="8" height="14" rx="1.5"/><rect class="dg-cell" x="554" y="48" width="8" height="14" rx="1.5"/><rect class="dg-cell" x="564.5" y="48" width="8" height="14" rx="1.5"/><rect class="dg-cell" x="575" y="48" width="8" height="14" rx="1.5"/>
+<text class="dg-t" x="470" y="90">years in a row</text>
+<g class="dg-badge"><circle cx="580" cy="86" r="9"/><text x="580" y="89.5">3</text></g>
+<rect class="dg-cell" x="470" y="98" width="8" height="14" rx="1.5"/><rect class="dg-cell" x="480.5" y="98" width="8" height="14" rx="1.5"/><rect class="dg-cell" x="491" y="98" width="8" height="14" rx="1.5"/><rect class="dg-cell-hi" x="501.5" y="98" width="8" height="14" rx="1.5"/><rect class="dg-cell-hi" x="512" y="98" width="8" height="14" rx="1.5"/><rect class="dg-cell-hi" x="522.5" y="98" width="8" height="14" rx="1.5"/><rect class="dg-cell" x="533" y="98" width="8" height="14" rx="1.5"/><rect class="dg-cell" x="543.5" y="98" width="8" height="14" rx="1.5"/><rect class="dg-cell" x="554" y="98" width="8" height="14" rx="1.5"/><rect class="dg-cell" x="564.5" y="98" width="8" height="14" rx="1.5"/><rect class="dg-cell" x="575" y="98" width="8" height="14" rx="1.5"/>
+<path class="dg-l" d="M501.5 116 V120 H530.5 V116"/>
+<text class="dg-a" x="470" y="136">as one run, up to five</text>
+<text class="dg-t" x="470" y="168">with forecasts</text>
+<g class="dg-badge"><circle cx="580" cy="164" r="9"/><text x="580" y="167.5">4</text></g>
+<path class="dg-l-off" d="M474 202 L562 184"/>
+<path class="dg-l-hi" d="M474 202 L562 202"/>
+<path class="dg-l-off" d="M474 202 L562 220"/>
+<text class="dg-m" x="567" y="187">f03</text><text class="dg-m" x="567" y="205">f01</text><text class="dg-m" x="567" y="223">f02</text>
+<text class="dg-a" x="470" y="240">average, low, high</text>
+<text class="dg-a" x="470" y="254">or none at all</text>
+</svg></div>
+<figcaption>One scenario year, written once for each weather year the config names. The strip is PECD 4.2's history as Copernicus serves it, 46 years of wind, solar and hydro inflow; a build takes years from 1982 to 2016 only.</figcaption></figure>
+<ol class="key">
+<li><a href="#the-pages-for-individual-sources">Every hourly series a run reads</a>, one processor a source: capacity factors as <code>ts_cf</code>, inflow and demand as <code>ts_influx</code>, storage levels as <code>ts_node</code>, unit limits and vehicle chargers as <code>ts_unit</code>, a unit's minimum as <code>ts_gnu_io</code>.</li>
+<li><a href="#climate-years-and-the-window">The scenario year under each weather year</a> that <code>climate_data</code> names, from 1982 to 2016: a year of history, or one projected year written under every label. A run picks one with <code>--year</code>.</li>
+<li><a href="#years-in-a-row">Years in a row, as one run</a>: <code>bb_timeseries_length = 365*5</code> is five. Backbone slows sharply past three and does not finish past five.</li>
+<li><a href="#forecast-branches">With forecasts of the climate, or without</a>: <code>energy_quantiles</code> sets the branches, and <code>{}</code> runs on the realized weather, as <code>config_NT2026.ini</code> does.</li>
+<li><a href="#adding-a-source">A processor of your own</a> returns its hours; the checks, the labels, the forecasts and the GDX come from the shared pipeline.</li>
+</ol>
+<div class="after"><p>What the build log asks you to change, and what it cannot tell you: <a href="#what-a-build-says">What a build says</a>.</p></div>
+</div>
+</section>
+
+<section id="the-pages-for-individual-sources"><h2>The processors in git</h2>
+<p>Each makes one kind of series from one source, and has a page of its own: what its data means, its settings, its rules for gaps and zeros. A build runs those its config's <code>timeseries_specs</code> names; <span class="badge ok">shipped</span> marks those that <code>src_files/config_NT2026.ini</code>, the config in git, runs. Each card says which weather years its source holds: <strong>name in <code>climate_data</code> only years every source of the build holds</strong>, since what a processor does with a year its source lacks is its own, and some write zeros.</p>
+<p class="cards-h">Weather</p>
+<div class="cards">
+<a class="card" href="vre-timeseries.html"><b>Wind and solar</b><span>Capacity factors from a PECD 4.2 download, for every node with a unit of the flow.</span><span class="meta"><span class="yrs">Years: the download's, 1980 to 2025</span><span><code>VRE_PECD</code><span class="badge param">ts_cf</span></span></span></a>
+<a class="card" href="hydro-pecd42.html"><b>Hydro <span class="badge ok">shipped</span></b><span>Inflow as Copernicus serves it, and seasonal storage limits read as shares of each storage. Built generic, for any scenario.</span><span class="meta"><span class="yrs">Years: history, or one projected year under every label; the limits are the same 52 weeks every year</span><span><code>hydro_inflow_PECD42</code><span class="badge param">ts_influx</span></span><span><code>hydro_storage_limits_shares</code><span class="badge param">ts_node</span></span></span></a>
+<a class="card" href="tyndp2026-weather-timeseries.html"><b>TYNDP 2026 weather <span class="badge ok">shipped</span></b><span>Wind, solar and electricity demand from TYNDP 2026's own weather scenarios, so that a run can be set beside TYNDP's.</span><span class="meta"><span class="yrs">Years: one projected year, the same under every label</span><span><code>VRE_TYNDP2026</code><span class="badge param">ts_cf</span></span><span><code>elec_demand_TYNDP2026</code><span class="badge param">ts_influx</span></span></span></a>
+</div>
+<p class="cards-h">Demand</p>
+<div class="cards">
+<a class="card" href="elec-demand-timeseries.html"><b>Electricity demand</b><span>A TYNDP 2024 profile for each country, scaled to each node's yearly energy.</span><span class="meta"><span class="yrs">Years: 1982 to 2016 in every zone of the 2030 workbook</span><span><code>elec_demand_TYNDP2024</code><span class="badge param">ts_influx</span></span></span></a>
+<a class="card" href="dh-demand-timeseries.html"><b>District heating demand</b><span>Heat demand from outdoor temperature, scaled to each node's yearly energy.</span><span class="meta"><span class="yrs">Years: 1980 to 2019, those of <code>Temperature.csv</code>, which is in git</span><span><code>DH_demand_fromTemperature</code><span class="badge param">ts_influx</span></span></span></a>
+<a class="card" href="ev-fleets.html"><b>Electric vehicle fleets <span class="badge ok">shipped</span></b><span>A zone's cars as a fixed charging profile and one flexible fleet that charges when the run chooses: the default build of the shipped config. Built generic: another scenario writes its own rows.</span><span class="meta"><span class="yrs">Years: one week's pattern, the same every week of every year</span><span><code>EV_fleet_demand</code><span class="badge param">ts_influx</span></span><span><code>EV_fleet_availability</code><span class="badge param">ts_unit</span></span></span></a>
+<a class="card" href="ev-charging-timeseries.html"><b>EV charging <span class="badge ok">shipped</span></b><span>Every car on the hourly charging TYNDP 2026's own run chose: the build <code>ev-timeseries</code> of the shipped config.</span><span class="meta"><span class="yrs">Years: one projected year, the same under every label</span><span><code>EV_charging_TYNDP2026</code><span class="badge param">ts_influx</span></span></span></a>
+</div>
+<p class="cards-h">Units</p>
+<div class="cards">
+<a class="card" href="unit-limits-timeseries.html"><b>Unit limits by month <span class="badge ok">shipped</span></b><span>Availability and must-run that change over the year, from a table of monthly shares.</span><span class="meta"><span class="yrs">Years: twelve months, the same every year</span><span><code>unit_limits_monthly</code><span class="badge param">ts_unit</span><span class="badge param">ts_gnu_io</span></span></span></a>
+</div>
+<p class="note">A demand grid no processor claims gets a constant demand instead: <a href="#what-a-build-produces">What a build produces</a>. Most source files are too large for git, and each page says where its files come from.</p>
+</section>
+
+<section id="what-a-build-produces" data-cited="docs/input-excel.html"><h2>What a build produces</h2>
+<p>For each source, in the output folder:</p>
+<ul class="tree">
+<li><code>import_timeseries.inc</code><span class="c">the GAMS include file: a block a spec, and one for its forecast file, each loading a GDX from <code>%input_dir%/timeseries/</code> if it is there</span></li>
+<li><code>timeseries/</code><span class="c">every GDX, so the root keeps the files a person opens or edits</span>
+<ul>
+<li><code>{bb_parameter}_{gdx_name_suffix}_{year}.gdx</code><span class="c">one a climate year; the include file picks it by <code>%climateYear%</code>, so the year is chosen when a run starts, not when the folder is built</span></li>
+<li><code>{bb_parameter}_{gdx_name_suffix}.gdx</code><span class="c">instead, when the build has only one <a href="#climate-years-and-the-window">climate window</a>: every run reads it, whatever year it is started with</span></li>
+<li><code>{bb_parameter}_{gdx_name_suffix}_forecasts.gdx</code><span class="c">the forecast branches, one file for every year</span></li>
+</ul></li>
+</ul>
+<div class="settings">
+<div class="setting" id="set-gdx-name-suffix"><div class="sk"><code class="sn">gdx_name_suffix</code><span class="scope item">per source</span><span class="sf">its entry in <code>timeseries_specs</code>, <code>src_files/config_*.ini</code></span></div>
+<p>The second half of the source's file names. Give every spec one of its own: two specs with one <code>bb_parameter</code> and one suffix overwrite each other's files.</p>
+<p class="sd">Default empty, which writes files the include file does not name: <a href="#msg-silent-suffix">a spec with no suffix is never loaded</a></p></div>
+</div>
+<ul>
+<li><strong>Every series starts at <code>t000001</code></strong>, the first hour of the window. <code>ts_node</code> files also carry <code>t000000</code>, a copy of it, where Backbone reads a storage's starting state.</li>
+<li><strong>A demand grid that no spec names as its <code>demand_grid</code> gets a constant demand</strong>: each node's <code>twh/year</code> spread evenly over a year of 8,760 hours, written as the node's <code>influx</code> in <code>inputData.xlsx</code>, not as a GDX. That is the honest thing to write when nothing knows the shape. In <code>config_NT2026.ini</code> the hydrogen grid, <code>H2</code>, is one: <code>FI00_H2</code>'s 5.9326 TWh for 2030 becomes an influx of −677.24 MW. An <code>influx</code> written on the node's <code>nodedata</code> row wins over it.</li>
+<li><strong>A processor may add rows to the source data tables</strong> as well as writing its GDX: <a href="#what-a-processor-contributes-besides-the-series">What a processor contributes</a>.</li>
+</ul>
+</section>
+
+<p class="group-h" data-toc="The weather"><b>The weather</b> · which years, how many in a row, which zones</p>
+
+<section id="climate-years-and-the-window" data-cited="CHANGELOG.md, docs/index.html, docs/hydro-pecd42.html, docs/vre-timeseries.html, docs/elec-demand-timeseries.html, docs/ev-charging-timeseries.html, docs/unit-limits-timeseries.html, docs/investment.html"><h2>Climate years and the window</h2>
+<p>Which weather years are built, and which hours of each. The three settings sit in the <code># --- Timeseries</code> block of <code>src_files/config_*.ini</code>, and all three are <strong>global</strong>: a window that meant other hours for demand than for wind would not be one window. The same block holds settings of the run, <a href="running-the-model.html#horizon-and-horizon-discount"><code>bb_horizon_weeks</code></a>, <a href="running-the-model.html#set-bb-t-jump"><code>bb_t_jump</code></a> and <a href="running-the-model.html#set-bb-penalty"><code>bb_penalty</code></a>, which <a href="running-the-model.html">Running the model</a> explains.</p>
+<div class="settings">
+<div class="setting" id="set-climate-data"><div class="sk"><code class="sn">climate_data</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p>Which weather years are built: one year, <code>1995</code>, or a range, <code>1982-2016</code>. Each year opens a window of its own, written as its own GDX files, and a Backbone run reads one of them.</p>
+<p class="sd">Required. Years from 1982 to 2016 only: the config reader refuses any other, whatever the sources hold. <code>config_NT2026.ini</code> sets <code>1982-1983</code>: one of TYNDP 2026's weather scenarios under both labels.</p></div>
+<div class="setting" id="set-bb-timeseries-start"><div class="sk"><code class="sn">bb_timeseries_start</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p>The day each window opens, <code>MM-DD</code>.</p>
+<p class="sd">Default <code>01-01</code></p></div>
+<div class="setting" id="set-bb-timeseries-length"><div class="sk"><code class="sn">bb_timeseries_length</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p>How many days each window runs, from 1 to 12,784. It takes an expression: <code>365*5</code> is a five-year window, <code>365*35+9</code> the whole of 1982 to 2016 as one continuous series.</p>
+<p class="sd">Default <code>365</code></p></div>
+</div>
+<p><strong>A run reads the files of the year it is started with, and no others.</strong> Past the window's end its look-ahead goes back to the start of the same window, not on to the next year's files: a run of 1982 never reads 1983. When a source holds one projected year, the year a run is started with is a label: <a href="tyndp2026-weather-timeseries.html#water-of-the-same-year">TYNDP 2026 weather</a> has which label to use, and <a href="running-the-model.html#set-year"><code>--year</code></a> how to give it.</p>
+
+<section id="years-in-a-row" data-cited="docs/investment.html"><h3>Years in a row</h3>
+<p>A window longer than a year is run as one multi-year run. With <code>bb_timeseries_length = 365*5</code> the window of 1995 holds the weather of 1995 to 1999, and a run of it solves those five years in order.</p>
+<ul>
+<li><strong>Every window ends by 31 December of the last year <code>climate_data</code> names.</strong> A start year whose window would run past that is not built, and the build says from which year on.</li>
+<li><strong>A window that does not start on 1 January holds a calendar year change inside it.</strong> Where a source's data steps at the year change, as one that repeats a single year under every label does, the run meets that step in the middle of its window.</li>
+</ul>
+<div class="callout trap" id="long-windows"><p><strong>Five years is the practical ceiling.</strong> Backbone slows sharply between three and five years, and beyond five a run does not finish; the build warns about any longer window. The forecast branches thin out too: they are built from the spread across the climate windows, and with <code>climate_data = 1982-2016</code> a window of N years leaves 36 − N of them: 31 for five years, one for <code>365*35+9</code>. A source with fewer than two climate windows gets no branches, and is told so.</p></div>
+<div class="callout trap"><p><strong>A window that is not a whole number of years joins two seasons.</strong> Backbone's look-ahead runs past the end of the data and carries on from the window's first hour, unsmoothed.</p></div>
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 720 132" style="--min:600px; --max:860px" role="img" aria-label="An 800-day window from 1 January ends on 10 March of its third year. The last solves look past that end and read the window's first hours, so 10 March is followed by 1 January. A run up to the window minus the horizon never reaches the join.">
+<defs><marker id="ah-win" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="dg-head-bad" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+<text class="dg-s" x="30" y="16">1 Jan</text><text class="dg-s dg-mid" x="237" y="16">1 Jan</text><text class="dg-s dg-mid" x="444" y="16">1 Jan</text><text class="dg-bad" x="490" y="16">10 Mar</text>
+<rect class="dg-box" x="30" y="24" width="454" height="26" rx="5"/>
+<line class="dg-tick" x1="237" y1="24" x2="237" y2="30"/><line class="dg-tick" x1="237" y1="44" x2="237" y2="50"/><line class="dg-tick" x1="444" y1="24" x2="444" y2="30"/><line class="dg-tick" x1="444" y1="44" x2="444" y2="50"/>
+<text class="dg-t" x="40" y="42">the window: 800 days from 01-01</text>
+<rect class="dg-ext" x="484" y="24" width="206" height="26" rx="5"/>
+<text class="dg-s" x="494" y="41">look-ahead: 1 Jan, 2 Jan, … again</text>
+<line class="dg-l-bad" x1="484" y1="18" x2="484" y2="58"/>
+<path class="dg-l-bad" d="M484 58 C 484 82, 30 70, 30 56" marker-end="url(#ah-win)"/>
+<text class="dg-bad" x="300" y="86">the join: 10 March, then 1 January</text>
+<path class="dg-l" d="M30 104 V112 H277 V104"/>
+<text class="dg-a" x="30" y="126">a run up to the window minus the horizon never meets the join</text>
+</svg></div>
+<figcaption>An 800-day window from <code>01-01</code>, with the default 52-week horizon; the length is made up. <code>365</code>, <code>365*5</code> and <code>365*35+9</code> are whole numbers of years, leap days counted. The build warns about a length that is not, and says how long a run can be before it meets the join.</figcaption></figure>
+</section>
+</section>
+
+<section id="a-model-zone-made-of-several-source-zones" data-cited="docs/hydro-pecd42.html, docs/vre-timeseries.html, docs/elec-demand-timeseries.html, src_files/config_NT2026.ini, CHANGELOG.md"><h2>A model zone made of several source zones</h2>
+<p>A source file may know a country in finer zones than the model does. Southern Italy is five zones in the weather and demand files and one zone, <code>ITS0</code>, in the model.</p>
+<div class="settings">
+<div class="setting" id="set-zone-folding"><div class="sk"><code class="sn">zone_folding</code><span class="scope item">per source</span><span class="sf">its entry in <code>timeseries_specs</code>, <code>src_files/config_*.ini</code></span></div>
+<p>Names the source zones a model zone is made of: a list, or a weight per zone.</p>
+<p class="sd">Default none. A processor that does not fold ignores the key.</p></div>
+</div>
+<p>The hydro inflow spec of <code>config_NT2026.ini</code> folds two, Italy's south and Luxembourg into Germany:</p>
+<pre><code>'zone_folding': {'ITS0': ['ITCS', 'ITS1', 'ITCA', 'ITSI', 'ITSA'], 'DE00': ['DE00', 'LU00']}</code></pre>
+<p>And with weights, here made up:</p>
+<pre><code>'zone_folding': {'ITS0': {'ITCS': 5293, 'ITS1': 10327, 'ITCA': 2475}}</code></pre>
+<p>How the zones are combined depends on what the series is, and each source page says how its processor does it. Hydro inflow (<code>hydro_inflow_PECD42</code>) and electricity demand (<code>elec_demand_TYNDP2024</code>) are summed over a list of zones. Wind and solar (<code>VRE_PECD</code>) take the mean of the zones' capacity factors weighted by capacity, so their spec gives a weight per zone; a list weighs them alike. <strong>A weight is the capacity in that source zone</strong>, in any unit, since only the ratios count, and it belongs to a scenario year, because the fleet moves. TYNDP 2026's own files come folded already, so their specs need none.</p>
+</section>
+
+<p class="group-h" data-toc="Forecasts"><b>Forecasts</b> · what each solve expects of the weather ahead</p>
+
+<section id="forecast-branches" data-cited="src/infrastructure/config_reader.py, README.md, CHANGELOG.md, docs/running-the-model.html, docs/index.html, docs/hydro-pecd42.html, docs/vre-timeseries.html, docs/unit-limits-timeseries.html, docs/tyndp2026-weather-timeseries.html"><h2>Forecast branches</h2>
+<p>Every solve plans beyond the hours it realizes: how much water to keep, which plants to keep warm. A model knows nothing it is not given, not that Januaries are cold, not that spring brings the snowmelt. So the build can give it the climate, as forecast branches on Backbone's <code>f</code> index made from the climate record, or nothing beyond the weather itself.</p>
+<div class="pair choice">
+<div class="hi"><span class="fk">The default</span><strong>With forecast branches</strong>
+<p>Beside the realized weather, every solve sees the climate's average and a low and a high of it.</p>
+<div class="cmd"><code>energy_quantiles = {'f01': 0.5, 'f02': 0.1, 'f03': 0.9}</code></div>
+<ul>
+<li>A solve plans for weather it cannot know, from the climate record.</li>
+<li>Needs two climate windows or more (<a href="#long-windows">Years in a row</a>).</li>
+</ul></div>
+<div><span class="fk"><code>config_NT2026.ini</code></span><strong>Without forecasts</strong>
+<p>Every solve sees the realized weather to the end of its horizon: perfect foresight.</p>
+<div class="cmd"><code>energy_quantiles = {}</code></div>
+<ul>
+<li>No branches and no forecast file; <code>forecast_weights</code> and <code>forecast_branches</code> must be empty too.</li>
+<li>TYNDP 2026 runs this way, so a run can be set beside TYNDP's.</li>
+</ul></div>
+</div>
+<p>The branches, when there are any:</p>
+<dl class="glance">
+<div><dt><code>f00</code>, the realized weather</dt><dd>The climate window being run.</dd></div>
+<div><dt><code>f01</code>, the central forecast</dt><dd>Every series at its mean energy, in the shape of a typical year. It always reaches the end of the horizon.</dd></div>
+<div><dt><code>f02</code>, <code>f03</code>, …, side forecasts</dt><dd>A dry or calm spell, a wet or windy one, for a stated number of days.</dd></div>
+</dl>
+<p><strong>The branches are the same for every weather year</strong>: built from all the climate windows together, the run's own among them, in one forecast file a source. A run takes branches for capacity factors, inflows and storage limits, and only for a series whose <code>f01</code> holds a value. A <code>ts_unit</code> series has branches written, but its run reads the realized weather in every branch.</p>
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 860 292" style="--min:700px" role="img" aria-label="One solve's horizon. The central branch f01 reaches the horizon. A side branch carries its own data for its length in days and then ends: cut, where it stops; bound, where its storages end at f01's levels; or continue, where it blends into f01's data and runs on to the horizon with its own storage levels. From day 15 the model's time steps are a week long. In the first days every branch is pulled towards the realized weather.">
+<defs>
+<marker id="ah-fc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="dg-head-hi" d="M0 0 L10 5 L0 10 z"/></marker>
+<linearGradient id="fc-blend" x1="0" x2="1" y1="0" y2="0"><stop offset="0" class="dg-g1"/><stop offset="1" class="dg-g2"/></linearGradient>
+</defs>
+<text class="dg-h" x="160" y="14">DAYS FROM THE START OF ONE SOLVE · NOT TO SCALE</text>
+<text class="dg-s" x="0" y="50">Model time steps</text>
+<text class="dg-a dg-mid" x="235" y="34">shorter steps</text>
+<text class="dg-a dg-mid" x="575" y="34">from day 15, a week a step</text>
+<rect class="dg-kept" x="160" y="40" width="150" height="14"/>
+<g class="dg-tick"><line x1="310" y1="40" x2="310" y2="54"/><line x1="380" y1="40" x2="380" y2="54"/><line x1="441" y1="40" x2="441" y2="54"/><line x1="450" y1="40" x2="450" y2="54"/><line x1="458" y1="40" x2="458" y2="54"/><line x1="466" y1="40" x2="466" y2="54"/><line x1="475" y1="40" x2="475" y2="54"/><line x1="483" y1="40" x2="483" y2="54"/><line x1="491" y1="40" x2="491" y2="54"/><line x1="500" y1="40" x2="500" y2="54"/><line x1="508" y1="40" x2="508" y2="54"/><line x1="516" y1="40" x2="516" y2="54"/><line x1="525" y1="40" x2="525" y2="54"/><line x1="533" y1="40" x2="533" y2="54"/><line x1="541" y1="40" x2="541" y2="54"/><line x1="550" y1="40" x2="550" y2="54"/><line x1="558" y1="40" x2="558" y2="54"/><line x1="566" y1="40" x2="566" y2="54"/><line x1="575" y1="40" x2="575" y2="54"/><line x1="583" y1="40" x2="583" y2="54"/><line x1="591" y1="40" x2="591" y2="54"/><line x1="600" y1="40" x2="600" y2="54"/><line x1="608" y1="40" x2="608" y2="54"/><line x1="616" y1="40" x2="616" y2="54"/><line x1="625" y1="40" x2="625" y2="54"/><line x1="633" y1="40" x2="633" y2="54"/><line x1="641" y1="40" x2="641" y2="54"/><line x1="650" y1="40" x2="650" y2="54"/><line x1="658" y1="40" x2="658" y2="54"/><line x1="666" y1="40" x2="666" y2="54"/><line x1="675" y1="40" x2="675" y2="54"/><line x1="683" y1="40" x2="683" y2="54"/><line x1="691" y1="40" x2="691" y2="54"/><line x1="700" y1="40" x2="700" y2="54"/><line x1="708" y1="40" x2="708" y2="54"/><line x1="716" y1="40" x2="716" y2="54"/><line x1="725" y1="40" x2="725" y2="54"/><line x1="733" y1="40" x2="733" y2="54"/><line x1="741" y1="40" x2="741" y2="54"/><line x1="750" y1="40" x2="750" y2="54"/><line x1="758" y1="40" x2="758" y2="54"/><line x1="766" y1="40" x2="766" y2="54"/><line x1="775" y1="40" x2="775" y2="54"/><line x1="783" y1="40" x2="783" y2="54"/><line x1="791" y1="40" x2="791" y2="54"/><line x1="800" y1="40" x2="800" y2="54"/><line x1="808" y1="40" x2="808" y2="54"/><line x1="816" y1="40" x2="816" y2="54"/><line x1="825" y1="40" x2="825" y2="54"/><line x1="833" y1="40" x2="833" y2="54"/><line x1="840" y1="40" x2="840" y2="54"/></g>
+<rect class="dg-soft" x="160" y="68" width="50" height="170"/>
+<text class="dg-t" x="0" y="88">f01 · central</text><text class="dg-s" x="0" y="102">to the horizon</text>
+<rect class="dg-kept" x="160" y="80" width="680" height="18" rx="3"/><text class="dg-s" x="220" y="93">f01's data: the climate's average</text>
+<text class="dg-t" x="0" y="130">end: cut</text><text class="dg-s" x="0" y="144">then stops</text>
+<rect class="dg-band" x="160" y="122" width="50" height="18" rx="3"/>
+<text class="dg-bad" x="214" y="136">×</text><text class="dg-a" x="228" y="135">stops after its length_days</text>
+<text class="dg-t" x="0" y="172">end: bound</text><text class="dg-s" x="0" y="186">storages end at f01's</text>
+<rect class="dg-band" x="160" y="164" width="424" height="18" rx="3"/><text class="dg-s" x="220" y="177">its own data for its length_days</text>
+<path class="dg-l-hi" d="M584 164 V104" marker-end="url(#ah-fc)"/><text class="dg-a-hi" x="592" y="140">storage levels bound to f01's</text>
+<text class="dg-t" x="0" y="214">end: continue</text><text class="dg-s" x="0" y="228">then f01's data</text>
+<rect class="dg-band" x="160" y="206" width="547" height="18" rx="3"/><text class="dg-s" x="220" y="219">its own data for its length_days</text>
+<rect x="707" y="206" width="33" height="18" fill="url(#fc-blend)"/>
+<rect class="dg-kept" x="740" y="206" width="100" height="18" rx="3"/>
+<text class="dg-a dg-mid" x="723" y="240">blend_days</text>
+<line class="dg-axis" x1="160" y1="252" x2="840" y2="252"/>
+<g class="dg-tick"><line x1="160" y1="252" x2="160" y2="258"/><line x1="210" y1="252" x2="210" y2="258"/><line x1="310" y1="252" x2="310" y2="258"/><line x1="584" y1="252" x2="584" y2="258"/><line x1="707" y1="252" x2="707" y2="258"/><line x1="840" y1="252" x2="840" y2="258"/></g>
+<text class="dg-a dg-mid" x="160" y="271">0</text><text class="dg-a dg-mid" x="210" y="271">5</text><text class="dg-a dg-mid" x="310" y="271">15</text><text class="dg-a dg-mid" x="440" y="271">//</text><text class="dg-a dg-mid" x="584" y="271">149</text><text class="dg-a dg-mid" x="707" y="271">252</text><text class="dg-a dg-end" x="840" y="271">horizon</text>
+<text class="dg-a" x="160" y="288">shaded: the first days, where every branch is pulled towards the realized weather</text>
+</svg></div>
+<figcaption>One solve at a solve step of a day, and three ways a side branch can end. The lengths are examples: 5 days, the default 149, and 252. At a week a solve the weekly steps start on day 22 instead (<a href="running-the-model.html#a-day-or-a-week-a-solve">A day or a week a solve</a>). <a href="#how-long-a-branch-lasts-and-how-it-ends">How long a branch lasts</a> has the rules the figure shows.</figcaption></figure>
+
+<section id="what-you-set" data-cited="docs/tyndp2026-scenario.html, docs/running-the-model.html"><h3>What you set</h3>
+<div class="settings">
+<div class="setting" id="set-energy-quantiles"><div class="sk"><code class="sn">energy_quantiles</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p>How much energy each branch carries, from 0 to 1. Keys are Backbone's f-labels: <code>f01</code> must be one, and <code>f00</code> cannot. Empty, <code>{}</code>, builds no branches.</p>
+<p class="sd">Default <code>{'f01': 0.5, 'f02': 0.1, 'f03': 0.9}</code></p></div>
+<div class="setting" id="set-forecast-weights"><div class="sk"><code class="sn">forecast_weights</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p>How likely each branch is. The keys are those of <code>energy_quantiles</code>, and the values sum to 1.</p>
+<p class="sd">Default <code>{'f01': 0.6, 'f02': 0.2, 'f03': 0.2}</code> for those three labels; for any other set of labels, equal weights</p></div>
+<div class="setting" id="set-forecast-branches"><div class="sk"><code class="sn">forecast_branches</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p>How long each side branch lasts, from 2 days to the horizon, and how it ends: <a href="#how-long-a-branch-lasts-and-how-it-ends">How long a branch lasts</a>.</p>
+<p class="sd">Default 149 days, or the horizon if that is shorter, then cut</p></div>
+<div class="setting" id="set-spec-energy-quantiles"><div class="sk"><code class="sn">energy_quantiles</code><span class="scope item">per source</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
+<p>Replaces the global value for this source's series alone, for the branches it names: a dry branch can be one year in ten for hydro inflow and milder for wind.</p>
+<p class="sd">Example <code>{'f02': 0.45, 'f03': 0.55}</code>. Default: the global values</p></div>
+</div>
+</section>
+
+<section id="what-an-energy-quantile-means" data-cited="CHANGELOG.md"><h3>What an energy quantile means</h3>
+<p>The number is a point in the climate years, counted in energy over the branch's length.</p>
+<div class="tw"><table class="kv"><thead><tr><th>Value</th><th>The branch carries</th></tr></thead><tbody>
+<tr><td><code>0.5</code></td><td>the mean energy of the climate years</td></tr>
+<tr><td><code>0.1</code></td><td>a low: about one climate year in ten has less. A dry branch for hydro inflow, a calm one for wind</td></tr>
+<tr><td><code>0.9</code></td><td>a high: about one climate year in ten has more</td></tr>
+<tr><td><code>0</code></td><td>the lowest of the climate years from each day of the year: the calmest, the driest</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>It is measured over the branch's own length.</strong> A 252-day branch at <code>0.1</code> is a dry 252 days; a 5-day branch at <code>0.1</code> is a calm 5 days. Short spells swing much further from the mean than long ones, so the same number makes a deeper branch when the branch is short.</li>
+<li><strong>It holds for every series on its own.</strong> Every country's wind, every hydro node and every demand node gets the energy its number asks for from its own climate years.</li>
+</ul>
+<p>An example, with made-up numbers. A hydro node whose inflow averages 20 TWh a year, and whose driest year in ten brings 17, gets a whole-year branch of 20 TWh at <code>0.5</code> and of about 17 TWh at <code>0.1</code>.</p>
+<div class="callout trap"><p><strong>For demand, <code>0.1</code> is the high-demand branch.</strong> Demand is a negative inflow in Backbone, so a low value is the hard direction for every series.</p></div>
+</section>
+
+<section id="how-a-branch-is-built"><h3>How a branch is built</h3>
+<p>Each branch has the <strong>shape</strong> of the climate years and the <strong>energy</strong> its number asks for.</p>
+<div class="pair">
+<div><strong>Shape</strong>At every hour the branch takes a value from the spread of that same hour across the climate years, so winter hours stay winter-like, nights night-like, and no step appears that the realized years do not have.</div>
+<div><strong>Energy</strong>Which point of that spread it takes is chosen for each series, so that the branch carries the energy asked for. Most hours of wind are calm and a few very windy, so a wind branch at <code>0.5</code> takes points above the middle.</div>
+</div>
+<p>The build log says which points were used, one line a source:</p>
+<div class="says"><div class="msg" data-level="info"><span class="lvl">info</span><code>Per-hour quantiles that carry the energy quantiles, over &lt;N&gt; series: f01 0.5 -&gt; 0.47-0.70; …</code></div></div>
+<p>A series whose climate years cannot reach the energy asked for is named in a warning, and its branch goes as far from the mean as the record allows. Accept the milder branch, or give that source a milder <code>energy_quantiles</code> of its own. What each branch of a built folder carries against the climate years, <code>--by-node</code> for every series:</p>
+<div class="cmd"><code>python tools/forecast_branch_energy.py &lt;built_folder&gt;</code></div>
+<p><strong>The central branch has no weather.</strong> <code>f01</code> is the climate's average, day by day. In a real year the north can be windy while the south is calm, or a calm week also a cold one; across many years those cancel out, so in <code>f01</code> every region follows the seasons together. No single forecast can hold the weather of every year: the realized branch carries the year's own, and the side branches how far from the average it can go.</p>
+<details class="fold" id="the-exact-rule"><summary>The exact rule</summary>
+<p>Over every window of the branch's length, from every start day of the climate window, the branch carries <code>Q_p + (mean − Q_0.5) × (1 − |1 − 2p|)</code> of the climate years' energy in that window, where <code>Q_p</code> is their p-quantile. The central branch is measured over the whole window.</p>
+<p>At <code>0.5</code> that is the mean exactly. Towards <code>0</code> and <code>1</code> the step from the median up to the mean fades out, so a low value is the climate years' own low: without the fade, a few very windy spells would keep even <code>0</code> far from the calmest spell on record. <code>calculate_climatological_forecasts</code> in <a class="ref" href="../src/timeseries/timeseries_helpers.py"><code>src/timeseries/timeseries_helpers.py</code></a> has the derivation.</p>
+</details>
+</section>
+
+<section id="how-long-a-branch-lasts-and-how-it-ends" data-cited="CHANGELOG.md"><h3>How long a branch lasts, and how it ends</h3>
+<p><code>forecast_branches</code> gives each side branch the days it carries its own data, and what happens then. For example:</p>
+<pre><code>forecast_branches = {
+    'f01': 'central',
+    'f02': {'length_days': 252, 'end': 'continue', 'blend_days': 28},
+    'f03': {'length_days': 252, 'end': 'continue', 'blend_days': 28},
+    'f04': {'length_days': 5, 'end': 'cut'},
+    }</code></pre>
+<div class="tw"><table><thead><tr><th><code>end</code></th><th>After its length the branch</th><th>Suits</th></tr></thead><tbody>
+<tr><td><code>cut</code></td><td>stops, and the remaining branches share its probability</td><td>a short event the model has to get through</td></tr>
+<tr><td><code>bound</code></td><td>ends at the central branch's storage levels</td><td>a short-term forecast that converges back</td></tr>
+<tr><td><code>continue</code></td><td>runs on to the horizon on the central branch's data, keeping its own storage levels and its probability</td><td>a long deviation such as a dry year</td></tr>
+</tbody></table></div>
+<p><code>blend_days</code> eases a continuing branch from its own data into the central branch's; the config's comment block documents every key. What follows from how Backbone reads them:</p>
+<ul>
+<li><strong>A cut branch values nothing past its cut.</strong> What its storages hold at the end is worth nothing to it, so it spends what the storage limits let it.</li>
+<li><strong>A length counts to the start of a model time step.</strong> From day 15 of a solve at a solve step of a day, a step is a week, so 250 days acts as 252. A branch also costs what its length costs: every step it lasts adds its own variables.</li>
+<li><strong>Near the solve every branch is pulled towards the realized weather</strong>, at a solve step of a day for four to fourteen days by kind of series, longest for hydro inflow, and longer with a longer step. A branch shorter than its pull carries only part of its deviation.</li>
+</ul>
+<p><strong>A change to <code>energy_quantiles</code>, <code>forecast_weights</code> or a branch's <code>length_days</code> rebuilds the folder in full</strong>, because a branch's energy is measured over its length. A change to an <code>end</code> or to <code>blend_days</code> rewrites the GAMS files alone, and a source's own <code>energy_quantiles</code> reruns that source.</p>
+</section>
+</section>
+
+<p class="group-h" data-toc="Inside a build"><b>Inside a build</b> · the runner, its checks, the cache, the log</p>
+
+<section id="the-shape-of-the-pipeline" data-cited="docs/index.html"><h2>What a processor does, and what it leaves to the runner</h2>
+<figure class="fig">
+<p class="flow-band"><strong>TimeseriesPipeline</strong>, for each source: run its processor, or keep the last run's output when nothing it is given has changed. <a href="#what-is-cached-and-what-forces-a-rebuild">What is cached</a></p>
+<ol class="flow">
+<li><span class="fk">Knows its source</span><b>A processor</b><p>One a source. Reads its own files and returns one long table: the spec's dimensions, <code>time</code> and <code>value</code>, for every hour of the configured range.</p></li>
+<li class="hi"><span class="fk">Knows Backbone, not the source</span><b>ProcessorRunner</b><p>The same steps for every source:</p><ol>
+<li><a href="#what-the-runner-checks-before-it-writes">Check</a> the table, its columns, dimensions and values</li>
+<li><a href="#why-zero-is-the-hard-case">Round and cut off</a> small values</li>
+<li><a href="#the-time-axis">Prove the time axis</a>, and the processor's declarations</li>
+<li><a href="#climate-years-and-the-window">Label and slice</a> into t-labels, a climate window a year, and <a href="#what-a-build-produces">write</a> a GDX each</li>
+<li><a href="#forecast-branches">Forecast branches</a> from the climate windows, in a file of their own</li></ol></li>
+<li><span class="fk">In the input folder</span><b>What Backbone reads</b><p>A GDX a climate year for each source, loaded by <code>import_timeseries.inc</code>. A processor may also add rows to the source data tables, which reach <code>inputData.xlsx</code>.</p><code class="out">timeseries/{bb_parameter}_{gdx_name_suffix}_{year}.gdx</code></li>
+</ol>
+<figcaption>A build runs this for each entry of <code>timeseries_specs</code> in <code>src_files/config_*.ini</code> that has to run. A processor that fails is reported and writes no GDX; the rest of the build runs. Each step links to its section.</figcaption>
+</figure>
+<p>The split between the two is the point of the design:</p>
+<div class="pair">
+<div><strong>A processor knows about its source and nothing else</strong>Where the files are, what their columns mean, which repairs are honest, what a zero means in that data.</div>
+<div><strong>The runner knows about Backbone and nothing about any source</strong>How an hour becomes a <code>t</code> label, what a climate window is, what a GDX needs.</div>
+</div>
+<p>So a processor never filters to a window, never assigns a <code>t</code> or an <code>f</code>, and never writes a file. It returns every hour of the configured range and stops, and a new source inherits everything after that.</p>
+</section>
+
+<section id="what-the-runner-checks-before-it-writes" data-cited="docs/components.html, docs/tyndp2026-weather-timeseries.html"><h2>What the runner checks before it writes</h2>
+<p>The runner refuses output it cannot write correctly: columns other than the spec's dimensions plus <code>time</code> and <code>value</code>, a blank where a GAMS set element belongs, a <code>value</code> that is not a number, a <code>time</code> that cannot be dated, and above all a broken time axis. Each refusal names the processor and what is wrong. That source writes no GDX this build, and the rest of the build carries on; its files from an earlier build stay (<a href="#a-failed-processor-keeps-its-last-output">a failed processor keeps its last output</a>).</p>
+
+<section id="the-time-axis"><h3>The time axis</h3>
+<p>The one check worth understanding, because it guards against a failure nothing downstream can see. <strong>t-labels are assigned by row position</strong>, so a missing hour leaves no hole: it pulls every later hour of that series one label earlier, for the rest of the window.</p>
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 700 186" style="--min:600px; --max:840px" role="img" aria-label="Series A has no row for 03:00. Its rows get t-labels by position, so 04:00 becomes t000004 while in series B, which is complete, 04:00 is t000005. Every later hour of A is one label early.">
+<text class="dg-s" x="0" y="31">Series A</text>
+<rect class="dg-cell" x="130" y="14" width="62" height="26" rx="4"/><text class="dg-m dg-mid" x="161" y="31">00:00</text>
+<rect class="dg-cell" x="200" y="14" width="62" height="26" rx="4"/><text class="dg-m dg-mid" x="231" y="31">01:00</text>
+<rect class="dg-cell" x="270" y="14" width="62" height="26" rx="4"/><text class="dg-m dg-mid" x="301" y="31">02:00</text>
+<rect class="dg-cell-bad" x="340" y="14" width="62" height="26" rx="4"/><text class="dg-bad dg-mid" x="371" y="31">no row</text>
+<rect class="dg-cell" x="410" y="14" width="62" height="26" rx="4"/><text class="dg-m dg-mid" x="441" y="31">04:00</text>
+<rect class="dg-cell" x="480" y="14" width="62" height="26" rx="4"/><text class="dg-m dg-mid" x="511" y="31">05:00</text>
+<rect class="dg-cell" x="550" y="14" width="62" height="26" rx="4"/><text class="dg-m dg-mid" x="581" y="31">06:00</text>
+<rect class="dg-cell" x="620" y="14" width="62" height="26" rx="4"/><text class="dg-m dg-mid" x="651" y="31">07:00</text>
+<text class="dg-s" x="0" y="66">its t-labels</text>
+<text class="dg-m dg-mid" x="161" y="66">t000001</text><text class="dg-m dg-mid" x="231" y="66">t000002</text><text class="dg-m dg-mid" x="301" y="66">t000003</text>
+<text class="dg-bad dg-mid" x="441" y="66">t000004</text><text class="dg-bad dg-mid" x="511" y="66">t000005</text><text class="dg-bad dg-mid" x="581" y="66">t000006</text><text class="dg-bad dg-mid" x="651" y="66">t000007</text>
+<line class="dg-axis" x1="0" y1="86" x2="690" y2="86"/>
+<text class="dg-s" x="0" y="119">Series B, complete</text>
+<rect class="dg-cell" x="130" y="102" width="62" height="26" rx="4"/><text class="dg-m dg-mid" x="161" y="119">00:00</text>
+<rect class="dg-cell" x="200" y="102" width="62" height="26" rx="4"/><text class="dg-m dg-mid" x="231" y="119">01:00</text>
+<rect class="dg-cell" x="270" y="102" width="62" height="26" rx="4"/><text class="dg-m dg-mid" x="301" y="119">02:00</text>
+<rect class="dg-cell" x="340" y="102" width="62" height="26" rx="4"/><text class="dg-m dg-mid" x="371" y="119">03:00</text>
+<rect class="dg-cell" x="410" y="102" width="62" height="26" rx="4"/><text class="dg-m dg-mid" x="441" y="119">04:00</text>
+<rect class="dg-cell" x="480" y="102" width="62" height="26" rx="4"/><text class="dg-m dg-mid" x="511" y="119">05:00</text>
+<rect class="dg-cell" x="550" y="102" width="62" height="26" rx="4"/><text class="dg-m dg-mid" x="581" y="119">06:00</text>
+<rect class="dg-cell" x="620" y="102" width="62" height="26" rx="4"/><text class="dg-m dg-mid" x="651" y="119">07:00</text>
+<text class="dg-s" x="0" y="154">its t-labels</text>
+<text class="dg-m dg-mid" x="161" y="154">t000001</text><text class="dg-m dg-mid" x="231" y="154">t000002</text><text class="dg-m dg-mid" x="301" y="154">t000003</text><text class="dg-m dg-mid" x="371" y="154">t000004</text>
+<text class="dg-m dg-mid" x="441" y="154">t000005</text><text class="dg-m dg-mid" x="511" y="154">t000006</text><text class="dg-m dg-mid" x="581" y="154">t000007</text><text class="dg-m dg-mid" x="651" y="154">t000008</text>
+<text class="dg-bad" x="410" y="180">from here on, A is an hour early against B</text>
+</svg></div>
+<figcaption>The numbers stay plausible and sit on the wrong hours. For a model whose value is largely the correlation between countries, an hour's offset between two of them is not a small error.</figcaption></figure>
+<p>So the runner proves two things: <strong>within each series</strong>, every row has a time and consecutive rows are exactly one hour apart; <strong>across series</strong>, every one starts and ends on the same hour. Missing times, repeats, holes, sub-hourly rows and ragged spans are errors, with no config override.</p>
+<p>What it does not prove is that the rows reach both ends of the configured range. Rows that stop early, for every series alike, give shorter or missing windows: <a href="#adding-a-source">Adding a source</a>, step 2.</p>
+</section>
+
+<section id="a-name-the-model-does-not-have" data-cited="docs/source-workbook-conventions.html, docs/identified-gaps.html"><h3>A name the model does not have</h3>
+<p>The runner checks every <code>node</code>, <code>grid</code>, <code>unit</code> and <code>flow</code> a processor produced against the source data tables, and names any the model does not have. It is the only thing between a mistyped node name and silence: Backbone does not read a series for a node nothing else refers to.</p>
+<div class="says"><div class="msg" data-level="warn"><span class="lvl">warn</span><code>Processor '&lt;processor&gt;' built data for 5 'node' value(s) the source data does not have: &lt;node&gt;, &lt;node&gt;, &lt;node&gt; and 2 more. Backbone will not read those series, because nothing else in the model refers to them. Either the name is misspelled, or the workbooks are missing rows the processor expects.</code><p><strong>Asks:</strong> a spelling fixed, or rows added.</p></div></div>
+<p>A grid or a node counts as the model's when any table declares it: a <code>nodedata</code> or <code>demanddata</code> row, a unit connection in <code>unitdata</code>, which is how a battery or a fuel grid enters the model without a <code>nodedata</code> row, or either end of a <code>transferdata</code> link. A unit or a flow counts when <code>unitdata</code> has it. A value the processor itself contributes to a source data table counts too.</p>
+</section>
+</section>
+
+<section id="why-zero-is-the-hard-case" data-cited="docs/index.html, docs/components.html, docs/hydro-pecd42.html, docs/vre-timeseries.html, docs/ev-fleets.html, docs/ev-charging-timeseries.html, docs/unit-limits-timeseries.html, docs/tyndp2026-weather-timeseries.html"><h2>Why zero is the hard case</h2>
+<p>GAMS has no NaN, and a plain <code>0</code> <strong>is</strong> absent. A node whose demand is zero for one hour cannot be told apart, downstream, from a node whose demand was never built, and most ways a processor can fail produce the second while looking like the first. So the pipeline keeps the two apart for as long as it can:</p>
+<ol class="flow">
+<li><span class="fk">Processor and runner</span><b>A gap stays NaN</b><p>Through the processor, the checks and the forecast branches, which skip NaN.</p></li>
+<li class="hi"><span class="fk">The one crossing</span><b><code>prepare_values_for_gdx</code></b><p>In <code>src/GDX_exchange.py</code>, at the GDX boundary, NaN becomes <code>0</code>, silently: a gap in a source is not something whoever runs a build can act on.</p></li>
+<li><span class="fk">The GDX</span><b>0 is absent</b><p>Backbone treats a zero and a missing value the same.</p></li>
+</ol>
+<div class="callout trap"><p><strong>Nothing upstream may fill early.</strong> A fill makes a gap in the source indistinguishable from a real zero, and because the forecast branches skip NaN but not <code>0</code>, an early fill also drags every branch downward.</p></div>
+<p>Two settings of a source make zeros of their own, after the processor has returned:</p>
+<div class="settings">
+<div class="setting" id="set-rounding-precision"><div class="sk"><code class="sn">rounding_precision</code><span class="scope item">per source</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
+<p>Decimals kept in the written values, the forecast branches' too.</p>
+<p class="sd">Default <code>0</code>, which rounds a share to 0 or 1: a source of shares sets its own</p></div>
+<div class="setting" id="set-cutoff-below"><div class="sk"><code class="sn">cutoff_below</code><span class="scope item">per source</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
+<p>Values whose size is below it become zero, after rounding, which keeps tiny coefficients out of the LP, such as solar near 0. A NaN stays NaN.</p>
+<p class="sd">Default none. The four capacity factor specs of <code>config_NT2026.ini</code> set <code>0.01</code></p></div>
+</div>
+<p>A processor that checks its own output for zeros has to test what those two will leave <em>written</em>, not what it holds.</p>
+<p><strong>What a zero means is a property of the source, not of the pipeline.</strong> Zero demand in a heat network is impossible; zero wind is an ordinary calm hour. So the pipeline takes no position, and each source's page states its own rule. The input Excel's side of the same question, where an empty cell and a zero become one: <a href="input-excel.html#zero-is-not-a-number-here">Zero is not a number here</a>.</p>
+</section>
+
+<section id="what-is-cached-and-what-forces-a-rebuild" data-cited="docs/vre-timeseries.html, docs/ev-charging-timeseries.html, docs/unit-limits-timeseries.html, docs/source-workbook-conventions.html"><h2>What is cached, and what forces a rebuild</h2>
+<p><strong>A processor is rerun when the input it is given changed, or its own code changed.</strong> Otherwise its previous output stands. Its input is what it is handed: the source data it reads, narrowed to the columns it declares, the spec and config values it is called with, and the files it says it opens. An edit to anything else leaves it alone. Each output folder, one a scenario, scenario year and build, has a cache of its own in <code>cache/</code>, and nothing is shared between folders.</p>
+<p><strong>Some changes rerun every processor and every phase</strong>, from an empty cache: <code>force_full_rerun = True</code>; the first build of a folder; <code>country_codes</code>, <code>exclude_grids</code> or <code>exclude_nodes</code>; <code>climate_data</code>, <code>bb_timeseries_start</code>, <code>bb_timeseries_length</code> or <code>bb_horizon_weeks</code>; <code>energy_quantiles</code>, <code>forecast_weights</code> or a branch's <code>length_days</code>; this build's choice of variant options; the code of the build, of the source data phase or of the shared time series pipeline, every <code>base_*.py</code> among it; and an error logged in the source data or time series phase of the last build. <strong>And any processor that runs</strong> makes the input Excel rebuild, since what it contributes reaches the workbook.</p>
+<p>An example, from <code>config_NT2026.ini</code>. Seven of its specs read <code>unitdata</code>, each given a few of its columns: the four capacity factor specs, for one, get its <code>flow</code> and node columns and nothing else. Edit a <code>vomCosts</code> cell of the shipped workbook's <code>unitdata</code> sheet, and the build says:</p>
+<div class="says">
+<div class="msg"><span class="lvl">line</span><code>This run will reread the source excel data, run 7 of 12 timeseries processor(s) and rebuild the Backbone input excel.</code></div>
+<div class="msg"><span class="lvl">line</span><code>Timeseries reruns -- unitdata changed and they read it: EV fleet chargers, PV, solar_thermal_power and 4 more.</code></div>
+<div class="msg" data-level="info"><span class="lvl">info</span><code>Need to run 0 of 12 timeseries processor(s): none</code></div>
+<div class="msg"><span class="lvl">line</span><code>The source data changed but not the part EV fleet chargers, PV, solar_thermal_power and 4 more read, so they keep their previous output.</code></div>
+</div>
+<p>The cost cell is not part of any of their inputs, so no series is rebuilt; the input Excel is. A spec that does run gets a line naming what moved, such as <code>electricity demand: annual_demands country=FI00 node=FI00_elec twh/year &lt;was&gt; -&gt; &lt;now&gt;.</code> rather than "the demand data changed".</p>
+<p>Three traps, each a folder that still holds what you meant to replace:</p>
+<ul class="rules trap">
+<li id="order-alone-does-not-rebuild"><strong>A new order alone does not rebuild</strong><p class="looks"><b>Looks like</b> series that keep the old winning rows after you reordered a <code>*_files</code> list or the tabs of a workbook.</p><p>The cache compares each workbook's sheets by name and content, and the set of files in each list, never their order: <a href="source-data.html#order-alone-does-not-rebuild">Source data phase</a>.</p><p class="by"><span class="badge warn">yours</span> <code>force_full_rerun = True</code> for the next build, and back to <code>False</code> after it.</p></li>
+<li id="a-removed-spec-stays-in-the-folder"><strong>A spec taken out of the config stays in the folder</strong><p class="looks"><b>Looks like</b> a run that still has the series of a spec you removed, or the old series beside the new after a <code>gdx_name_suffix</code> changed.</p><p>Only a full rerun empties <code>timeseries/</code> and starts <code>import_timeseries.inc</code> afresh. A spec taken out, or a suffix changed, is not a full-rerun cause, so the old files and their block in the include file stay and Backbone loads them.</p><p class="by"><span class="badge warn">yours</span> <code>force_full_rerun = True</code> for the next build.</p></li>
+<li id="a-failed-processor-keeps-its-last-output"><strong>A failed processor keeps its last output</strong><p class="looks"><b>Looks like</b> a warning or an error naming a processor, and a run that still has that source's series.</p><p>A processor that fails writes no GDX, but on a build that is not a full rerun the files of its last good build are still in the folder, with their line in the include file, and what it contributed to the source data tables is still cached. A run reads all of it. The next build runs the processor again.</p><p class="by"><span class="badge warn">yours</span> fix what the message names and build again before running the folder.</p></li>
+</ul>
+</section>
+
+<section id="what-a-build-says" data-cited="CLAUDE.md, docs/index.html, docs/input-excel.html, docs/source-workbook-conventions.html, docs/hydro-pecd42.html, docs/vre-timeseries.html, docs/tyndp2026-weather-timeseries.html, docs/unit-limits-timeseries.html, docs/ev-charging-timeseries.html, src/timeseries/processors/DH_demand_fromTemperature.py, src/timeseries/processors/elec_demand_TYNDP2024.py, src/timeseries/processors/hydro_storage_limits_MAF2019.py, tests/unit/timeseries/processors/test_dh_demand.py, tests/unit/timeseries/processors/test_vre_pecd.py"><h2>What a build says</h2>
+<p>A build log is read by someone who wants to know whether anything needs their attention. Everything else in it is cost, and a page of standing text is worse than cost: it teaches a reader to skip the line that is new. So the rule, for every message a build writes, in the time series pipeline, the source data phase and the input Excel builder alike:</p>
+<ol>
+<li><strong>A warning asks the reader to change something.</strong> If there is nothing they can do about it, it is not a warning, whatever its tone.</li>
+<li><strong>Absence is not a defect.</strong> The source workbooks state what the model contains. A country with no district heating, a zone with no reservoir, a landlocked country with no offshore wind: the build says nothing at all.</li>
+<li><strong>Partial or contradictory data earns a line, and the line names names.</strong> The model has the node or the unit, and its data is missing or inconsistent: a node in <code>nodedata</code> but not in <code>demanddata</code>, a hydro node with no inflow in the source, a unit whose <code>flow</code> has no capacity factor series. One line, naming the <strong>first three offenders and counting the rest</strong> (<code>summarise</code> in <code>src/utils.py</code>; at three or fewer it names them all). A bare count leaves the reader asking which; a line per offender is a hundred lines nobody reads.</li>
+<li><strong>Expected and handled costs counts, never names or reasons.</strong> A repair the rules made, a decision recorded in code, a check that found what it always finds: one short line a processor. The names and the reasoning stay in the documentation, where they do not have to be retyped into every log.</li>
+<li><strong>Progress lines carry the run.</strong> They say all is normal and nothing else.</li>
+</ol>
+<p>How each looks in a log:</p>
+<div class="says">
+<div class="msg" data-level="silent"><span class="lvl">nothing</span><span class="mt">Spain has no district heating, and never will.</span><p><strong>Rule 2.</strong> A line saying so every run would only make its reader wonder what they did wrong.</p></div>
+<div class="msg" data-level="warn"><span class="lvl">warn</span><code>Processor '&lt;processor&gt;' built data for 5 'node' value(s) the source data does not have: &lt;node&gt;, &lt;node&gt;, &lt;node&gt; and 2 more. …</code><p><strong>Rules 1 and 3.</strong> Something to change, and which: the first three by name, then a count.</p></div>
+<div class="msg" data-level="info"><span class="lvl">info</span><code>Seasonal storage limits from weekly shares: &lt;N&gt; node(s).</code><p><strong>Rule 4.</strong> A whole build's worth of hydro level limits, in a count. Which nodes, and the rule they follow, are on the hydro page.</p></div>
+<div class="msg"><span class="lvl">line</span><code>Validating and curing processor output...</code><p><strong>Rule 5.</strong> The shape to copy: a fine summary of a thousand lines of code that found nothing to report.</p></div>
+</div>
+<p><strong>The same rule decides what a check is worth adding.</strong> A check that fires on correct data every run is not a strict check, it is a broken one: run a new check against the shipped data before it goes in.</p>
+
+<section id="every-message" data-cited="docs/index.html"><h3>What the time series phase prints</h3>
+<p>A build in good order prints its plan first: which phases run, and which processors and why (<a href="#what-is-cached-and-what-forces-a-rebuild">What is cached</a> has an example). Then, for each processor it runs, <code>Running: &lt;processor&gt;</code>, a line or two of counts from the processor, and <code>Processing completed.</code> A build with forecast branches adds the line of <a href="#how-a-branch-is-built">per-hour quantiles</a>, and the demand grids no spec claims are counted in <code>A constant influx for &lt;N&gt; node(s), from their annual demand.</code> (<a href="#what-a-build-produces">What a build produces</a>). Which nodes a processor's counts stand for, and why, is on its source page.</p>
+<p>Two lines need more than their own words:</p>
+<div class="says">
+<div class="msg"><span class="lvl">skip</span><code>Nothing changed since the last run; every phase is skipped.</code><p>Nothing the cache watches changed. A new order of files or tabs is not watched: <a href="#order-alone-does-not-rebuild">a new order alone does not rebuild</a>.</p></div>
+<div class="msg" data-level="warn"><span class="lvl">warn</span><code>Processor '&lt;processor&gt;' raised an exception during execution: &lt;error&gt;. No GDX output will be written.</code><p>Every refusal of a processor's output ends the same way, and it means none this build: the files of its last good build stay, and a run reads them (<a href="#a-failed-processor-keeps-its-last-output">a failed processor keeps its last output</a>). <strong>Asks:</strong> the cause the line names fixed, and a build before the folder is run.</p></div>
+</div>
+</section>
+
+<section id="what-no-build-says"><h3>What no build says</h3>
+<p>A clean log does not rule these out, because none of them prints a line. The three traps of the cache are the same kind (<a href="#what-is-cached-and-what-forces-a-rebuild">What is cached</a>).</p>
+<div class="says">
+<div class="msg" id="msg-silent-suffix" data-level="silent"><span class="lvl">nothing</span><span class="mt">A spec with no <code>gdx_name_suffix</code>.</span><p>Its files are written as <code>ts_cf_1982.gdx</code>, but the include file names <code>ts_cf_.gdx</code>, so Backbone never loads the series. Give every spec a suffix: <a href="#set-gdx-name-suffix"><code>gdx_name_suffix</code></a>.</p></div>
+<div class="msg" data-level="silent"><span class="lvl">nothing</span><span class="mt">A run started with a year the build did not write.</span><p>It loads none of the per-year files, and nothing checks the year before GAMS starts. <a href="running-the-model.html#set-year"><code>--year</code></a></p></div>
+<div class="msg" data-level="silent"><span class="lvl">nothing</span><span class="mt">A gap in a source's series.</span><p>Written as 0, which Backbone reads as no value: the honest answer, and silent by design, since whoever runs a build cannot fill it. <a href="#why-zero-is-the-hard-case">Why zero is the hard case</a></p></div>
+</div>
+</section>
+</section>
+
+<p class="group-h" data-toc="Writing a processor"><b>Writing a processor</b> · adding a source, what it contributes, shared code</p>
+
+<section id="adding-a-source" data-cited="docs/index.html"><h2>Adding a source</h2>
+<ol class="steps">
+<li><strong>Write the processor</strong><p><code>src/timeseries/processors/&lt;Name&gt;.py</code> with a class <code>&lt;Name&gt;</code>: the file and the class share the name. It subclasses <code>BaseProcessor</code>, or the base class of its family (<a href="#code-that-several-processors-share">shared code</a>).</p></li>
+<li><strong>Implement <code>process()</code></strong><p>Return a long table of the spec's dimensions, without <code>t</code> and <code>f</code>, plus <code>time</code> and <code>value</code>, with a row for every hour from 1 January of the first climate year to 31 December 23:00 of the last: a value the source lacks is NaN, not a missing row. A climate year with no rows at all gets no file, and nothing says so. Read files through <code>read_input_csv</code> and <code>read_input_excel</code>, which refuse input whose numbers or field count are wrong. Set <code>self.nothing_to_build</code> before returning an empty table on purpose, having said why.</p></li>
+<li id="what-a-processor-declares" data-cited="docs/identified-gaps.html"><strong>Declare what the output must always be, and what it reads</strong><p><code>value_range</code> and <code>value_sign</code>, checked against the written data on every run, after rounding and cut-off: a breach is a warning, not a refusal, since a value out of range may be a real feature of the source. <code>requires_source_data</code> for the merged source data tables it needs, and the columns of each: what it is given, and what the cache compares; a table named without columns is given, and compared, whole. <code>reads_input_files</code> for every file it opens: a processor that declares none is spared whenever its settings and source data are unchanged, so a replaced download goes unseen and its old series stand. A workbook column it reads by name that is not a Backbone parameter goes in <code>reads_source_columns</code> and in <code>DERIVATION_INPUTS</code> of <code>src/source_workbook_shape.py</code>, or the source data phase reports it as read by nothing. Fill <code>self.frames</code> only if the input Excel needs to be told something the source workbooks cannot say: the next section.</p></li>
+<li><strong>Add an entry to <code>timeseries_specs</code></strong><p>In the config, with a <code>gdx_name_suffix</code> of its own. The comment block above it in <code>src_files/config_NT2026.ini</code> documents every field.</p></li>
+<li><strong>Write its page</strong><p>A page in <code>docs/</code>, a line for it in <code>PAGES</code> in <code>docs/assets/docs.js</code>, and a card in <a href="#the-pages-for-individual-sources">The processors in git</a> on this page.</p></li>
+</ol>
+<div class="callout"><p><strong>Report a problem with a node; do not raise.</strong> An exception is caught for the whole processor, so one bad cell that raises costs every node in the run its time series. The same cell reported costs one node, and names it.</p></div>
+</section>
+
+<section id="what-a-processor-contributes-besides-the-series" data-cited="docs/input-excel.html, docs/source-data.html"><h2>What a processor contributes besides the series</h2>
+<p>Most processors return the time series and nothing else: a node, grid or flow the model already has is in the source workbooks, which is how the processor found it. What does need saying is a fact only the time series phase knows, which the input Excel has to carry. Without the first two below, Backbone uses the node's or the unit's constant and never reads the series. In <code>config_NT2026.ini</code> there are three:</p>
+<div class="tw"><table><thead><tr><th>From</th><th>Adds to</th><th>The fact</th></tr></thead><tbody>
+<tr><td><code>hydro_storage_limits_shares</code></td><td><code>boundarydata</code>, <code>useTimeseries</code></td><td>a storage's <code>upwardLimit</code> and <code>downwardLimit</code> are a series, not the node's constant</td></tr>
+<tr><td><code>unit_limits_monthly</code>, the <code>availability</code> spec, and <code>EV_fleet_availability</code></td><td><code>unitdata</code>, <code>useTimeseriesAvailability</code></td><td>a unit's availability is a series; Backbone ignores the series without it</td></tr>
+<tr><td>the pipeline itself, for a demand grid no spec claims</td><td><code>nodedata</code>, <code>influx</code></td><td>a constant demand: <a href="#what-a-build-produces">What a build produces</a></td></tr>
+</tbody></table></div>
+<p>A processor says it by filling <code>self.frames</code> with tables named after the source data ones, <code>nodedata</code>, <code>boundarydata</code>, <code>unitdata</code> and the rest. They are merged into those tables whenever the input Excel is rebuilt; how a contributed row is matched to a table's row is in <a href="source-data.html#what-the-time-series-phase-adds">What the time series phase adds</a>.</p>
+<ul class="rules">
+<li><strong>The workbook wins</strong><p>A contribution fills only where the source data said nothing, so a value written by hand is never overwritten by a processor.</p></li>
+<li><strong>The first answer wins</strong><p>Where two contributions describe one row, the first is kept and the build says so.</p></li>
+<li><strong>A bad contribution costs itself alone</strong><p>One the source data tables cannot take is reported and dropped; the time series is still written.</p></li>
+</ul>
+</section>
+
+<section id="code-that-several-processors-share" data-cited="CHANGELOG.md, docs/tyndp2026-weather-timeseries.html"><h2>Code that several processors share</h2>
+<p>Who shares the code decides where it goes.</p>
+<div class="pair">
+<div><strong>A function any processor may want</strong><code>src/timeseries/timeseries_helpers.py</code>: which nodes need a flow, which hydro nodes the model has, how zones are folded, how a gap of one step is filled.</div>
+<div><strong>A base class for a family of processors</strong><code>src/timeseries/processors/base_&lt;family&gt;.py</code>. The family subclasses it in place of <code>BaseProcessor</code> and keeps only what differs.</div>
+</div>
+<p><code>base_TYNDP2026.py</code> is the example: the three TYNDP 2026 processors read files of one shape, so the base reads the file, proves its 8,760 hours and repeats them for every climate year, and each processor keeps only its own rule. <code>base_EV_fleets.py</code> holds the fleet's week that both EV fleet processors read.</p>
+<p><strong>The file name is the rule.</strong> A module named <code>base_*.py</code> in the processors folder is shared code, not a processor, and nothing else has to be told that the file exists:</p>
+<ul>
+<li><strong>The cache watches every <code>base_*.py</code>.</strong> A processor is hashed by its own file, never by what it inherits, so a change to a base is a full rerun of the build, not only of its family.</li>
+<li><strong>The tests that sweep the folder for processors skip it.</strong></li>
+<li><strong>Declarations are inherited like anything else</strong>, so a base can carry those its family shares. A processor still names the file it reads itself.</li>
+</ul>
+</section>
+
+<section id="where-the-timeseries-code-lives"><h2>Where the time series code lives</h2>
+<p>Every message of the phase, every check and the exact rule of a branch are in the code: the file, what it decides, and the names to search for.</p>
+<dl class="glance files">
+<div><dt><a class="ref" href="../src/timeseries/timeseries_pipeline.py"><code>src/timeseries/timeseries_pipeline.py</code></a></dt><dd><code>TimeseriesPipeline</code>: what runs or is spared (<code>_input_difference</code>); the constant demand (<code>_influx_for_grids_without_a_processor</code>)</dd></div>
+<div><dt><a class="ref" href="../src/timeseries/timeseries_processor.py"><code>src/timeseries/timeseries_processor.py</code></a></dt><dd><code>ProcessorRunner</code>, with the processor contract in its module docstring: every refusal of an output and its wording (<code>run</code>); the warnings on declarations, unknown names and branches (<code>_warn_on_declaration_breaches</code>, <code>_report_unknown_dimension_values</code>, <code>_report_per_hour_quantiles</code>)</dd></div>
+<div><dt><a class="ref" href="../src/timeseries/timeseries_helpers.py"><code>src/timeseries/timeseries_helpers.py</code></a></dt><dd><code>find_time_axis_defects</code>; <code>split_timeseries_to_climate_windows</code>; the branches, their exact rule and how a gap counts (<code>calculate_climatological_forecasts</code>, <code>_energy_target</code>); zone folding (<code>read_zone_folding</code>, <code>fold_zone_series</code>, <code>fold_zone_rows</code>); <code>update_import_timeseries_inc</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/processors/base_processor.py"><code>src/timeseries/processors/base_processor.py</code></a></dt><dd><code>BaseProcessor</code>: every declaration, in its docstring; <code>read_input_csv</code>, <code>read_input_excel</code></dd></div>
+<div><dt><code>src/timeseries/processors/*.py</code></dt><dd>one file a source, with its own messages; <code>base_*.py</code> a family's shared base</dd></div>
+<div><dt><a class="ref" href="../src/GDX_exchange.py"><code>src/GDX_exchange.py</code></a></dt><dd>the GDX gate, its NaN-to-zero conversion and the rows it drops (<code>prepare_values_for_gdx</code>); the file names (<code>write_climate_window_GDX_files</code>)</dd></div>
+<div><dt><a class="ref" href="../src/infrastructure/cache_manager.py"><code>src/infrastructure/cache_manager.py</code></a></dt><dd><code>CacheManager</code>: every full-rerun cause and its line (<code>run</code>); what might rerun (the <code>_detect_</code> methods); the run plan (<code>_log_run_plan</code>)</dd></div>
+<div><dt><a class="ref" href="../src/infrastructure/processor_input_record.py"><code>src/infrastructure/processor_input_record.py</code></a></dt><dd>the record of what a processor was handed (<code>build_record</code>), and the line naming what changed (<code>describe_difference</code>)</dd></div>
+<div><dt><a class="ref" href="../src/source_data/source_data_contributions.py"><code>src/source_data/source_data_contributions.py</code></a></dt><dd>a processor's contributions: <code>validate_contribution</code>, <code>apply_contributions</code></dd></div>
+<div><dt><a class="ref" href="../src/source_workbook_shape.py"><code>src/source_workbook_shape.py</code></a></dt><dd>which table declares which name (<code>DIMENSION_SOURCES</code>, <code>unknown_dimension_values</code>); <code>DERIVATION_INPUTS</code></dd></div>
+<div><dt><a class="ref" href="../src/infrastructure/config_reader.py"><code>src/infrastructure/config_reader.py</code></a></dt><dd>the refusals before a build: <code>_parse_climate_data</code>, <code>_parse_forecast_branches</code>, <code>_validate_spec_zone_folding</code></dd></div>
+<div><dt><a class="ref" href="../build_input_data.py"><code>build_input_data.py</code></a></dt><dd><code>_warn_about_window_length</code>, <code>_warn_about_long_window</code>; the settings written into the GAMS files (<code>_patch_gams_file_content</code>)</dd></div>
+<div><dt><a class="ref" href="../src_files/GAMS_files/scheduleInit.gms"><code>src_files/GAMS_files/scheduleInit.gms</code></a></dt><dd>which series take branches (<code>gn_forecasts</code>); lengths and ends (<code>p_forecast</code>); the pull, by series (<code>t_improveForecastNew</code>)</dd></div>
+<div><dt><code>src_files/config_*.ini</code></dt><dd>the <code># --- Timeseries</code> block, and the comment that documents every field of <code>timeseries_specs</code></dd></div>
+<div><dt><a class="ref" href="../tests/unit/timeseries/processors/test_constructor_contract.py"><code>tests/unit/timeseries/processors/test_constructor_contract.py</code></a></dt><dd>the sweep of the processors folder that skips <code>base_*.py</code></dd></div>
+<div><dt><a class="ref" href="../tools/forecast_branch_energy.py"><code>tools/forecast_branch_energy.py</code></a></dt><dd>what each branch of a built folder carries, as energy</dd></div>
+</dl>
+</section>
+
+<footer class="foot" id="see-also">
+<p>See also <a href="source-data.html">Source data phase</a>, the phase before this one, whose tables the processors read; <a href="input-excel.html">Input Excel</a>, the phase after it, where a contribution to a source data table ends up; <a href="running-the-model.html">Running the model</a>, where a built folder is run and its year chosen; and <a class="ref" href="../tests/README.md"><code>tests/README.md</code></a>, the NA and zero boundary map, for whoever changes the pipeline rather than the data.</p>
+</footer>
+</main></div>
+</body></html>
