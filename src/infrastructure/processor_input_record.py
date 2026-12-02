@@ -80,11 +80,10 @@ def file_manifest(folder, patterns, more_folders=()) -> dict | None:
     ``None`` means the processor declared nothing, and the caller must treat
     that as "cannot tell" and rerun -- there is no comparing files nobody named,
     and a cache that quietly assumed "no files" would serve a stale GDX after a
-    replaced download, which is the failure docs/vre-timeseries.html warns about
-    hardest and the one nothing else can see.
+    replaced download, which nothing else can see.
 
-    Size and mtime rather than a hash of the contents: the PECD folders alone
-    are 742 MB, and re-reading them every build to find out whether they changed
+    Size and mtime rather than a hash of the contents: a PECD folder alone is
+    hundreds of megabytes, and re-reading it every build to find out whether it changed
     would cost more than the rebuild it saves. A re-copy of identical files
     moves mtime and so reruns, which for a download is the right answer.
     """

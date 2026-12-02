@@ -602,9 +602,10 @@ def report_unused_columns(
     misspelled, it is the author's own working material and should say so with
     ``##``, or it names a real Backbone parameter this build does not write yet.
     The check cannot tell them apart -- separating the third would need
-    Backbone's dictionary in machine-readable form in this repo, which
-    docs/identified-gaps.html records as deliberately not a dependency -- so the
-    message offers all three rather than guessing.
+    Backbone's dictionary in machine-readable form in this repo, which is
+    deliberately not a dependency ("Backbone parameters this build does not write"
+    in docs/identified-gaps.html) -- so the message offers all three rather than
+    guessing.
 
     Columns pandas renamed for a repeated header are skipped: the duplicate
     header check has already spoken about them, and one mistake earning two

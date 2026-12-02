@@ -25,9 +25,7 @@ class EV_charging_TYNDP2026(WeatherScenarioDemand):
 
     Reading the file, the weather scenario, the climate years and the walk over
     the demand table are the family's, `base_TYNDP2026.WeatherScenarioDemand`.
-    docs/ev-charging-timeseries.html is the documentation and carries the reasoning:
-    what `twh/year` means here, why an hour of giving back counts as no charging,
-    and what a leap year gets, a day's charging more.
+    docs/ev-charging-timeseries.html is the documentation.
     """
 
     PROFILE_FILE = 'EV_charging_TYNDP2026.csv'

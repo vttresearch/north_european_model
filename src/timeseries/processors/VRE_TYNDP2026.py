@@ -22,9 +22,7 @@ class VRE_TYNDP2026(WeatherScenarioProcessor):
 
     Reading the file, the weather scenario and the climate years are the
     family's, `base_TYNDP2026.WeatherScenarioProcessor`.
-    docs/tyndp2026-weather-timeseries.html is the documentation and carries the
-    reasoning: what a zone's series is made of, what a weather scenario is, and
-    what a leap year gets.
+    docs/tyndp2026-weather-timeseries.html is the documentation.
 
     Parameters, beside the family's
     ----------

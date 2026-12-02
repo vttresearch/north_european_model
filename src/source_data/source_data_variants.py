@@ -28,7 +28,7 @@ phase needs to know about that, in the order SourceDataPipeline asks:
 
 Mistakes in the data warn and the build survives; what it fell back on is recorded
 in ``partial_causes``, and build_input_data.py puts a PARTIAL banner on top of the
-build's log. The full rules, and why, are in docs/variants.html.
+build's log. See docs/variants.html.
 """
 
 from __future__ import annotations

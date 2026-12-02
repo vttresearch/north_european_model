@@ -15,8 +15,8 @@ gate turns into a plausible zero. District heating is the worst parameter for
 that, because a large part of every year already sits at zero *weather-driven*
 demand and only the flat share keeps those hours off the floor; a fabricated zero
 and a modelled summer look identical downstream. So the alarm is checked as
-carefully as the arithmetic. ``docs/dh-demand-timeseries.html`` has the per-country
-numbers.
+carefully as the arithmetic. See "The constant share" in
+``docs/dh-demand-timeseries.html``.
 """
 
 from __future__ import annotations

@@ -13,10 +13,8 @@ class DH_demand_fromTemperature(BaseProcessor):
     point and clipped at zero, normalised so the mean climate year sums to one,
     then split per node into a weather-driven and a flat part.
 
-    `docs/dh-demand-timeseries.html` is the documentation and carries the reasoning
-    -- what `twh/year` means, why the normalisation spans the whole climate range
-    rather than each year, why an output zero is an alarm, and which countries
-    can be built. Read it before changing anything here.
+    `docs/dh-demand-timeseries.html` is the documentation. Read it before changing
+    anything here.
 
     Parameters
     ----------
@@ -230,8 +228,8 @@ class DH_demand_fromTemperature(BaseProcessor):
         The rule is the first two characters -- 'FI00' -> 'FI', 'NOS0' -> 'NO',
         'DKW1' -> 'DK' -- so splitting a country into regions costs nothing. The
         price is that 'UK00' looks for 'UK' where the file says 'GB'; that is
-        reported rather than aliased, for the reasons in "Which countries can be
-        built" in docs/dh-demand-timeseries.html.
+        reported rather than aliased. See "Which countries can be built" in
+        docs/dh-demand-timeseries.html.
         """
         return columns_by_code.get(str(country)[:2].strip().upper())
 
@@ -659,8 +657,8 @@ class DH_demand_fromTemperature(BaseProcessor):
         Anyone comparing a single climate year against the workbook's `twh/year`
         will find a mismatch. It is not one -- the table figure is a
         weather-normalised normal year -- and the two numbers here say so in the
-        only way that changes between runs. Why is in
-        docs/dh-demand-timeseries.html, not in the log.
+        only way that changes between runs. See "What TWh/year means" in
+        docs/dh-demand-timeseries.html.
         """
         usable = [n for n in built_nodes if n in df_demands.columns]
         if df_demands.empty or not usable:

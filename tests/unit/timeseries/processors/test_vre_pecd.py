@@ -22,7 +22,8 @@ The zone choice is the other half. PECD's wind zones are finer than this model's
 nodes, so a code like ``FR00`` is resolved by prefix and the highest-output
 candidate wins. That is a modelling decision rather than a lookup, and the test
 that matters is that it is taken over the whole configured window rather than
-off whichever file sorted first. ``docs/vre-timeseries.html`` has the numbers.
+off whichever file sorted first. See "Which zone a node gets" in
+``docs/vre-timeseries.html``.
 """
 
 from __future__ import annotations
@@ -414,7 +415,7 @@ class TestChoosingAZone:
         """A prefix is arithmetic: 'FR0' cannot see FR10.
 
         The same zones are unreachable every run and nothing about them asks the
-        reader to act, so this is silent -- how prefix matching resolves is in
+        reader to act, so this is silent -- see "Which zone a node gets" in
         docs/vre-timeseries.html. What must not happen is FR10 winning a
         comparison it was never in.
         """

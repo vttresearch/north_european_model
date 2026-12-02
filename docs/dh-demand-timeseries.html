@@ -7,14 +7,11 @@
      The page holds what a person reads: the mechanism, what the row means, which countries can be
      built, the spec a config adds, the traps, and what the log leaves out. The code holds the rest,
      every message and check included; "Where it is defined" is the index into it.
-     src/timeseries/processors/DH_demand_fromTemperature.py cites the page for its reasoning and quotes
-     three titles word for word: "What TWh/year means" (#what-twhyear-means: why the average spans the
-     climate years and not each year), "Which countries can be built" (#which-countries-can-be-built:
-     why UK00 has no alias) and "What a zero hour means" (#zeros: why a zero is an alarm). Its
-     _report_climate_spread says why a year misses its row is here and not in the log:
-     #what-twhyear-means, and the healthy build in #what-a-build-says.
-     tests/unit/timeseries/processors/test_dh_demand.py cites the page for the per-country numbers:
-     the table in #which-countries-can-be-built.
+     Code names this page and quotes these section titles word for word, so keep their words:
+     "What TWh/year means" (#what-twhyear-means), "Which countries can be built"
+     (#which-countries-can-be-built) and "What a zero hour means" (#zeros) in
+     src/timeseries/processors/DH_demand_fromTemperature.py, and "The constant share"
+     (#constant-share) in tests/unit/timeseries/processors/test_dh_demand.py.
      Other pages link #what-twhyear-means, #constant-share, #which-countries-can-be-built and
      #the-rows-in-git. Every heading id of the old dh-demand-timeseries.md but #contents still lands.
      Every number is measured on the tracked src_files/timeseries/Temperature.csv, with the processor
@@ -179,7 +176,7 @@ demand(t)  = TWh/year × 10^6 × ( (1 − s) × profile(t) + s ÷ 8760 )      MW
 <p class="sd">Empty counts as <code>0</code></p></div>
 </div>
 
-<section id="constant-share"><h3>The constant share</h3>
+<section id="constant-share" data-cited="tests/unit/timeseries/processors/test_dh_demand.py"><h3>The constant share</h3>
 <p><strong>Hot water and the network's own losses do not follow the weather</strong>: a heat network delivers them in July as in January. The constant share carries them, <code>Constant_share</code> × <code>TWh/year</code> ÷ 8,760 in every hour, and it is the whole demand of every hour whose 24-hour mean is 17 °C or more. How many hours stand on it alone depends on the climate: over 1982 to 2016, 2.1 % of the year in Norway's column and 39.3 % in Spain's (<a href="#which-countries-can-be-built">every column</a>).</p>
 <p>Every district heating row in git sets 0.3, a calibration of this project typed once on each country sheet of <code>demanddata_DH_own_projection.xlsx</code>; the repository holds no record of how it was chosen.</p>
 <ul class="rules">
@@ -224,7 +221,7 @@ demand(t)  = TWh/year × 10^6 × ( (1 − s) × profile(t) + s ÷ 8760 )      MW
 
 <p class="group-h" data-toc="Building it"><b>Building it</b> · which countries, and the spec a config adds</p>
 
-<section id="which-countries-can-be-built" data-cited="src/timeseries/processors/DH_demand_fromTemperature.py tests/unit/timeseries/processors/test_dh_demand.py"><h2>Which countries can be built</h2>
+<section id="which-countries-can-be-built" data-cited="src/timeseries/processors/DH_demand_fromTemperature.py tests/unit/timeseries/processors/test_dh_demand.py, src/timeseries/processors/DH_demand_fromTemperature.py"><h2>Which countries can be built</h2>
 <p><strong>A node takes the temperature column named by its country code's first two letters</strong>: <code>FI00</code> reads <code>FI</code>, <code>NOS1</code> reads <code>NO</code>, <code>DKW1</code> <code>DK</code>. So a country split into zones costs nothing: every zone takes the same column. <code>Temperature.csv</code> holds 16 columns, hourly and complete from 1 January 1980 to 31 December 2019.</p>
 <ul>
 <li><strong><code>UK00</code> finds no column</strong>, because the file says <code>GB</code>. There is no alias: an alias is a modelling assumption the reader cannot see, and none would help the countries with no temperature at all. Of the shipped config's 30 zones, seven have no column: <code>CZ00</code>, <code>IE00</code>, <code>ITN1</code>, <code>ITCN</code>, <code>ITS0</code>, <code>PT00</code> and <code>UK00</code>. Widening the list means finding temperature data for them, not editing the rule.</li>

@@ -18,7 +18,7 @@ whole year of fabricated zeros to a 1982-2017 one. Both halves are asserted.
 **That a zero is not a value this processor may produce.** Every way it can fail
 ends as a NaN column that the GDX gate turns into a plausible zero, and unlike
 district heating there is not even a summer it could be confused with.
-``docs/elec-demand-timeseries.html`` has the details.
+See "Zero hours" in ``docs/elec-demand-timeseries.html``.
 """
 
 from __future__ import annotations
@@ -840,8 +840,9 @@ class TestDeclarations:
             ), f"scenario_year={scenario_year} chose {processor.input_file}"
 
     def test_the_flat_divisor_matches_the_district_heating_one(self):
-        # docs/elec-demand-timeseries.html states these move together or not at
-        # all, and nothing else would notice if one of them drifted.
+        # The two are meant to move together or not at all, and nothing else would
+        # notice if one of them drifted. See "When to set Constant_share" in
+        # docs/elec-demand-timeseries.html.
         from src.timeseries.processors.DH_demand_fromTemperature import (
             DH_demand_fromTemperature,
         )

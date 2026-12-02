@@ -24,10 +24,7 @@ class BBExcelPipeline:
     Assembles the Backbone energy system model input Excel from pre-processed
     source DataFrames produced by the pipeline.
 
-    `docs/input-excel.html` is the documentation and carries the reasoning: which
-    sheets are written, why a parameter column is missing whenever nothing set it,
-    how a node is decided to be a price or a balance or a storage node, and what
-    the warnings that do not say it themselves are asking their reader to change.
+    `docs/input-excel.html` is the documentation.
 
     Numeric value conventions
     -------------------------
@@ -913,8 +910,8 @@ class BBExcelPipeline:
         Remaining param_gn:
             All other PARAM_GN columns (including isActive) are read from df_nodedata.
 
-        The deduction table, and why maxSpill and balancePenalty are deliberately
-        not in it, is "How a node is classified" in docs/input-excel.html.
+        maxSpill and balancePenalty are deliberately not part of the deduction.
+        See "How a node is classified" in docs/input-excel.html.
         """
         dimensions = ['grid', 'node']
         param_gn = self.PARAM_GN
@@ -1245,8 +1242,7 @@ class BBExcelPipeline:
         Adds each storage node's starting state to p_gn and
         p_gnBoundaryPropertiesForStates.
 
-        "Storage start levels" in docs/input-excel.html carries the rule, the
-        sources it reads in order, and when a share is not used.
+        See "Storage start levels" in docs/input-excel.html.
 
         Two forms
         ---------

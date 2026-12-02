@@ -23,9 +23,7 @@ class hydro_storage_limits_shares(BaseProcessor):
 
     A node the table has no rows for keeps the constant bounds nodedata gives it,
     and is not reported: which storages have a seasonal band is a property of the
-    table, the same every run. docs/hydro-pecd42.html is the documentation and
-    carries the reasoning: where the shares of a scenario come from and why the
-    weeks are joined by straight lines.
+    table, the same every run. docs/hydro-pecd42.html is the documentation.
 
     Parameters
     ----------

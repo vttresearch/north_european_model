@@ -822,8 +822,7 @@ class CacheManager:
 
         The only check that can see a replaced download. A new PECD folder
         touches no workbook and no config, so every other signal in this class
-        says nothing changed and the build would serve the old GDX -- the
-        failure docs/vre-timeseries.html warns about hardest.
+        says nothing changed and the build would serve the old GDX.
 
         Answered from the record alone: it carries the folder and the patterns
         as well as the file list, so this can re-glob without importing a

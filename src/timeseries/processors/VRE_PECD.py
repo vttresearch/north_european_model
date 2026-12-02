@@ -112,9 +112,7 @@ class VRE_PECD(BaseProcessor):
     one. Whether a capacity factor is *right* is not asked anywhere here; that
     is a question about the scenario, and belongs to input data validation.
 
-    docs/vre-timeseries.html is the documentation and carries the reasoning: what
-    a download decides, why the best of several zones wins, and why a zero hour
-    is ordinary here where it is an alarm for heat demand.
+    docs/vre-timeseries.html is the documentation.
 
     Parameters
     ----------
@@ -581,8 +579,8 @@ class VRE_PECD(BaseProcessor):
 
         Where PECD splits a country into zones finer than this model's nodes, the
         node gets the *best* of them rather than an average -- a modelling
-        decision, argued in "Which zone a node gets" in docs/vre-timeseries.html, and
-        reported below so its size is visible.
+        decision, reported below so its size is visible. See "Which zone a node
+        gets" in docs/vre-timeseries.html.
 
         Two things are decided here rather than earlier. The totals are taken
         over the whole configured climate window, so the winner does not change
@@ -627,9 +625,9 @@ class VRE_PECD(BaseProcessor):
 
         Taking the best rather than the average is a modelling assumption, so the
         count is worth a line -- it moves when the download or the country set
-        does. Which node took which zone, and by how much, is the table in
-        "Which zone a node gets" in docs/vre-timeseries.html, where it stays put
-        instead of being retyped into every build log.
+        does. Which node took which zone, and by how much, is the same every
+        run, so no build log lists it. See "Which zone a node gets" in
+        docs/vre-timeseries.html.
 
         Zones no code can reach by prefix are not reported at all: prefix
         matching is arithmetic, the same zones are unreachable every run, and
@@ -747,7 +745,7 @@ class VRE_PECD(BaseProcessor):
         capacity factor is an ordinary thing to say. What is not ordinary is one
         empty hour with real generation on both sides of it, which is what a
         dropped value looks like. The magnitude test is what makes this quiet
-        enough to be worth reading -- see the zeros section of
+        enough to be worth reading -- see "Zeros and holes" in
         docs/vre-timeseries.html.
 
         Reports and changes nothing. What the surviving cases actually are is not

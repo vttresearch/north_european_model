@@ -122,8 +122,8 @@ COORD_DECIMALS = 3
 DEFAULT_SPLIT_STEP = 0.02
 
 #: ENTSO-E bidding zone to model zone, for TYNDP 2026 National Trends as this
-#: model builds it: the fold table in ``docs/tyndp2026-scenario.html``, "Scenario
-#: years and zones". The zone list is ``country_codes`` in
+#: model builds it: see "Scenario years and zones" in
+#: ``docs/tyndp2026-scenario.html``. The zone list is ``country_codes`` in
 #: ``src_files/config_NT2026.ini``, and a test holds this table to it.
 #:
 #: ``GB`` and ``IE`` have no feature in the ENTSO-E layer. A country of one zone

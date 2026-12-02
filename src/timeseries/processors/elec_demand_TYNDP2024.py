@@ -28,9 +28,7 @@ class elec_demand_TYNDP2024(BaseProcessor):
     and trust it; only the config-shaped questions -- which countries, which
     climate years, which nodes -- are asked every run, where they cost nothing.
 
-    docs/elec-demand-timeseries.html is the documentation and carries the reasoning:
-    what `twh/year` means, why the source has no leap years, why an output zero is
-    an alarm and a source zero is a gap, and what the cache's receipt covers.
+    docs/elec-demand-timeseries.html is the documentation.
 
     Parameters
     ----------
@@ -95,8 +93,8 @@ class elec_demand_TYNDP2024(BaseProcessor):
     #: `elec_2040_National_Trends.xlsx` also exists and is deliberately not used:
     #: its SE04 and UK00 sheets carry hours of *negative* demand, which reach
     #: Backbone as free generation into those nodes. Every scenario year takes
-    #: the 2030 shape and is scaled to its own `TWh/year` instead -- the trade,
-    #: and what it costs, are in docs/elec-demand-timeseries.html.
+    #: the 2030 shape and is scaled to its own `TWh/year` instead. See "Every
+    #: scenario year reads the 2030 profiles" in docs/elec-demand-timeseries.html.
     PROFILE_WORKBOOK = 'elec_2030_National_Trends.xlsx'
 
     #: The columns the reshaped cache is keyed by. Everything else in it is a
@@ -1216,7 +1214,7 @@ class elec_demand_TYNDP2024(BaseProcessor):
         Every zero here is a symptom -- a country outside ALLOWED_COUNTRIES, a
         climate year the workbook does not cover, a `twh/year` that is not a
         number -- and every one would otherwise reach GAMS looking like a
-        modelled hour of nothing. See the zero hours section of
+        modelled hour of nothing. See "Zero hours" in
         docs/elec-demand-timeseries.html.
 
         The test is against what will actually be *written*: ProcessorRunner
@@ -1305,8 +1303,8 @@ class elec_demand_TYNDP2024(BaseProcessor):
         Anyone comparing a single climate year against the workbook's `twh/year`
         will find a mismatch. It is not one -- the table figure is a
         weather-normalised normal year -- and the two numbers here say so in the
-        only way that changes between runs. Why is in
-        docs/elec-demand-timeseries.html, not in the log.
+        only way that changes between runs. See "What TWh/year means" in
+        docs/elec-demand-timeseries.html.
         """
         usable = [n for n in built_nodes if n in df_demands.columns]
         if df_demands.empty or not usable:

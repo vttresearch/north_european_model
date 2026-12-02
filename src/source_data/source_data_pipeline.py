@@ -362,7 +362,8 @@ class SourceDataPipeline:
             # sounds like, so the count is said out loud. Units rather than rows,
             # because several sheets can describe one unit and a row count would
             # overstate what left the model. A count rather than names: this is
-            # expected and handled, and docs/source-data.html carries the reasoning.
+            # expected and handled. See "What the blacklists remove" in
+            # docs/source-data.html.
             # The count selects as the real merge does, so a unit of an option this
             # build did not choose is not counted as excluded.
             units_dropped = data_loader.count_units_without_exclusions(

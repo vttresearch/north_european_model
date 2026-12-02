@@ -40,9 +40,7 @@ class hydro_inflow_PECD42(BaseProcessor):
     Only the nodes ``nodedata`` carries are built. Water for a kind a zone has no
     plant of is not an absence to report; a plant with no water is.
 
-    docs/hydro-pecd42.html is the documentation and carries the reasoning: where
-    the files come from, what a week is in them, why nothing is repaired, and
-    what a leap year gets.
+    docs/hydro-pecd42.html is the documentation.
 
     Parameters
     ----------

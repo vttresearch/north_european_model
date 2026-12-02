@@ -9,14 +9,11 @@
      falls short and what the build does, the workbook and its zones, the spec a config adds, the trap,
      and what the log leaves out. The code holds the rest, every message and check included; "Where it
      is defined" is the index into it.
-     src/timeseries/processors/elec_demand_TYNDP2024.py cites the page for its reasoning (what twh/year
-     means, the missing leap years, why an output zero is an alarm and a source zero a gap, what the
-     cache's receipt covers, the trade of reading the 2030 workbook for every year) and quotes these
-     titles, so keep their words: "What `TWh/year` means", "A country made of several zones", "The
-     source has no leap years", "The last hour of the year", and "Zero hours" ("the zero hours
-     section"). Its _report_climate_spread says why a year misses its row is here, not in the log:
-     #what-twhyear-means and the healthy build in #what-a-build-says. test_elec_demand.py says the page
-     states that the 8760 divisor and DH_demand_fromTemperature's move together (#why-constant_share-is-blank).
+     Code names this page and quotes these section titles word for word, so keep their words:
+     "What `TWh/year` means", "A country made of several zones", "Every scenario year reads the 2030
+     profiles", "The source has no leap years", "The last hour of the year" and "Zero hours" in
+     src/timeseries/processors/elec_demand_TYNDP2024.py; "Zero hours" and "When to set
+     `Constant_share`" (#why-constant_share-is-blank) in test_elec_demand.py.
      identified-gaps.html links #only-the-2030-workbook-is-used (with the hours measured) and
      #which-countries-and-which-climate-years (CZ00); CHANGELOG.md links #the-last-hour-of-the-year.
      Keep in step:
@@ -188,8 +185,8 @@ B = TWh/year × 10^6 × Constant_share ÷ 8760   the constant share, MW in every
 </ul></li>
 </ul>
 <p>A spec reads the workbook from <code>src_files/timeseries/</code>, or from a folder inside it that the spec names as <code>input_sub_folder</code>, per spec in <code>timeseries_specs</code>; the cache is written beside the workbook.</p>
-<p id="the-parquet-cache"><strong>The workbook is read once.</strong> The first build that needs it reads the sheet of every zone the build may use, which takes a minute or so, proves each sheet's layout and years, and writes the profiles into a parquet file. Its receipt, in the file's own metadata, records what was proved: the workbook's name, size and modification time, each sheet left out and why, and each zone's climate years. Later builds read the cache and trust the receipt, and one cache serves every config.</p>
-<p><strong>A replaced workbook is enough</strong>: the next build reruns the spec and rebuilds the cache. The cache is also rebuilt when a zone is added to <code>ALLOWED_COUNTRIES</code>, when the processor's file is edited, and when the cache file is deleted. A cache without its workbook is trusted on its receipt, and the build says so; with neither, the spec builds no demand, and the build says where to download the workbook.</p>
+<p id="the-parquet-cache"><strong>The workbook is read once.</strong> The first build that needs it reads the sheet of every zone the build may use, which takes a minute or so, proves each sheet's layout and years, and writes the profiles into a parquet file, with a record of which workbook it was made from. Later builds read the cache, and one cache serves every config.</p>
+<p><strong>A replaced workbook is enough</strong>: the next build reruns the spec and rebuilds the cache. The cache is also rebuilt when a zone is added to <code>ALLOWED_COUNTRIES</code>, when the processor's file is edited, and when the cache file is deleted. A cache without its workbook is read as it is, and the build says so; with neither, the spec builds no demand, and the build says where to download the workbook.</p>
 </section>
 
 <section id="which-countries-and-which-climate-years" data-cited="docs/identified-gaps.html"><h2>Which zones and which climate years</h2>
@@ -244,7 +241,7 @@ B = TWh/year × 10^6 × Constant_share ÷ 8760   the constant share, MW in every
 <p>Two cases say nothing: a configured country with no row of the spec's grid, since the workbooks say what the model has, and <a href="#trap-2040">a build of 2040</a>.</p>
 </section>
 
-<section id="zero-hours" data-cited="src/timeseries/processors/elec_demand_TYNDP2024.py"><h2>Zero hours</h2>
+<section id="zero-hours" data-cited="src/timeseries/processors/elec_demand_TYNDP2024.py, tests/unit/timeseries/processors/test_elec_demand.py"><h2>Zero hours</h2>
 <p><strong>Electricity demand does not stop, so an hour of zero is a fault here.</strong> A zero is written as an absent value, which Backbone reads as no demand at all (<a href="timeseries.html#why-zero-is-the-hard-case">why zero is the hard case</a>), and every way this processor can fail ends that way. So after building, it checks every hour of every node as it will be written, after rounding, and gives each node with an empty hour one line, <code>Electricity node '&lt;node&gt;' has no demand in &lt;n&gt; of &lt;m&gt; hour(s), first &lt;time&gt;</code>, with the reason where it knows one. The empty hours come from:</p>
 <div class="tw"><table><thead><tr><th>Where the zero comes from</th><th>Written</th><th>Build says</th></tr></thead><tbody>
 <tr><td>a node not built, for any reason the warning above names</td><td>zero in every hour</td><td><span class="lv" data-level="warn">warn</span> and <span class="lv" data-level="error">error</span></td></tr>
