@@ -58,7 +58,8 @@ you are on.
 `0 = NA = None = "not set"` governs **written GDX files too**, not only `inputData.xlsx`.
 
 - **SourceDataPipeline**: `pd.NA` and `0` are distinct. NA = empty cell, 0 = explicitly zero.
-  This lets `method=replace` overwrite a value with zero and avoid overwriting with missing data.
+  This lets `method=replace-partial` overwrite a value with zero and leave it alone where the
+  cell is empty. Plain `replace` always replaces the whole row.
 - **BBExcelPipeline**: `0 = NA = None = "not set"`. The distinction no longer matters because
   Backbone treats absent and zero identically. `fill_all_na` / `fill_numeric_na` (`src/utils.py`)
   are the crossing point.
@@ -111,7 +112,7 @@ reader ask which one. Everything expected and handled costs counts, not names, a
 never reasons -- one short line per processor, with the names and the reasoning in
 the documentation page. A check that fires on correct data every run is not strict, it is broken.
 
-The full rule, with examples, is "What a build says" in `docs/timeseries.md`.
+The full rule, with examples, is "What a build says" in `docs/timeseries.html`.
 
 
 ## Environment and how to run things here
@@ -151,7 +152,7 @@ here.** Skill discovery only looks in this folder, so the six skills in
 `../.claude/skills/` are invisible unless read by path -- `backbone-scenario-runner`
 for running, varying and sweeping, `backbone-result-reader` for whether a result can be
 trusted. `../scripts/run_backbone.py` is the runner both they and `run_model.py` use,
-and `../docs/automation/` covers the same ground for a person. `docs/running-the-model.md`
+and `../docs/automation/` covers the same ground for a person. `docs/running-the-model.html`
 is this project's half: the built input folders, the one command, why two runs of one
 input folder corrupt each other, and how to run several at once.
 
@@ -159,7 +160,7 @@ input folder corrupt each other, and how to run several at once.
 one a run is before choosing how.** A schedule run (`scheduleInit.gms`, the default) solves
 one day after another and reads `--days`, the horizon and the forecast branches; an
 investment run is one large solve over the periods its init file picks, and
-`docs/investment.md` has its side. Both run on one solver thread (`threads = 1` in
+`docs/investment.html` has its side. Both run on one solver thread (`threads = 1` in
 `1_options.gms`, the parent checkout's measured best for every run type), several input
 folders at once until memory runs low, with the performance-core pin an optional
 safeguard. The build already writes investment data, but no investment init file is
@@ -212,5 +213,5 @@ the Backbone repository. The two are separate git repos.
 - **Never launch GAMS unprompted, and check that a dry run is actually dry.** A run
   from here can collide with a run in another stream, and a wrapper that mis-parses
   its own arguments can solve while looking like it only printed. Runs start with
-  `run_model.py` and happen from `../`; `docs/running-the-model.md` has the shape
+  `run_model.py` and happen from `../`; `docs/running-the-model.html` has the shape
   and the traps.
