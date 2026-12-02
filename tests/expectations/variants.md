@@ -65,6 +65,7 @@ Helpers and the stable message substrings are in `_common/variants.py`.
 | A15 | A declared default with no rows | Silent: a default may be empty |
 | A16 | Malformed tags in rows of other scenarios or years | Reported too: form is judged before relevance |
 | A17 | `all` as a variant or option name in a `variantdata` sheet | Warning; that declaration row is dropped, and rows tagged with it are then undeclared (A8). `all` is reserved for "every option" |
+| A18 | A `variantdata` sheet without one of the columns `variant`, `option`, `default`, `check` | Warning naming the column; nothing in the sheet is declared, and rows tagged with what it meant to declare are undeclared (A8). `default` counts although its cells may be empty: a mistyped header must not leave a variant with no default in silence |
 
 ## B. The config
 

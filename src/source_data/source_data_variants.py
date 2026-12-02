@@ -210,7 +210,11 @@ class Variants:
             source = _where(df, DECLARATION_SHEET)
             file_name = str(df["_source_file"].iloc[0]) if "_source_file" in df.columns else source
             columns = {str(c).strip().lower(): c for c in df.columns}
-            missing = [c for c in ("variant", "option", "check") if c not in columns]
+            # 'default' is required although its cells may all be empty: without the
+            # column, a mistyped header would leave every variant of the sheet with
+            # no default, and so unread wherever no build chooses it.
+            missing = [c for c in ("variant", "option", "default", "check")
+                       if c not in columns]
             if missing:
                 logger.log_status(
                     f"[{source}] A variantdata sheet needs the columns variant, option, "

@@ -15,6 +15,7 @@ from tests._common.variants import (
     NODE_HEADER,
     NO_ROWS_ANYWHERE,
     RESERVED,
+    SHEET_LACKS_COLUMNS,
     UNDECLARED,
     UNKNOWN_CHECK,
     declarations,
@@ -247,6 +248,25 @@ class TestDeclarations:
         )
         _, logger = run_variants(tmp_path, {"book.xlsx": book}, variants={"": {}})
         logger.assert_logged(RESERVED, level="warn")
+
+    @pytest.mark.parametrize("header, row", [
+        ("variant | option | check | description", "bio-price | ref | coverage |"),
+        ("variant | option | defualt | check", "bio-price | ref | yes | coverage"),
+        ("variant | option | default | description", "bio-price | ref | yes |"),
+    ])
+    def test_a_sheet_without_one_of_its_four_columns_declares_nothing(
+            self, tmp_path, header, row):
+        # A18: 'default' counts, though its cells may be empty. Without the column a
+        # mistyped header would leave every variant of the sheet with no default,
+        # dormant wherever no build chooses it, and nothing would say so.
+        book = sheet("variantdata", header, row) + prices(
+            f"FI00 | biomass | all | 1 | {BASE} |  |",
+            f"FI00 | biomass | all | 1 | {HIGH} |  | bio-price:ref",
+        )
+        pipeline, logger = run_variants(tmp_path, {"book.xlsx": book}, variants={"": {}})
+        logger.assert_logged(SHEET_LACKS_COLUMNS, level="warn")
+        logger.assert_logged(UNDECLARED, level="warn")
+        assert price(pipeline, "FI00") == BASE
 
     def test_a_default_without_rows_of_its_own_is_silent(self, tmp_path):
         # A15: STANDARD's 'ref' has no rows of its own.
