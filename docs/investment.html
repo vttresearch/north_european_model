@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Investment and unit lifetimes · North European model docs</title>
+<!-- Edited by hand: the topic page for when a unit exists (becomeAvailable, becomeUnavailable),
+     for what the source workbooks say so that an investment run can build capacity (units,
+     transfer links, a storage's energy capacity), and for how such a run is started.
+     It holds what a person writing those columns or starting that run needs: the rules, the traps,
+     one worked example, the decisions. The code holds the rest, and "Where this is defined" is the
+     index into it: a message that states its own cause and remedy is not repeated here.
+     This page owns the uses of the two availability columns and the investment columns.
+     input-excel.html owns the utAvailabilityLimits sheet and "Units it drops"; running-the-model.html
+     owns schedule against investment runs, threads and every run setting; identified-gaps.html owns
+     what the build cannot write. Each is one line and a link here.
+     Keep in step:
+     - The lead figure draws made-up units on one 365-day window: x = 170 + (step - 1) x 560 / 8760,
+       so a day is 1.5342 px and day d starts at x = 170 + (d - 1) x 1.5342. Its step values (2377,
+       3577, 4321, 4801) are the table under "When a unit exists". Its badge numbers are the key's
+       items, in order: renumber both together. The body follows the figure: lifetimes first.
+     - The cost example quotes the nucTypical nuclearLWR row of
+       src_files/data_files/unittypedata_nuclear-lwr-smr.xlsx (unittypedata sheet).
+     - "What a build says" quotes src/source_data/source_data_loader.py (report_unused_columns),
+       src/bb_excel/bb_excel_pipeline.py (add_storage_starts) and ../inc/3a_periodicInit.gms; the
+       #trap-schedule callout quotes ../inc/3a_periodicInit.gms too. Change a quote when its code changes.
+     - Step 3 of "Starting an investment run" describes run_model.py's build_argv.
+     Sections with data-cited are linked or quoted from the files named: keep the id, and keep the
+     title word for word. Ids kept from the old investment.md: every heading's, and
+     #one-minute-summary as an anchor in the abstract. The investment setting ids (set-*) sit on
+     the rows of the table in "What a run may build". Shared looks and behaviour, and the list of
+     pages: assets/docs.css and assets/docs.js. -->
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-toc-depth="3">
+<header class="bar"><a class="brand" href="index.html">North European model <small>docs</small></a>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+<button class="theme" id="theme" type="button">Theme</button></header>
+<div class="layout">
+<aside class="side" id="side"><div class="search"><input id="q" type="search" placeholder="Search this page and the page list" aria-label="Search this page and the page list" autocomplete="off"><div class="qc" id="qc"></div></div>
+<nav class="nav" id="nav" aria-label="Pages"></nav></aside>
+<main id="main">
+<header class="page-head"><p class="crumb" id="crumb"><a href="index.html">Docs</a></p>
+<h1>Investment and unit lifetimes</h1>
+<p class="lede">Let a run build capacity: write in the source workbooks which units, transfer links and storages it may build, up to how much and at what cost, and from which hour to which each unit exists. The build copies these columns into <code>inputData.xlsx</code> as they are, and an investment run, started with an init file of your own, decides what is built. This project ships no such init file, and the scenario in git invests in nothing.</p></header>
+
+<section id="abstract" class="abstract"><span id="one-minute-summary"></span>
+<div class="anatomy under">
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 760 314" style="--min:660px; --max:900px" role="img" aria-label="Five made-up units on one 365-day climate window, days 1 to 365. When a unit exists: a retired plant runs from day 1 and is offline from step 4801, the start of day 201, written as becomeUnavailable 4801. A commissioned plant is offline until step 2377, the start of day 100, written as becomeAvailable 2377. A plant with a break runs until step 3577, the start of day 150, is offline until step 4321, the start of day 181, and runs again from there: becomeUnavailable 3577 and becomeAvailable 4321. What an investment run may build: a candidate unit, up to maxUnitCount times unitSize, here 4 times 50 MW, over the whole window; and a later vintage of the same type, also up to 4 times 50 MW, from step 4801. How many of each is one choice for the whole run. Step 1 is t000001, the window's first hour, and day n starts at step (n - 1) times 24 plus 1.">
+<text class="dg-h" x="0" y="14">WHEN A UNIT EXISTS</text>
+<text class="dg-a dg-end" x="730" y="14">made-up units · one 365-day climate window</text>
+
+<text class="dg-t" x="0" y="44">retired</text><text class="dg-s" x="0" y="58">an existing plant</text>
+<rect class="dg-band" x="170" y="40" width="306.8" height="14" rx="2"/>
+<path class="dg-l-off" d="M476.8 47 H730"/>
+<text class="dg-m" x="482" y="35">becomeUnavailable 4801</text>
+<g class="dg-badge"><circle cx="746" cy="47" r="9"/><text x="746" y="50.5">2</text></g>
+
+<text class="dg-t" x="0" y="86">commissioned</text><text class="dg-s" x="0" y="100">an existing plant</text>
+<path class="dg-l-off" d="M170 89 H321.9"/>
+<rect class="dg-band" x="321.9" y="82" width="408.1" height="14" rx="2"/>
+<text class="dg-m dg-end" x="316" y="77">becomeAvailable 2377</text>
+<g class="dg-badge"><circle cx="746" cy="89" r="9"/><text x="746" y="92.5">3</text></g>
+
+<text class="dg-t" x="0" y="128">a break</text><text class="dg-s" x="0" y="142">out for maintenance</text>
+<rect class="dg-band" x="170" y="124" width="228.6" height="14" rx="2"/>
+<path class="dg-l-off" d="M398.6 131 H446.2"/>
+<rect class="dg-band" x="446.2" y="124" width="283.8" height="14" rx="2"/>
+<text class="dg-m dg-end" x="394" y="119">becomeUnavailable 3577</text>
+<text class="dg-m" x="451" y="119">becomeAvailable 4321</text>
+<g class="dg-badge"><circle cx="746" cy="131" r="9"/><text x="746" y="134.5">4</text></g>
+
+<line class="dg-tick" x1="0" y1="156" x2="730" y2="156"/>
+<text class="dg-h" x="0" y="172">WHAT AN INVESTMENT RUN MAY BUILD</text>
+<text class="dg-a-hi dg-end" x="730" y="172">how many of each: one choice, for the whole run</text>
+
+<text class="dg-t" x="0" y="196">a candidate</text><text class="dg-s" x="0" y="210">nothing built yet</text>
+<rect class="dg-hi" x="170" y="192" width="560" height="14" rx="2"/>
+<text class="dg-s" x="176" y="187">up to maxUnitCount × unitSize, here 4 × 50 MW</text>
+<g class="dg-badge"><circle cx="746" cy="199" r="9"/><text x="746" y="202.5">5</text></g>
+
+<text class="dg-t" x="0" y="238">a later vintage</text><text class="dg-s" x="0" y="252">a second unit, same type</text>
+<path class="dg-l-off" d="M170 241 H476.8"/>
+<rect class="dg-hi" x="476.8" y="234" width="253.2" height="14" rx="2"/>
+<text class="dg-m dg-end" x="471" y="229">becomeAvailable 4801</text>
+<text class="dg-s" x="482" y="229">up to 4 × 50 MW, from day 201</text>
+<g class="dg-badge"><circle cx="746" cy="241" r="9"/><text x="746" y="244.5">6</text></g>
+
+<line class="dg-axis" x1="170" y1="266" x2="730" y2="266"/>
+<line class="dg-tick" x1="170" y1="266" x2="170" y2="271"/><line class="dg-tick" x1="321.9" y1="266" x2="321.9" y2="271"/><line class="dg-tick" x1="398.6" y1="266" x2="398.6" y2="271"/><line class="dg-tick" x1="446.2" y1="266" x2="446.2" y2="271"/><line class="dg-tick" x1="476.8" y1="266" x2="476.8" y2="271"/><line class="dg-tick" x1="730" y1="266" x2="730" y2="271"/>
+<text class="dg-a dg-end" x="160" y="284">day</text>
+<text class="dg-a dg-mid" x="170" y="284">1</text><text class="dg-a dg-mid" x="321.9" y="284">100</text><text class="dg-a dg-mid" x="398.6" y="284">150</text><text class="dg-a dg-mid" x="446.2" y="284">181</text><text class="dg-a dg-mid" x="476.8" y="284">201</text><text class="dg-a dg-end" x="730" y="284">365</text>
+<text class="dg-m" x="170" y="304">1 = t000001</text>
+<text class="dg-s" x="256" y="304">the window's first hour · day n starts at step (n − 1) × 24 + 1</text>
+<g class="dg-badge"><circle cx="746" cy="300" r="9"/><text x="746" y="303.5">1</text></g>
+</svg></div>
+<figcaption>Five made-up units on one climate window, as a run sees them. Solid: the unit exists; dashed: it is offline; outlined: capacity an investment run may build, how much decided once for the whole run. The values over the bars are what the workbook holds. Each number leads to its part below.</figcaption></figure>
+<ol class="key">
+<li><a href="#when-a-unit-exists">A step counts hours from the window's first</a>: <code>1</code> is <code>t000001</code>, and day n starts at step (n − 1) × 24 + 1. It is a whole number up to the window's last hour, or the build leaves it out and says so.</li>
+<li><a href="#set-become-unavailable"><code>becomeUnavailable</code> retires a unit</a>: offline from that step on. Here 4801, the start of day 201.</li>
+<li><a href="#set-become-available"><code>becomeAvailable</code> commissions one</a>: offline before that step. Here 2377, the start of day 100.</li>
+<li><a href="#a-break">Both, the unavailable one first, make a break</a>: offline from 3577, the start of day 150, and back at 4321, the start of day 181. Both on the same step: never available.</li>
+<li><a href="#a-unit-the-run-may-build"><code>maxUnitCount</code> makes a unit one the run may build</a>: up to that many units of <code>unitSize</code> MW, at its costs. An investment run chooses how many, once, for the whole run.</li>
+<li><a href="#in-an-investment-run">A later vintage is a second unit</a> of the same type, with its own <code>unit_name_prefix</code> and <code>becomeAvailable</code>: chosen in the same solve, and there from day 201.</li>
+</ol>
+<div class="after"><p>The three things a run may build, and the columns of each: <a href="#what-the-build-does-with-these-columns">What a run may build</a>. How the run is started, and what it needs that this project does not write: <a href="#starting-an-investment-run">Starting an investment run</a>.</p></div>
+</div>
+</section>
+
+<p class="group-h" data-toc="Writing the workbooks"><b>Writing the workbooks</b> · when a unit exists, and what a run may build</p>
+
+<section id="when-a-unit-exists" data-cited="docs/input-excel.html, docs/source-workbook-conventions.html, docs/identified-gaps.html"><h2>When a unit exists</h2>
+<p><strong>Two columns say when a unit can run, as positions on the climate window</strong>: commissioning, retirement, a maintenance break, vintages. They work in schedule runs and investment runs alike.</p>
+<div class="settings">
+<div class="setting" id="set-become-available"><div class="sk"><code class="sn">becomeAvailable</code><span class="scope item">per unit or unit type</span><span class="sf">a column of <code>unitdata</code> or <code>unittypedata</code></span></div>
+<p>A time step: the unit is offline before it.</p>
+<p class="sd">Default: not set. A 0 and an empty cell are not set.</p></div>
+<div class="setting" id="set-become-unavailable"><div class="sk"><code class="sn">becomeUnavailable</code><span class="scope item">per unit or unit type</span><span class="sf">a column of <code>unitdata</code> or <code>unittypedata</code></span></div>
+<p>A time step: the unit is offline from it on.</p>
+<p class="sd">Default: not set.</p></div>
+</div>
+<p>The values of the figure above, made up:</p>
+<div class="tw"><table class="kv"><thead><tr><th>You want</th><th>Write</th></tr></thead><tbody>
+<tr><td>a unit commissioned on day 100</td><td><code>becomeAvailable</code> 2377, which is 99 × 24 + 1</td></tr>
+<tr><td>a unit retired after day 200</td><td><code>becomeUnavailable</code> 4801, which is 200 × 24 + 1</td></tr>
+<tr id="a-break"><td>a maintenance break over days 150 to 180</td><td><code>becomeUnavailable</code> 3577 and <code>becomeAvailable</code> 4321, the start of day 181: the unavailable step first. Both on the same step, the unit never runs.</td></tr>
+<tr><td>two vintages of one technology</td><td>two <code>unitdata</code> rows with different <code>unit_name_prefix</code>, each with its own <code>becomeAvailable</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>A step is a whole number of hours from the window's first, as <code>t_start</code> counts in <code>scheduleInit.gms</code></strong>: <code>1</code> is <code>t000001</code>, and the last is <code>bb_timeseries_length</code> × 24, 8,760 at the default of 365 days, which the shipped config keeps. The build leaves any other value out and names it, since past the window it could only mean never, or always. The window's start and length are global settings of <code>src_files/config_*.ini</code> (<a href="timeseries.html#climate-years-and-the-window">Climate years and the window</a>).</li>
+<li><strong>A step is a position in the window, not a date.</strong> The same number is the same hour of whichever climate year a run loads. In a window from 1 January, 1 April is <code>t002161</code>, and <code>t002185</code> in a leap year's window.</li>
+<li><strong>Each becomes a row of <code>utAvailabilityLimits</code>, not a <code>p_unit</code> value</strong>: Backbone calculates its <code>p_unit</code> parameters of the same two names from that set (<a href="input-excel.html#when-a-unit-is-available">When a unit is available</a>).</li>
+</ul>
+</section>
+
+<section id="what-the-build-does-with-these-columns"><h2>What a run may build</h2>
+<p><strong>A run may build units, transfer links and a storage's energy capacity</strong>, each from columns on its own source table. The build copies them into the Backbone sheet named below and derives none, as it copies every parameter (<a href="input-excel.html">Input Excel</a>): a <code>0</code> and an empty cell both mean "not set". A unit's columns may sit on its type's <code>unittypedata</code> row, which fills the empty cells of every unit of that type in every country, or on one unit's <code>unitdata</code> row, which overrides the type's.</p>
+<div class="tw"><table class="kv"><thead><tr><th>Column</th><th>What it means</th></tr></thead><tbody>
+<tr><th colspan="2">A unit, as a whole · <code>p_unit</code></th></tr>
+<tr id="set-maxunitcount"><td><code>maxUnitCount</code></td><td>The most units the run may build. Set, it makes the unit a candidate; not set, the unit is not built.</td></tr>
+<tr id="set-minunitcount"><td><code>minUnitCount</code></td><td>The fewest units the run must build.</td></tr>
+<tr id="set-investmip"><td><code>investMIP</code></td><td><code>1</code> builds whole units only; empty lets the run build fractions of one.</td></tr>
+<tr><th colspan="2">A unit, per connection · <code>p_gnu_io</code></th></tr>
+<tr id="set-unitsize"><td><code>unitSize</code></td><td>The MW of one unit built.</td></tr>
+<tr id="set-invcosts"><td><code>invCosts</code></td><td>What building one MW costs, in EUR.</td></tr>
+<tr id="set-annuityfactor-unit"><td><code>annuityFactor</code></td><td>The share of <code>invCosts</code> charged a year: <a href="#the-annuity-factor">The annuity factor</a>.</td></tr>
+<tr id="set-fomcosts"><td><code>fomCosts</code></td><td>Fixed operating cost, EUR per MW a year, charged on the units already there as well as on those built (<code>../inc/2c_objective.gms</code>).</td></tr>
+<tr id="set-investenergycost"><td><code>invEnergyCost</code></td><td>The MWh that building one MW takes from the connection's node: <a href="#in-an-investment-run">One choice for the whole run</a>.</td></tr>
+<tr><th colspan="2">A transfer link · <code>transferdata</code> → <code>p_gnn</code></th></tr>
+<tr id="set-transfercapinvlimit"><td><code>transferCapInvLimit</code></td><td>The most MW the run may add to the link. With no <code>transferCap</code>, the link is a new one.</td></tr>
+<tr id="set-invcost-link"><td><code>invCost</code></td><td>What adding one MW costs, in EUR.</td></tr>
+<tr id="set-annuityfactor-link"><td><code>annuityFactor</code></td><td>The share of <code>invCost</code> charged a year.</td></tr>
+<tr id="set-investmip-link"><td><code>investMIP</code></td><td>Leave it empty: <a href="#a-transfer-link">A transfer link</a>.</td></tr>
+<tr><th colspan="2">A storage's energy capacity · <code>nodedata</code> → <code>p_gn</code></th></tr>
+<tr id="set-maxinvest"><td><code>maxInvest</code></td><td>The most energy capacity the node may build, in its state's unit: MWh where <code>energyStoredPerUnitOfState</code> is 1.</td></tr>
+<tr id="set-invcost-node"><td><code>invCost</code></td><td>What one unit of that capacity costs, in EUR.</td></tr>
+<tr id="set-annuityfactor-node"><td><code>annuityFactor</code></td><td>The share of <code>invCost</code> charged a year.</td></tr>
+</tbody></table></div>
+<p><strong><code>invCosts</code> on a unit, <code>invCost</code> on a link or a node</strong>: Backbone's spelling, plural on <code>p_gnu_io</code> and singular on <code>p_gnn</code> and <code>p_gn</code>. The other spelling is read by nothing and its values are discarded, and the build warns (<a href="#what-a-build-says">the message</a>).</p>
+<p><strong>A unit's <code>p_gnu_io</code> columns belong to one of its connections</strong> and may carry a connection suffix, a bare name meaning <code>_output1</code> as it does for <code>capacity</code> (<a href="source-workbook-conventions.html#connection-suffixes">Connection suffixes</a>). Its <code>p_unit</code> columns, <code>becomeAvailable</code> and <code>becomeUnavailable</code> belong to the whole unit: with a suffix the build ignores the column, and says so.</p>
+
+<section id="a-unit-the-run-may-build"><h3>A unit the run may build</h3>
+<p>Backbone builds a candidate in whole or fractional units of <code>unitSize</code> MW, and charges each unit built <code>unitSize × (fomCosts + invCosts × annuityFactor)</code> a year, summed over its connections and weighted by the run's samples (<code>../docs/features/investment-modelling.md</code>).</p>
+<ul class="rules">
+<li><strong>A candidate is a <code>unitdata</code> row with <code>maxUnitCount</code></strong><p>A unit is made from a <code>unitdata</code> row, its country, unit type and <code>unit_name_prefix</code>, which may leave <code>capacity</code> empty; a <code>unittypedata</code> row alone makes none. Write <code>maxUnitCount</code> on the candidate's row: on its type's row it reaches every unit of the type, the plants already there included.</p><p class="if"><b>If not</b> a unit with <code>invCosts</code> and no <code>maxUnitCount</code> stays in the workbook, since the builder keeps it as a candidate (<a href="input-excel.html#units-it-drops">Units it drops</a>), and nothing ever builds it.</p><p class="by"><span class="badge warn">yours</span> nothing warns.</p></li>
+<li><strong>Every candidate has a <code>unitSize</code></strong><p>A unit built is <code>unitSize</code> MW, so a candidate without one could build nothing.</p><p class="if"><b>If not</b> Backbone stops the run as it reads the input, a schedule run as well as an investment run.</p><p class="by"><span class="badge ok">Backbone</span> names the unit.</p></li>
+<li><strong>What a candidate already has is <code>unitCount</code> × <code>unitSize</code></strong><p>A unit Backbone may build is bounded not by <code>capacity</code> but by <code>unitSize</code> × (<code>unitCount</code> + the units built) (<code>../docs/dictionary.md</code>, <code>p_gnu_io</code> <code>capacity</code>). A new type leaves <code>capacity</code> and <code>unitCount</code> empty; a plant already there that may grow gives <code>unitCount</code> on its <code>unitdata</code> row.</p><p class="if"><b>If not</b> an existing plant given <code>maxUnitCount</code> counts none of its present capacity.</p><p class="by"><span class="badge warn">yours</span> nothing warns.</p></li>
+</ul>
+<p><strong>A real set of costs, in git.</strong> <a class="ref" href="../src_files/data_files/unittypedata_nuclear-lwr-smr.xlsx"><code>src_files/data_files/unittypedata_nuclear-lwr-smr.xlsx</code></a> gives eight nuclear unit types costs in five cases, from <code>nucMin</code> to <code>nucMax</code>, on its <code>unittypedata</code> sheet. No config in git lists it, and it has no <code>maxUnitCount</code> and no <code>unitdata</code>, so as it stands no run builds any of its types. Its typical large reactor:</p>
+<div class="tw"><table><thead><tr><th><code>unittype</code></th><th><code>scenario</code></th><th><code>unitSize</code></th><th><code>invCosts</code></th><th><code>fomCosts</code></th><th><code>annuityFactor</code></th></tr></thead><tbody>
+<tr><td>nuclearLWR</td><td>nucTypical</td><td>1000</td><td>4,275,000</td><td>157,500</td><td>0.071229</td></tr>
+</tbody></table></div>
+<p>One such unit built costs 1000 × (157,500 + 4,275,000 × 0.071229) = 462 million EUR a year, before the run's sample weights.</p>
+</section>
+
+<section id="the-annuity-factor"><h3>The annuity factor</h3>
+<p><strong><code>annuityFactor</code> turns a cost paid once into a cost a year</strong>, so that it can stand beside a year's running costs. It depends on the asset's lifetime and the discount rate, and it is yours to work out: the build copies it. The usual form, for a discount rate <code>r</code> and a lifetime of <code>n</code> years:</p>
+<pre><code>annuityFactor = r / (1 − (1 + r)^−n)</code></pre>
+<p>The nuclear workbook above uses it: 7% over 60 years gives 0.0712, its <code>nucTypical</code> value, and 7% over 40 years 0.0750, its <code>nucMin</code>.</p>
+</section>
+
+<section id="a-transfer-link" data-cited="docs/identified-gaps.html"><h3>A transfer link</h3>
+<ul class="rules">
+<li><strong>A link invests once, for both directions</strong><p>A <code>transferdata</code> row is one direction of a link. The link's investment columns may sit on either of its two rows, or on both with the same values (<code>../docs/dictionary.md</code>, <code>p_gnn</code>).</p><p class="if"><b>If</b> the two rows give different values, Backbone uses the link's first row.</p><p class="by"><span class="badge ok">Backbone</span> warns in the run's <code>warnings.log</code>.</p></li>
+<li><strong>A link built is there from the first step</strong><p>Backbone builds link capacity at the steps of <code>t_invest</code>, which this build does not write (<a href="identified-gaps.html#t-invest-is-not-written">Identified gaps</a>), and then puts one decision at the first modelled step. Links cannot be written to arrive in stages.</p><p class="by"><span class="badge ok">Backbone</span> notes the step it chose (<a href="#what-a-build-says">the message</a>).</p></li>
+<li><strong>Leave <code>investMIP</code> empty on <code>transferdata</code></strong><p>Backbone builds a link in whole steps of the link's <code>unitSize</code>, and <code>transferdata</code> cannot carry one (<a href="identified-gaps.html#a-link-has-no-unitsize">Identified gaps</a>), so links invest continuously here.</p><p class="if"><b>If not</b> Backbone divides <code>transferCapInvLimit</code> by a <code>unitSize</code> nobody wrote.</p><p class="by"><span class="badge warn">yours</span> nothing warns.</p></li>
+</ul>
+</section>
+
+<section id="storage-energy-capacity"><h3>A storage's energy capacity</h3>
+<p>A storage node may build its own energy capacity (<code>../docs/features/storage-node.md</code>, "A storage node that invests in its own size"). <code>maxInvest</code> builds energy alone: the MW that fill and empty the store are built on its units, as any candidate's are, or the run may build a store it cannot fill or empty faster than the units already there allow.</p>
+<p><strong>The node must be a storage, and <code>maxInvest</code> does not make one.</strong> The builder makes a node a storage from <code>energyStoredPerUnitOfState</code>, a limit on the node, or a unit's <code>upperLimitCapacityRatio</code> (<a href="input-excel.html#how-a-node-is-classified">How a node is classified</a>). A node that only invests has neither limit nor ratio: write <code>energyStoredPerUnitOfState</code> 1 on its <code>nodedata</code> row. Without it the node has no state, its <code>maxInvest</code> does nothing, and Backbone warns in the run's <code>warnings.log</code>.</p>
+<div class="callout trap" id="trap-no-start"><p><strong>A storage that only invests gets no start.</strong> The builder reads a storage's start from the node's <code>upwardLimit</code> or from a unit's capacity × ratio (<a href="input-excel.html#storage-start-levels">Storage start levels</a>), and capacity a run may build counts for neither. So a node with only <code>maxInvest</code>, or whose ratio unit has no capacity yet, starts free, and the build warns <code>No storage start level could be determined …</code>, asking for a limit the node is not meant to have (<a href="identified-gaps.html#a-storage-that-only-invests-gets-no-start">Identified gaps</a>).</p></div>
+</section>
+
+<section id="in-an-investment-run"><h3>One choice for the whole run</h3>
+<ul>
+<li><strong>How many units of each candidate to build is chosen once, for the whole run.</strong> Backbone's investment variable for a unit has no time index (<code>../docs/running-backbone/investment-runs.md</code>, "Investment decision points"), and a storage's <code>maxInvest</code> is chosen once too. Links are the exception (<a href="#a-transfer-link">A transfer link</a>).</li>
+<li><strong>A later vintage is a second unit</strong> of the same type, on its own <code>unitdata</code> row with its own <code>unit_name_prefix</code> and <code>becomeAvailable</code>: chosen in the same solve, and there only from its step. An init file that models a few weeks of the window sees it only in the weeks after that step.</li>
+<li><strong><code>invEnergyCost</code> is taken at the unit's <code>becomeAvailable</code> step.</strong> Backbone's node balance draws it from the connection's node in that hour (<code>../inc/2d_constraints.gms</code>), so a candidate with no <code>becomeAvailable</code> takes none.</li>
+</ul>
+</section>
+</section>
+
+<p class="group-h" data-toc="Running one"><b>Running one</b> · the init file, the command, what the build does not write</p>
+
+<section id="starting-an-investment-run" data-cited="docs/running-the-model.html, docs/identified-gaps.html"><h2>Starting an investment run</h2>
+<p><strong>The build writes one input folder for both kinds of run; the init file makes the difference.</strong> It is the GAMS file that sets a run's time structure, and an investment run is one large solve over the periods its init file picks, where the default <code>scheduleInit.gms</code> solves one day or one week after another (<a href="running-the-model.html#schedule-runs-and-investment-runs">Schedule runs and investment runs</a>).</p>
+<div class="callout"><p><strong>No investment init file is shipped.</strong> <code>src_files/GAMS_files/</code> holds <code>scheduleInit.gms</code> and no other, so an investment run starts with one you write (<a href="identified-gaps.html#no-investment-init-file-is-shipped">Identified gaps</a>).</p></div>
+<ol class="steps">
+<li><strong>Write the init file</strong><p>What goes in it is Backbone's subject: <code>../docs/running-backbone/investment-runs.md</code> has the one solve, representative periods or coarser steps to make a year affordable, the weights each sample needs, and storage carried between samples. The checkout's power system demo has four investment init files to start from (<code>../docs/example-models/power-system-demo.md</code>).</p></li>
+<li><strong>Put it in <code>src_files/GAMS_files/</code>, and build</strong><p>A build copies every file there into each input folder it writes, and Backbone reads the init file from the input folder. A file added there counts as a change, so the next build copies it.</p></li>
+<li><strong>Run it with <code>--init_file</code></strong><p>Name the init file after the bare <code>--</code>. Give <code>--year</code> a climate year the folder was built with (1982 or 1983 for <code>config_NT2026.ini</code>), and a <code>--tag</code> of its own, since the default tag says nothing of the init file. <code>--days</code> is read by <code>scheduleInit.gms</code> alone. The rest is as for any run (<a href="running-the-model.html">Running the model</a>).</p></li>
+</ol>
+<pre><code>python run_model.py &lt;folder&gt; --year 1982 --tag &lt;name&gt; -- --init_file=investInit.gms</code></pre>
+<div class="callout trap" id="trap-schedule"><p><strong>Keep candidates out of folders you run as a schedule.</strong> Backbone gives every unit with <code>maxUnitCount</code> an investment variable, whatever the run, and a schedule run's <code>warnings.log</code> then says <code>!!! Warning: the horizon discount of the schedule run is used together with unit investments.</code> Backbone's pages differ on what a schedule run does with it: <code>../docs/features/investment-modelling.md</code> says it never builds, while <code>../docs/running-backbone/investment-then-schedule.md</code> sets <code>maxUnitCount</code>, <code>minUnitCount</code>, <code>transferCapInvLimit</code> and <code>maxInvest</code> to zero before its schedule run. Which holds has not been checked here. Put the candidates in a variant with no default: only a build that chooses it writes them, into an output folder of its own (<a href="variants.html#declaring-a-variant">Declaring a variant</a>).</p></div>
+<ul class="rules">
+<li><strong>One run sees one climate window</strong><p>A run loads the time series of one climate year, so it chooses capacity for that year's weather alone. A window of several years (<a href="timeseries.html#years-in-a-row">Years in a row</a>) holds several weather years in a row, for an init file to take its periods from.</p><p class="by"><span class="badge warn">yours</span> <code>--year</code> picks the window.</p></li>
+<li><strong>The dummies' penalty is the folder's</strong><p>Backbone's own base penalty is 1e6 for an investment run, but a config's <code>bb_penalty</code> is written into the folder and holds for every run of it: <code>config_NT2026.ini</code> sets 3,010 (<a href="running-the-model.html#the-penalty-of-a-dummy">The penalty of a dummy</a>).</p><p class="by"><code>-- --penalty=&lt;value&gt;</code> sets it for one run.</p></li>
+</ul>
+<p>The solver gets one thread, as in every run of a built folder: one thread is the measured best for investment runs as well as schedule runs (<a href="running-the-model.html#solver-threads">Solver threads</a>). Speed comes from running several input folders at once (<a href="running-the-model.html#running-more-than-one">Running more than one</a>).</p>
+
+<section id="what-the-build-does-not-write" data-cited="docs/identified-gaps.html"><h3>What the build does not write for it</h3>
+<p>Backbone inputs an investment run may want that no build writes, each kept open on Identified gaps:</p>
+<ul>
+<li><a href="identified-gaps.html#the-samples-set-holds-two">More than two samples</a>: the built <code>timeAndSamples.inc</code> declares <code>s000</code> and <code>s001</code>, and a wider line in a folder's copy is written over by the next build.</li>
+<li><a href="identified-gaps.html#t-invest-is-not-written"><code>t_invest</code></a>, the steps at which links are built.</li>
+<li><a href="identified-gaps.html#a-link-has-no-unitsize">A link's <code>unitSize</code></a>.</li>
+<li><a href="identified-gaps.html#group-investment-limits-are-not-written">Group investment limits</a>, <code>p_groupPolicy</code> and <code>p_groupPolicyUnit</code>, such as a cap on wind and solar together.</li>
+<li><a href="identified-gaps.html#a-storage-that-only-invests-gets-no-start">A start for a storage that only invests</a>.</li>
+<li><a href="identified-gaps.html#backbone-symbols-with-no-sheet-at-all">Storage carried between samples</a>, <code>gnss_bound</code>, which an init file can set, as Backbone's demo does.</li>
+</ul>
+</section>
+</section>
+
+<p class="group-h" data-toc="Reference"><b>Reference</b> · what a build and a run say, and where it is defined</p>
+
+<section id="what-a-build-says"><h2>What a build says</h2>
+<p>A build prints nothing about a candidate written as it should be, nor about the silent mistakes above: <a href="#a-unit-the-run-may-build">a unit with costs and no <code>maxUnitCount</code>, or an existing plant without its <code>unitCount</code></a>. Its lines follow <a href="timeseries.html#what-a-build-says">the rule for what a build says</a>, and most name their own cause and remedy. Three need more than their own words:</p>
+<div class="says">
+<div class="msg" id="msg-unread" data-level="warn"><span class="lvl">warn</span><code>[&lt;workbook&gt;:&lt;sheet&gt;] 1 column(s) are read by nothing and their values are discarded: 'invCost' (&lt;n&gt; values). Check the spelling against docs/source-workbook-conventions.html; start the header with '##' to mark the column as your own working material; or see docs/identified-gaps.html if it is a Backbone parameter this build does not write yet.</code><p>Here <code>invCost</code> on a unit sheet, which asks for Backbone's spelling (<a href="#what-the-build-does-with-these-columns"><code>invCosts</code> on a unit</a>), or <code>unitSize</code> on <code>transferdata</code>, which no spelling fixes: a link's <code>unitSize</code> is a gap (<a href="#a-transfer-link">A transfer link</a>).</p></div>
+<div class="msg" id="msg-start" data-level="warn"><span class="lvl">warn</span><code>No storage start level could be determined for 1 node(s): &lt;node&gt;. Each keeps a state variable but starts unbounded, so the solver may start it full. Give the node an 'upwardLimit', or one of its units an 'upperLimitCapacityRatio'.</code><p>On a storage that only invests, it asks for something the node is not meant to have (<a href="#trap-no-start">the trap</a>).</p></div>
+<div class="msg" id="msg-t-invest" data-level="info"><span class="lvl">note</span><code>Note: the &lt;model&gt; run has transfer link investments but no t_invest.<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Assuming one decision point at the first modelled time step. Give t_invest to stage a build-out.</code><p>From Backbone, in <code>warnings.log</code> of a run whose links have <code>transferCapInvLimit</code>; <code>&lt;model&gt;</code> is the model the init file runs. <strong>Asks:</strong> nothing, unless links should arrive in stages, which this build cannot write (<a href="#a-transfer-link">A transfer link</a>).</p></div>
+</div>
+</section>
+
+<section id="where-this-is-defined"><h2>Where this is defined</h2>
+<dl class="glance files">
+<div><dt><a class="ref" href="../src/backbone_params.py"><code>src/backbone_params.py</code></a></dt><dd><code>PARAM_UNIT</code>, <code>PARAM_GNU</code>, <code>PARAM_GNN</code> and <code>PARAM_GN</code>, which say which of these columns each Backbone sheet takes; <code>UNIT_AVAILABILITY_LIMITS</code></dd></div>
+<div><dt><a class="ref" href="../src/bb_excel/bb_excel_pipeline.py"><code>src/bb_excel/bb_excel_pipeline.py</code></a></dt><dd><code>drop_redundant_units</code>, which keeps a unit with <code>invCosts</code> or <code>maxUnitCount</code> whatever its capacity; <code>create_utAvailabilityLimits</code>, the step rule and its warning; <code>_coerce_numeric_dtypes</code>, the warning on a unit-level column with a suffix; <code>create_p_gnn</code>, <code>create_p_gn</code>; <code>add_storage_starts</code>, the warning on a node with no start</dd></div>
+<div><dt><a class="ref" href="../src/source_data/source_data_loader.py"><code>src/source_data/source_data_loader.py</code></a>, <a class="ref" href="../src/source_workbook_shape.py"><code>src/source_workbook_shape.py</code></a></dt><dd><code>report_unused_columns</code>, the warning on a column read by nothing; <code>unrecognised_columns</code>, which columns each source table may carry</dd></div>
+<div><dt><a class="ref" href="../src_files/GAMS_files/modelsInit.gms"><code>src_files/GAMS_files/modelsInit.gms</code></a>, <a class="ref" href="../src_files/GAMS_files/timeAndSamples.inc"><code>timeAndSamples.inc</code></a></dt><dd><code>init_file</code>, <code>scheduleInit.gms</code> unless the run names another; the <code>s</code>, <code>f</code> and <code>t</code> sets every built folder declares</dd></div>
+<div><dt><a class="ref" href="../run_model.py"><code>run_model.py</code></a></dt><dd>the runner; <code>build_argv</code>, what it passes to Backbone</dd></div>
+<div><dt><a class="ref" href="../src_files/data_files/unittypedata_nuclear-lwr-smr.xlsx"><code>src_files/data_files/unittypedata_nuclear-lwr-smr.xlsx</code></a></dt><dd>investment costs of nuclear unit types; no config in git lists it</dd></div>
+<div><dt><a class="ref" href="../tests/unit/bb_excel/test_unit_availability_limits.py"><code>tests/unit/bb_excel/test_unit_availability_limits.py</code></a></dt><dd>what the tests pin for the two columns; also <code>TestUnitAvailabilityLimits</code> in <a class="ref" href="../tests/route/test_route_features.py"><code>tests/route/test_route_features.py</code></a></dd></div>
+<div><dt><a class="ref" href="../tests/unit/bb_excel/test_capacities_and_redundant_units.py"><code>tests/unit/bb_excel/test_capacities_and_redundant_units.py</code></a></dt><dd>which units are kept</dd></div>
+<div><dt><code>../inc/1e_inputs.gms</code>, <code>../inc/3a_periodicInit.gms</code></dt><dd>in the Backbone checkout above: <code>unit_invest</code>, a unit with <code>maxUnitCount</code>; "Unit lifetime", the <code>p_unit</code> values made from <code>utAvailabilityLimits</code>; the abort on a candidate with no <code>unitSize</code> and the warning on <code>maxInvest</code> without a state; then the <code>t_invest</code> note and the horizon discount warning</dd></div>
+<div><dt><code>../inc/2c_objective.gms</code>, <code>../inc/2d_constraints.gms</code></dt><dd>what <code>fomCosts</code> is charged on; where <code>invEnergyCost</code> is drawn</dd></div>
+<div><dt><code>../docs/features/investment-modelling.md</code>, <code>../docs/running-backbone/investment-runs.md</code>, <code>../docs/running-backbone/investment-then-schedule.md</code>, <code>../docs/features/storage-node.md</code></dt><dd>Backbone's investment: the columns, the cost terms, the init file, a storage that invests in its own size, operating a built system over a whole year</dd></div>
+<div><dt><code>../docs/dictionary.md</code></dt><dd><code>p_unit</code>, <code>p_gnu_io</code>, <code>p_gnn</code>, <code>p_gn</code>, <code>utAvailabilityLimits</code> and <code>t_invest</code>, as Backbone reads them</dd></div>
+</dl>
+</section>
+
+<footer class="foot" id="see-also"><p>See also <a href="input-excel.html">Input Excel</a>, every sheet the build writes and what it does with a zero; <a href="source-workbook-conventions.html">Source workbook conventions</a>, how a column is named, suffixed and combined across files; <a href="variants.html">Variants</a>, for candidates kept in a build of their own; and <a href="running-the-model.html">Running the model</a>, the one command that starts a run.</p></footer>
+</main></div>
+</body></html>

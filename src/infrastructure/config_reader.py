@@ -1,9 +1,11 @@
 import configparser
 import ast
+import math
 import re
+from itertools import product
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Dict, Any, Tuple
+from typing import Dict, Any, List, Tuple
 
 
 def _parse_climate_data(value: str) -> Tuple[int, int]:
@@ -69,24 +71,542 @@ def _parse_bb_timeseries_start(value: str) -> str:
     return value
 
 
+def schedule_step_blocks(t_jump: int) -> List[Tuple[int, int]]:
+    """(step length, last hour of the block) of a solve's steps before the weekly ones.
+
+    The same layout src_files/GAMS_files/scheduleInit.gms writes from t_jump, kept
+    here so that the config check and the build's log state what the template does:
+    an hour to t_jump + 3, three hours to t_jump + 30, six hours to the first whole
+    week at or after twice t_jump, a day for a week more, and a week to the horizon's
+    end. At a t_jump of 24 that is 27, 54, 168 and 336; at 168 it is 171, 198, 336
+    and 504, so every week from a solve's start ends on a step edge.
+    """
+    six_hour_end = 168 * -(-2 * t_jump // 168)
+    return [(1, t_jump + 3), (3, t_jump + 30), (6, six_hour_end), (24, six_hour_end + 168)]
+
+
+def schedule_weeks_before_weekly_steps(t_jump: int) -> int:
+    """Whole weeks of a solve that steps finer than a week."""
+    return schedule_step_blocks(t_jump)[-1][1] // 168
+
+
+def _safe_eval_int(expr: str) -> int:
+    """
+    Evaluate a simple arithmetic expression to an int.
+
+    Accepts numeric literals and + - * / // % ** and parentheses.
+    Rejects names, calls, attribute access, and anything else.
+
+    Raises:
+        ValueError: if the expression is invalid or not integer-valued.
+        SyntaxError: if the expression is not parseable as a Python expression.
+    """
+    tree = ast.parse(expr.strip(), mode='eval')
+    allowed = (
+        ast.Expression, ast.BinOp, ast.UnaryOp, ast.Constant,
+        ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv,
+        ast.Mod, ast.Pow, ast.USub, ast.UAdd,
+    )
+    for node in ast.walk(tree):
+        if not isinstance(node, allowed):
+            raise ValueError(f"disallowed token in expression: {type(node).__name__}")
+        if isinstance(node, ast.Constant) and not isinstance(node.value, (int, float)):
+            raise ValueError(f"non-numeric constant: {node.value!r}")
+    value = eval(compile(tree, '<config>', 'eval'))  # safe: AST whitelisted above
+    if isinstance(value, float):
+        if not value.is_integer():
+            raise ValueError(f"expression is not integer-valued: {value}")
+        value = int(value)
+    return value
+
+
 _TIMESERIES_SPEC_DEFAULTS = {
     'demand_grid': '',
     'custom_column_value': None,
     'gdx_name_suffix': '',
     'rounding_precision': 0,
-    'secondary_output_name': None,
     'input_sub_folder': '',
     'attached_grid': '',
-    'is_input_data_dependent': True,
     'scaling_factor': 1,
-    'annual_summary': '',
     'cutoff_below': None,
+    'energy_quantiles': None,
+    'zone_folding': None,
 }
 
-_FORECAST_QUANTILES_DEFAULT = {'f01': 0.5, 'f02': 0.1, 'f03': 0.9}
+_ENERGY_QUANTILES_DEFAULT  = {'f01': 0.5, 'f02': 0.1, 'f03': 0.9}
 _FORECAST_WEIGHTS_DEFAULT   = {'f01': 0.6, 'f02': 0.2, 'f03': 0.2}
 
+#: The branch the GAMS templates treat as the central forecast. scheduleInit.gms
+#: names it in mf_central and changes.inc reads and writes its data by label, so
+#: it is not a free choice of the config.
+CENTRAL_FORECAST = 'f01'
+
+#: How a branch beside the central one ends, as Backbone's boundForecastEnds.
+FORECAST_BRANCH_ENDS = {'cut': 0, 'bound': 1, 'continue': 2}
+
+#: A branch the config says nothing about: 149 days (3576 h), then cut.
+_FORECAST_BRANCH_DEFAULT = {'length_days': 149, 'end': 'cut', 'blend_days': 0}
+
+#: Said when a config still uses the key energy_quantiles replaced.
+_RENAMED_QUANTILES = (
+    "forecast_quantiles is now energy_quantiles, and its values mean energy: 0.5 is "
+    "each series' mean energy, 0.1 a one-in-ten low over the branch's length. The "
+    "old key took a quantile of every hour, which carries a different energy in "
+    "every country. Rename the key; see docs/timeseries.html, 'Forecast branches'."
+)
+
 _TIMESERIES_SPEC_MANDATORY = ('processor_name', 'bb_parameter', 'bb_parameter_dimensions')
+
+#: Said when a config still carries one of the four keys `variants` replaced.
+_REPLACED_ALTERNATIVES = (
+    "scenario_alternatives ... scenario_alternatives4 are replaced by 'variants', a dict "
+    "of named builds that each choose options per country, e.g. "
+    "variants = {'': {}, 'sens1': {'bio-price': {'FI00': 'high'}}}. Remove the "
+    "scenario_alternatives* line(s), even an empty one; see docs/variants.html."
+)
+
+#: A variant, option or build name: letters, digits and '-'. No '_', which the
+#: source tables read as a node-name separator and drop, and which separates the
+#: parts of a folder name.
+_VARIANT_NAME = re.compile(r"[A-Za-z0-9-]+")
+
+#: In a data tag, 'all' means every option, so no variant or option may be named
+#: it. As a country key in the config it means every country, which is a
+#: different place in the dict.
+RESERVED_VARIANT_WORD = 'all'
+
+_VARIANTS_SHAPE = (
+    "variants = {'build': {'variant': 'option'}} or "
+    "{'build': {'variant': {'FI00' or 'FI' or 'all': 'option'}}}"
+)
+
+
+def _variant_name(value, what: str, where: str) -> str:
+    """`value` checked as a variant or option name, lower-cased for matching."""
+    if not isinstance(value, str):
+        raise ValueError(
+            f"variants: {where}: the {what} must be a string; got {value!r}. "
+            f"Expected {_VARIANTS_SHAPE}."
+        )
+    if not _VARIANT_NAME.fullmatch(value):
+        raise ValueError(
+            f"variants: {where}: the {what} name {value!r} may hold only letters, digits "
+            f"and '-': no spaces, no ':' or ',', which separate a tag's parts, and no "
+            f"'_', which the source tables drop."
+        )
+    if value.lower() == RESERVED_VARIANT_WORD:
+        raise ValueError(
+            f"variants: {where}: '{value}' is reserved: in a data tag 'all' means "
+            f"every option, so no {what} can be called that."
+        )
+    return value.lower()
+
+
+def _expand_country_keys(choice: dict, country_codes: List[str], where: str) -> Dict[str, str]:
+    """{'all' or exact code: option} from a per-country map.
+
+    An exact code wins over a two-letter key, and a two-letter key over 'all';
+    position in the dict never decides. A two-letter key is shorthand for every
+    code it starts, so each of those codes is then judged as an exact code would be.
+    """
+    by_code = {code.lower(): code for code in country_codes}
+    every, by_prefix, exact = None, {}, {}
+    seen: Dict[str, str] = {}
+    for key, option in choice.items():
+        if not isinstance(key, str):
+            raise ValueError(
+                f"variants: {where}: country key {key!r} must be a string. "
+                f"Expected {_VARIANTS_SHAPE}."
+            )
+        if isinstance(option, dict) or not isinstance(option, str):
+            raise ValueError(
+                f"variants: {where}: the value for {key!r} must be an option name; "
+                f"got {option!r}. Expected {_VARIANTS_SHAPE}."
+            )
+        option = _variant_name(option, "option", f"{where}, {key!r}")
+        folded = key.lower()
+        if folded in seen:
+            raise ValueError(
+                f"variants: {where}: the country key {key!r} is given twice "
+                f"(also as {seen[folded]!r})."
+            )
+        seen[folded] = key
+        if folded == 'all':
+            every = option
+        elif folded in by_code:
+            exact[by_code[folded]] = option
+        elif len(key) == 2 and key.isalpha():
+            codes = [code for code in country_codes if code.lower().startswith(folded)]
+            if not codes:
+                raise ValueError(
+                    f"variants: {where}: the key {key!r} matches no code in country_codes."
+                )
+            by_prefix[folded] = (codes, option)
+        else:
+            raise ValueError(
+                f"variants: {where}: the key {key!r} is neither 'all', a code in "
+                f"country_codes, nor a two-letter prefix of one."
+            )
+
+    expanded: Dict[str, str] = {}
+    if every is not None:
+        expanded['all'] = every
+    for codes, option in by_prefix.values():
+        for code in codes:
+            expanded[code] = option
+    expanded.update(exact)
+    return expanded
+
+
+def parse_variants(raw: Any, country_codes: List[str]) -> Dict[str, Dict[str, Dict[str, str]]]:
+    """
+    Validate the config's `variants` dict and normalise it.
+
+    Returns {build name as written: {variant, lower case: {'all' or an exact
+    country code: option, lower case}}}. A plain string choice becomes
+    {'all': option}, and a two-letter key becomes one entry per code it starts.
+
+    Build names become folder suffixes: letters, digits and '-', unique
+    case-insensitively, and '' for the build with no suffix.
+
+    Raises:
+        ValueError: on any mistake; config parsing runs before the logger exists.
+    """
+    if not isinstance(raw, dict):
+        raise ValueError(
+            f"variants must be a dict of named builds; got {type(raw).__name__}. "
+            f"Expected {_VARIANTS_SHAPE}."
+        )
+    if not raw:
+        raise ValueError(
+            "variants names no build, so nothing would be built. Write "
+            "variants = {'': {}} for one build with every default, or leave the key out."
+        )
+
+    builds: Dict[str, Dict[str, Dict[str, str]]] = {}
+    seen_builds: Dict[str, str] = {}
+    for build, choices in raw.items():
+        if not isinstance(build, str):
+            raise ValueError(f"variants: build name {build!r} must be a string.")
+        if build and not _VARIANT_NAME.fullmatch(build):
+            raise ValueError(
+                f"variants: the build name {build!r} cannot be a folder segment: use "
+                f"letters, digits and '-' only. '_' separates the parts of a folder name."
+            )
+        if build.lower() in seen_builds:
+            raise ValueError(
+                f"variants: the build names {seen_builds[build.lower()]!r} and {build!r} "
+                f"differ only in case, and would share one folder on Windows."
+            )
+        seen_builds[build.lower()] = build
+        if not isinstance(choices, dict):
+            raise ValueError(
+                f"variants: build {build!r} must map variants to choices; got "
+                f"{choices!r}. Expected {_VARIANTS_SHAPE}."
+            )
+
+        normalised: Dict[str, Dict[str, str]] = {}
+        for variant, choice in choices.items():
+            where = f"build {build!r}"
+            name = _variant_name(variant, "variant", where)
+            if name in normalised:
+                raise ValueError(f"variants: {where}: the variant {variant!r} is given twice.")
+            where = f"build {build!r}, variant {variant!r}"
+            if isinstance(choice, str):
+                normalised[name] = {'all': _variant_name(choice, "option", where)}
+            elif isinstance(choice, dict):
+                normalised[name] = _expand_country_keys(choice, country_codes, where)
+            else:
+                raise ValueError(
+                    f"variants: {where}: the choice must be an option name or a "
+                    f"per-country dict; got {choice!r}. Expected {_VARIANTS_SHAPE}."
+                )
+        builds[build] = normalised
+    return builds
+
+
+def selected_builds(config: Dict[str, Any], selection: str | None = None) -> List[str]:
+    """
+    The build names to build or run: every build in config order, or the one named.
+
+    Matched case-insensitively, which is unambiguous because build names are
+    unique that way.
+
+    Raises:
+        ValueError: when `selection` names no build of this config.
+    """
+    builds = list(config.get('variants') or {'': {}})
+    if selection is None:
+        return builds
+    for build in builds:
+        if build.lower() == selection.lower():
+            return [build]
+    known = ", ".join("'' (no suffix)" if not b else repr(b) for b in builds)
+    raise ValueError(
+        f"--variant {selection!r} is not a build of this config. Its builds are: {known}."
+    )
+
+
+def _parse_forecast_branches(raw, energy_quantiles: dict, bb_horizon_weeks: int) -> Dict[str, Any]:
+    """
+    Validate forecast_branches and fill in every branch beside the central one.
+
+    The config states how long each branch carries its own data and how it ends:
+
+        {'f01': 'central',
+         'f02': {'length_days': 252, 'end': 'continue', 'blend_days': 28},
+         'f04': {'length_days': 5, 'end': 'cut'}}
+
+    ``'f01': 'central'`` is there for the reader of the config and is the only
+    value f01 takes. ``end`` is one of FORECAST_BRANCH_ENDS, and ``blend_days``
+    belongs to a continuing branch.
+
+    Returns:
+        {label: {'length_days', 'end', 'blend_days'}} for every label of
+        energy_quantiles except the central one, in that order.
+
+    Raises:
+        ValueError: on anything the GAMS templates could not honour.
+    """
+    raw = {} if raw is None else raw
+    if not isinstance(raw, dict):
+        raise ValueError(
+            f"forecast_branches must be a dict mapping f-labels to branch settings; "
+            f"got {type(raw).__name__}."
+        )
+    if not energy_quantiles:
+        if raw:
+            raise ValueError(
+                "forecast_branches must be empty (or omitted) when "
+                "energy_quantiles is empty (deterministic mode)."
+            )
+        return {}
+    if CENTRAL_FORECAST not in energy_quantiles:
+        raise ValueError(
+            f"energy_quantiles must include '{CENTRAL_FORECAST}': it is the central "
+            f"forecast in scheduleInit.gms and changes.inc."
+        )
+    unknown = sorted(set(raw) - set(energy_quantiles))
+    if unknown:
+        raise ValueError(
+            f"forecast_branches names {unknown}, which energy_quantiles does not have."
+        )
+
+    horizon_days = bb_horizon_weeks * 7
+    branches = {}
+    for label in energy_quantiles:
+        given = raw.get(label)
+        if label == CENTRAL_FORECAST:
+            if given not in (None, 'central'):
+                raise ValueError(
+                    f"forecast_branches['{CENTRAL_FORECAST}'] must be 'central': it always "
+                    f"reaches the horizon and takes no settings; got {given!r}."
+                )
+            continue
+        if given == 'central':
+            raise ValueError(
+                f"forecast_branches['{label}'] cannot be 'central': only "
+                f"'{CENTRAL_FORECAST}' can, because scheduleInit.gms and changes.inc "
+                f"treat '{CENTRAL_FORECAST}' as the central forecast."
+            )
+        if given is None:
+            given = {}
+        if not isinstance(given, dict):
+            raise ValueError(
+                f"forecast_branches['{label}'] must be a dict of branch settings; "
+                f"got {given!r}."
+            )
+        unknown = sorted(set(given) - set(_FORECAST_BRANCH_DEFAULT))
+        if unknown:
+            raise ValueError(
+                f"forecast_branches['{label}'] has unknown setting(s) {unknown}; "
+                f"known: {sorted(_FORECAST_BRANCH_DEFAULT)}."
+            )
+        # The default length gives way to a shorter horizon; a stated one does not.
+        default = {**_FORECAST_BRANCH_DEFAULT,
+                   'length_days': min(_FORECAST_BRANCH_DEFAULT['length_days'], horizon_days)}
+        branch = {**default, **given}
+
+        if branch['end'] not in FORECAST_BRANCH_ENDS:
+            raise ValueError(
+                f"forecast_branches['{label}']['end'] must be one of "
+                f"{sorted(FORECAST_BRANCH_ENDS)}; got {branch['end']!r}."
+            )
+        for key in ('length_days', 'blend_days'):
+            if isinstance(branch[key], bool) or not isinstance(branch[key], int):
+                raise ValueError(
+                    f"forecast_branches['{label}']['{key}'] must be a whole number "
+                    f"of days; got {branch[key]!r}."
+                )
+        # The first day of every solve is the realized one, so a branch needs a
+        # second day to hold anything of its own.
+        if not (2 <= branch['length_days'] <= horizon_days):
+            raise ValueError(
+                f"forecast_branches['{label}']['length_days'] must be between 2 and "
+                f"the horizon, {horizon_days} days (bb_horizon_weeks = "
+                f"{bb_horizon_weeks}); got {branch['length_days']}."
+            )
+        if branch['blend_days'] < 0:
+            raise ValueError(
+                f"forecast_branches['{label}']['blend_days'] must not be negative; "
+                f"got {branch['blend_days']}."
+            )
+        if branch['blend_days'] and branch['end'] != 'continue':
+            raise ValueError(
+                f"forecast_branches['{label}'] has blend_days but ends with "
+                f"'{branch['end']}': the blend into the central data belongs to "
+                f"'continue'."
+            )
+        branches[label] = branch
+    return branches
+
+
+def _validate_spec_energy_quantiles(specs: Dict[str, Any], energy_quantiles: dict) -> None:
+    """
+    Check every timeseries_specs entry's own energy_quantiles.
+
+    A spec may give some branches an energy quantile of its own, which replaces
+    the global energy_quantiles value for that series and no other.
+
+    Raises:
+        ValueError: if an entry still uses forecast_quantiles, or an override is
+                    not a dict, names a branch the global map does not have, or
+                    holds a value outside 0-1.
+    """
+    for name, entry in specs.items():
+        if 'forecast_quantiles' in entry:
+            raise ValueError(f"timeseries_specs entry '{name}': {_RENAMED_QUANTILES}")
+        override = entry.get('energy_quantiles')
+        if override is None:
+            continue
+        if not isinstance(override, dict):
+            raise ValueError(
+                f"timeseries_specs entry '{name}': energy_quantiles must be a dict "
+                f"mapping f-labels to energy quantiles; got {type(override).__name__}."
+            )
+        unknown = sorted(set(override) - set(energy_quantiles))
+        if unknown:
+            raise ValueError(
+                f"timeseries_specs entry '{name}': energy_quantiles names {unknown}, "
+                f"which the global energy_quantiles does not have."
+            )
+        for label, value in override.items():
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+                raise ValueError(
+                    f"timeseries_specs entry '{name}': energy_quantiles['{label}'] "
+                    f"must be between 0 and 1; got {value!r}."
+                )
+
+
+def _validate_spec_zone_folding(specs: Dict[str, Any]) -> None:
+    """
+    Check every timeseries_specs entry's zone_folding.
+
+    A spec may say that a model zone is made of several zones of its source
+    file: {'ITS0': ['ITCS', 'ITS1']} for a sum, or {'ITS0': {'ITCS': 5293,
+    'ITS1': 10327}} where the processor needs weights.
+
+    Raises:
+        ValueError: if an entry is not a dict of zone -> list of zone names or
+                    dict of zone name -> non-negative weight, or a zone names
+                    no source at all.
+    """
+    for name, entry in specs.items():
+        folding = entry.get('zone_folding')
+        if folding is None:
+            continue
+        where = f"timeseries_specs entry '{name}': zone_folding"
+        if not isinstance(folding, dict):
+            raise ValueError(
+                f"{where} must be a dict mapping a model zone to the source zones "
+                f"folded into it; got {type(folding).__name__}."
+            )
+        for zone, sources in folding.items():
+            if not isinstance(zone, str) or not zone.strip():
+                raise ValueError(f"{where} has the key {zone!r}, which is not a zone name.")
+            if isinstance(sources, dict):
+                names, weights = list(sources), list(sources.values())
+            elif isinstance(sources, (list, tuple)):
+                names, weights = list(sources), []
+            else:
+                raise ValueError(
+                    f"{where}['{zone}'] must be a list of source zones or a dict of "
+                    f"source zone -> weight; got {type(sources).__name__}."
+                )
+            if not names:
+                raise ValueError(f"{where}['{zone}'] names no source zone.")
+            bad_names = [n for n in names if not isinstance(n, str) or not n.strip()]
+            if bad_names:
+                raise ValueError(f"{where}['{zone}'] has source(s) {bad_names} that are "
+                                 f"not zone names.")
+            bad_weights = [w for w in weights
+                           if isinstance(w, bool) or not isinstance(w, (int, float)) or w < 0]
+            if bad_weights:
+                raise ValueError(f"{where}['{zone}'] has weight(s) {bad_weights}; a weight "
+                                 f"is a number, zero or above.")
+            if weights and not any(w > 0 for w in weights):
+                raise ValueError(f"{where}['{zone}'] has no weight above zero.")
+
+
+#: The processors that read a spec's zone_factors. On any other spec the key
+#: would be passed over in silence, so it is refused there.
+_ZONE_FACTOR_PROCESSORS = ('hydro_inflow_PECD42',)
+
+
+def _validate_spec_zone_factors(specs: Dict[str, Any]) -> None:
+    """
+    Check every timeseries_specs entry's zone_factors.
+
+    A spec may scale what its source files hold for a zone by one factor:
+    {'NOS1': 0.746, 'NOS3': 1.380}. Only the processors of
+    _ZONE_FACTOR_PROCESSORS read it.
+
+    Raises:
+        ValueError: if the entry's processor does not read zone_factors, or the
+                    entry is not a dict of zone name -> positive number.
+    """
+    for name, entry in specs.items():
+        factors = entry.get('zone_factors')
+        if factors is None:
+            continue
+        where = f"timeseries_specs entry '{name}': zone_factors"
+        if entry.get('processor_name') not in _ZONE_FACTOR_PROCESSORS:
+            raise ValueError(
+                f"{where} is read only by {', '.join(_ZONE_FACTOR_PROCESSORS)}; "
+                f"'{entry.get('processor_name')}' would pass it over."
+            )
+        if not isinstance(factors, dict):
+            raise ValueError(
+                f"{where} must be a dict mapping a zone of the source files to a "
+                f"factor; got {type(factors).__name__}."
+            )
+        for zone, factor in factors.items():
+            if not isinstance(zone, str) or not zone.strip():
+                raise ValueError(f"{where} has the key {zone!r}, which is not a zone name.")
+            if (isinstance(factor, bool) or not isinstance(factor, (int, float))
+                    or not math.isfinite(factor) or factor <= 0):
+                raise ValueError(f"{where}['{zone}'] is {factor!r}; a factor is a number "
+                                 f"above zero.")
+
+
+def spec_energy_quantiles(config: Dict[str, Any], spec: Dict[str, Any]) -> Dict[str, float]:
+    """The energy quantile of every forecast branch for one timeseries spec.
+
+    The global energy_quantiles, with the spec's own values in place of them
+    where it has any. Labels keep the global order.
+    """
+    return {**config["energy_quantiles"], **(spec.get("energy_quantiles") or {})}
+
+
+def branch_energy_days(config: Dict[str, Any]) -> Dict[str, int]:
+    """Per branch beside the central one, the days its energy is measured over.
+
+    A branch's energy quantile describes the energy it carries over its own
+    length, so that is its forecast_branches length_days. The central branch is
+    not named: it reaches the horizon and is measured over the whole window.
+    """
+    return {label: branch["length_days"]
+            for label, branch in config.get("forecast_branches", {}).items()}
 
 
 def _validate_timeseries_specs(specs: Any) -> Dict[str, Any]:
@@ -176,19 +696,83 @@ def load_config(config_file: Path) -> Dict[str, Any]:
     bb_timeseries_start = _parse_bb_timeseries_start(bb_ts_start_raw)
 
     # Parse optional bb_timeseries_length (default: 365)
+    # Accepts a plain integer or a simple arithmetic expression (e.g. "365*5").
     bb_ts_length_raw = inputdata.get('bb_timeseries_length', '365')
     try:
-        bb_timeseries_length = int(bb_ts_length_raw)
-    except ValueError:
+        bb_timeseries_length = _safe_eval_int(bb_ts_length_raw)
+    except (ValueError, SyntaxError):
         raise ValueError(
-            f"bb_timeseries_length must be a positive integer; got '{bb_ts_length_raw}'."
+            f"bb_timeseries_length must be a positive integer or simple "
+            f"arithmetic expression (e.g. 365*5); got '{bb_ts_length_raw}'."
         )
     if not (1 <= bb_timeseries_length <= 365*35+9):
         raise ValueError(
-            f"bb_timeseries_length must be between 1 and 365*35+9 = 12784"
-             "(1982-2016 has 26 regular years, 9 leap years); "
-             "got {bb_timeseries_length}."
+            f"bb_timeseries_length must be between 1 and 365*35+9 = 12784 "
+            f"(1982-2016 has 26 regular years, 9 leap years); "
+            f"got {bb_timeseries_length}."
         )
+
+    # Parse optional bb_horizon_weeks (default: 52). Whole weeks, because the last
+    # interval block in scheduleInit.gms steps a week at a time from week 2.
+    bb_horizon_raw = inputdata.get('bb_horizon_weeks', '52')
+    try:
+        bb_horizon_weeks = _safe_eval_int(bb_horizon_raw)
+    except (ValueError, SyntaxError):
+        raise ValueError(
+            f"bb_horizon_weeks must be a whole number of weeks or a simple "
+            f"arithmetic expression (e.g. 52+18); got '{bb_horizon_raw}'."
+        )
+    if not (3 <= bb_horizon_weeks <= 156):
+        raise ValueError(
+            f"bb_horizon_weeks must be between 3 and 156 weeks: below 3 the weekly "
+            f"steps have no room after the first two weeks, and 156 is three years; "
+            f"got {bb_horizon_weeks}."
+        )
+
+    # Parse optional bb_t_jump (default: 24): the hours a solve realizes before the
+    # next one, Backbone's t_jump. Whole days up to a week, so that scheduleInit.gms
+    # can lay its steps out from it: a day a solve as always, or a week a solve, which
+    # puts a step edge on every week from a solve's start.
+    bb_t_jump_raw = inputdata.get('bb_t_jump', '24')
+    try:
+        bb_t_jump = _safe_eval_int(bb_t_jump_raw)
+    except (ValueError, SyntaxError):
+        raise ValueError(
+            f"bb_t_jump must be a whole number of hours or a simple arithmetic "
+            f"expression (e.g. 24*7); got '{bb_t_jump_raw}'."
+        )
+    if bb_t_jump not in range(24, 24 * 7 + 1, 24):
+        raise ValueError(
+            f"bb_t_jump must be whole days from 24 to 168 hours (a day to a week a "
+            f"solve); got {bb_t_jump}."
+        )
+    weeks_needed = schedule_weeks_before_weekly_steps(bb_t_jump) + 1
+    if bb_horizon_weeks < weeks_needed:
+        raise ValueError(
+            f"bb_horizon_weeks = {bb_horizon_weeks} is too short for bb_t_jump = "
+            f"{bb_t_jump}: a solve's finer steps then reach week "
+            f"{weeks_needed - 1}, and the weekly steps need at least one week after "
+            f"them. Use {weeks_needed} or more."
+        )
+
+    # Parse optional bb_penalty (default: unset, Backbone's own 1e4): the base penalty
+    # of the dummies, Backbone's --penalty, written into changes.inc. Every penalty a
+    # node, unit or user constraint does not set for itself follows it.
+    bb_penalty_raw = inputdata.get('bb_penalty')
+    bb_penalty = None
+    if bb_penalty_raw is not None and str(bb_penalty_raw).strip():
+        try:
+            bb_penalty = float(bb_penalty_raw)
+        except ValueError:
+            raise ValueError(
+                f"bb_penalty must be a number, EUR per unit of the broken constraint; "
+                f"got '{bb_penalty_raw}'."
+            )
+        if not (bb_penalty > 0 and math.isfinite(bb_penalty)):
+            raise ValueError(
+                f"bb_penalty must be above zero: Backbone reads 0 as no penalty, and "
+                f"every dummy would then be free; got {bb_penalty_raw}."
+            )
 
     # Validate that at least one climate year fits within the data range
     mm, dd = int(bb_timeseries_start[:2]), int(bb_timeseries_start[3:])
@@ -208,36 +792,53 @@ def load_config(config_file: Path) -> Dict[str, Any]:
             f"Reduce bb_timeseries_length or extend the climate_data range."
         )
 
-    # Parse optional forecast_quantiles (default: {'f01': 0.5, 'f02': 0.1, 'f03': 0.9})
-    forecast_quantiles_raw = inputdata.get('forecast_quantiles')
-    if forecast_quantiles_raw is not None:
-        forecast_quantiles = ast.literal_eval(forecast_quantiles_raw)
-        if not isinstance(forecast_quantiles, dict):
+    # Parse optional energy_quantiles (default: {'f01': 0.5, 'f02': 0.1, 'f03': 0.9})
+    if inputdata.get('forecast_quantiles') is not None:
+        raise ValueError(_RENAMED_QUANTILES)
+    energy_quantiles_raw = inputdata.get('energy_quantiles')
+    if energy_quantiles_raw is not None:
+        energy_quantiles = ast.literal_eval(energy_quantiles_raw)
+        if not isinstance(energy_quantiles, dict):
             raise ValueError(
-                f"forecast_quantiles must be a dict mapping f-labels to probability quantiles; "
-                f"got {type(forecast_quantiles).__name__}."
+                f"energy_quantiles must be a dict mapping f-labels to energy quantiles; "
+                f"got {type(energy_quantiles).__name__}."
             )
-        if "f00" in forecast_quantiles:
+        if "f00" in energy_quantiles:
             raise ValueError(
-                "forecast_quantiles contains 'f00', which is reserved for realized weather. "
-                "Use f01, f02, … for forecast branches."
+                "energy_quantiles contains 'f00', which is reserved for realized weather. "
+                "Use f01, f02, ... for forecast branches."
             )
+        for label, value in energy_quantiles.items():
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+                raise ValueError(
+                    f"energy_quantiles['{label}'] must be between 0 and 1; got {value!r}."
+                )
     else:
-        forecast_quantiles = _FORECAST_QUANTILES_DEFAULT
+        energy_quantiles = _ENERGY_QUANTILES_DEFAULT
 
     # Parse optional forecast_weights (default: equal weights, or established defaults for the standard 3-forecast setup)
     forecast_weights_raw = inputdata.get('forecast_weights')
-    if forecast_weights_raw is not None:
+    if not energy_quantiles:
+        # Deterministic mode: realized weather (f00) only, no forecast branches.
+        if forecast_weights_raw is not None:
+            forecast_weights_parsed = ast.literal_eval(forecast_weights_raw)
+            if forecast_weights_parsed:
+                raise ValueError(
+                    "forecast_weights must be empty (or omitted) when "
+                    "energy_quantiles is empty (deterministic mode)."
+                )
+        forecast_weights = {}
+    elif forecast_weights_raw is not None:
         forecast_weights = ast.literal_eval(forecast_weights_raw)
         if not isinstance(forecast_weights, dict):
             raise ValueError(
                 f"forecast_weights must be a dict mapping f-labels to probability weights; "
                 f"got {type(forecast_weights).__name__}."
             )
-        if set(forecast_weights.keys()) != set(forecast_quantiles.keys()):
+        if set(forecast_weights.keys()) != set(energy_quantiles.keys()):
             raise ValueError(
                 f"forecast_weights keys {sorted(forecast_weights)} must match "
-                f"forecast_quantiles keys {sorted(forecast_quantiles)}."
+                f"energy_quantiles keys {sorted(energy_quantiles)}."
             )
         total = sum(forecast_weights.values())
         if abs(total - 1.0) > 1e-9:
@@ -245,11 +846,40 @@ def load_config(config_file: Path) -> Dict[str, Any]:
                 f"forecast_weights values must sum to 1.0; got {total}."
             )
     else:
-        if set(forecast_quantiles.keys()) == set(_FORECAST_WEIGHTS_DEFAULT.keys()):
+        if set(energy_quantiles.keys()) == set(_FORECAST_WEIGHTS_DEFAULT.keys()):
             forecast_weights = _FORECAST_WEIGHTS_DEFAULT
         else:
-            n = len(forecast_quantiles)
-            forecast_weights = {label: 1.0 / n for label in forecast_quantiles}
+            n = len(energy_quantiles)
+            forecast_weights = {label: 1.0 / n for label in energy_quantiles}
+
+    # Parse optional forecast_branches (default: every branch 149 days, then cut)
+    forecast_branches_raw = inputdata.get('forecast_branches')
+    forecast_branches = _parse_forecast_branches(
+        None if forecast_branches_raw is None else ast.literal_eval(forecast_branches_raw),
+        energy_quantiles,
+        bb_horizon_weeks,
+    )
+
+    timeseries_specs = _validate_timeseries_specs(
+        ast.literal_eval(inputdata.get('timeseries_specs', '{}'))
+    )
+    _validate_spec_energy_quantiles(timeseries_specs, energy_quantiles)
+    _validate_spec_zone_folding(timeseries_specs)
+    _validate_spec_zone_factors(timeseries_specs)
+
+    # Named builds. Refused even when empty: every shipped config wrote
+    # scenario_alternatives = [], and a stale config is told where it went.
+    replaced = [k for k in ('scenario_alternatives', 'scenario_alternatives2',
+                            'scenario_alternatives3', 'scenario_alternatives4')
+                if inputdata.get(k) is not None]
+    if replaced:
+        raise ValueError(f"Config key(s) {replaced}: {_REPLACED_ALTERNATIVES}")
+    variants_raw = inputdata.get('variants')
+    variants = (
+        {'': {}} if variants_raw is None
+        else parse_variants(ast.literal_eval(variants_raw),
+                            ast.literal_eval(inputdata.get('country_codes')))
+    )
 
     # Build the config dictionary manually
     # Insert correctly shaped default values in case of missing keys
@@ -262,10 +892,7 @@ def load_config(config_file: Path) -> Dict[str, Any]:
         # Scenario settings
         'scenarios': ast.literal_eval(inputdata.get('scenarios')),
         'scenario_years': ast.literal_eval(inputdata.get('scenario_years')),
-        'scenario_alternatives': ast.literal_eval(inputdata.get('scenario_alternatives', '[""]')),
-        'scenario_alternatives2': ast.literal_eval(inputdata.get('scenario_alternatives2', '[""]')),
-        'scenario_alternatives3': ast.literal_eval(inputdata.get('scenario_alternatives3', '[""]')),
-        'scenario_alternatives4': ast.literal_eval(inputdata.get('scenario_alternatives4', '[""]')),
+        'variants': variants,
 
         # Climate years
         'climate_data': inputdata.get('climate_data').strip(),
@@ -275,6 +902,12 @@ def load_config(config_file: Path) -> Dict[str, Any]:
         # Timeseries window
         'bb_timeseries_start': bb_timeseries_start,
         'bb_timeseries_length': bb_timeseries_length,
+
+        # Backbone schedule horizon, and the hours each solve realizes
+        'bb_horizon_weeks': bb_horizon_weeks,
+        'bb_t_jump': bb_t_jump,
+        # The dummies' base penalty, or None for Backbone's own
+        'bb_penalty': bb_penalty,
 
         # Topology
         'country_codes': ast.literal_eval(inputdata.get('country_codes')),
@@ -290,18 +923,12 @@ def load_config(config_file: Path) -> Dict[str, Any]:
         'unitdata_files': ast.literal_eval(inputdata.get('unitdata_files', '[]')),
         'userconstraintdata_files': ast.literal_eval(inputdata.get('userconstraintdata_files', '[]')),
 
-        # Timeseries forecast quantiles, weights and specs
-        'forecast_quantiles': forecast_quantiles,
+        # Forecast branches: energy quantiles, weights, branch shapes; and specs
+        'energy_quantiles': energy_quantiles,
         'forecast_weights': forecast_weights,
-        'timeseries_specs': _validate_timeseries_specs(
-            ast.literal_eval(inputdata.get('timeseries_specs', '{}'))
-        )
+        'forecast_branches': forecast_branches,
+        'timeseries_specs': timeseries_specs,
     }
-
-    # If user has given scenario_alternatives* = [], replace the value with [""]
-    for key in ('scenario_alternatives', 'scenario_alternatives2', 'scenario_alternatives3', 'scenario_alternatives4'):
-        if not config[key]:
-            config[key] = [""]
 
     # Deprecation check: fueldata_files and storagedata_files were merged into nodedata_files.
     # Raise early so the user sees a clear message before any pipeline work begins.
@@ -315,3 +942,63 @@ def load_config(config_file: Path) -> Dict[str, Any]:
         )
 
     return config
+
+
+def build_name(scenario: str, year: Any, variant: str = "") -> str:
+    """
+    One build's name: scenario, year and the build name, without the folder prefix.
+
+    Joined with underscores and with spaces removed from each part, so a scenario
+    'National Trends' becomes NationalTrends_2030, and the build 'ev-timeseries'
+    adds _ev-timeseries. The build '' adds nothing.
+    """
+    parts = [scenario, str(year)] + ([variant] if variant else [])
+    return "_".join(part.replace(" ", "") for part in parts)
+
+
+def output_folder_name(
+    output_folder_prefix: str,
+    scenario: str,
+    year: Any,
+    variant: str = "",
+) -> str:
+    """
+    Name the folder one (scenario, year, build) combination builds into.
+
+    The rule is prefix, then build_name: input_tyndp2026_NationalTrends2026_2030
+    for the build '' of config_NT2026.ini, and
+    input_tyndp2026_NationalTrends2026_2030_ev-timeseries for the build
+    'ev-timeseries'.
+
+    This is the single statement of that rule. `build_input_data.py` uses it to
+    decide where to write, and `run_model.py` uses it to say which config and build
+    wrote a folder, so the two cannot disagree about a name.
+    """
+    return "_".join([output_folder_prefix.replace(" ", ""),
+                     build_name(scenario, year, variant)])
+
+
+def scenario_tags(scenario: str, year: Any, variant: str = "") -> List[str]:
+    """
+    The add_scen_tags row: scenario, year, build name and the build's own name.
+
+    Spine Toolbox workflows read this row by cell position, so the order is an
+    interface: (0, 0) and (0, 1) stay scenario and year, (0, 2) is the build
+    name ('' for the unsuffixed build), and (0, 3) names this build uniquely.
+    """
+    return [scenario, str(year), variant, build_name(scenario, year, variant)]
+
+
+def config_output_folder_names(config: Dict[str, Any]) -> List[str]:
+    """
+    Every folder name a build of this config writes, in the order it writes them.
+
+    Scenarios, then years, then the builds of `variants` in the order written,
+    which is the loop `build_input_data.py` runs.
+    """
+    return [
+        output_folder_name(config['output_folder_prefix'], scenario, year, build)
+        for scenario, year, build in product(
+            config['scenarios'], config['scenario_years'], selected_builds(config)
+        )
+    ]

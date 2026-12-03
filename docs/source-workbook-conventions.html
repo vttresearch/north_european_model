@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Source workbook conventions · North European model docs</title>
+<!-- Edited by hand: the reference page for whoever writes or changes a source workbook in
+     src_files/data_files/. The page holds what a person reads; the code holds the rest, and
+     "Where it is defined" is the way into it. "Quick reference" is the index, one line a case,
+     each row linked to its rule; a row's data-msg names a message the page quotes, and its data-k
+     may carry words of a message the page does not. A rule section carries only what its row
+     cannot: the reason, the trap, the example. "What a build says" quotes only the messages that
+     need more than their own words; the others state their cause and remedy and stay in the code.
+     Sections with data-cited are linked or quoted from the files named: keep the id, and keep the
+     title word for word. Rules and quoted messages were checked against src/source_data/,
+     src/source_workbook_shape.py, src/utils.py and src/bb_excel/: check a change against them
+     again, and keep each data-match fragment occurring in its message as the code prints it.
+     Examples name src_files/config_NT2026.ini and its workbooks; the drawn sheet's values are
+     made up. Shared looks and behaviour, and the list of pages: assets/docs.css and
+     assets/docs.js. -->
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-toc-depth="3">
+<header class="bar"><a class="brand" href="index.html">North European model <small>docs</small></a>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+<button class="theme" id="theme" type="button">Theme</button></header>
+<div class="layout">
+<aside class="side" id="side"><div class="search"><input id="q" type="search" placeholder="Search this page and the page list" aria-label="Search this page and the page list" autocomplete="off"><div class="qc" id="qc"></div></div>
+<nav class="nav" id="nav" aria-label="Pages"></nav></aside>
+<main id="main">
+<header class="page-head"><p class="crumb" id="crumb"><a href="index.html">Docs</a></p>
+<h1>Source workbook conventions</h1>
+<p class="lede">The Excel files in <code>src_files/data_files/</code> say what the model contains: which countries, nodes and units, and every number attached to them. This page is the rules for writing them, and what the builder makes of what you write. <code>inputData.xlsx</code> is not one of them; the builder writes that one.</p></header>
+
+<section id="abstract" class="abstract">
+<div class="anatomy">
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 636 256" style="--min:520px; --max:760px" role="img" aria-label="A unit data sheet. Tabs at the bottom: unitdata and unitdata_hydro are read, check capacity is never opened. Row 1 is the header: Country, unittype, Scenario and Year say which thing; capacity and vomCosts are numbers; method is an instruction. A column headed ## check and a column with no header past the table are not read. Row 2 holds ## Gas and is not read. Rows 3 to 5 are data, with all as scenario and 1 as year. Row 6 is empty and ends the sheet; row 7 below it, ## total, is not read.">
+<path class="dg-l" d="M24 28 V24 H280 V28"/>
+<text class="dg-h" x="114" y="17">WHICH THING</text>
+<g class="dg-badge"><circle cx="100" cy="13" r="9"/><text x="100" y="16.5">3</text></g>
+<path class="dg-l" d="M280 28 V24 H416 V28"/>
+<text class="dg-h" x="322" y="17">NUMBERS</text>
+<g class="dg-badge"><circle cx="308" cy="13" r="9"/><text x="308" y="16.5">4</text></g>
+<g class="dg-badge"><circle cx="445" cy="13" r="9"/><text x="445" y="16.5">5</text></g>
+<g class="dg-badge"><circle cx="509" cy="13" r="9"/><text x="509" y="16.5">7</text></g>
+<g class="dg-badge"><circle cx="572" cy="13" r="9"/><text x="572" y="16.5">9</text></g>
+<text class="dg-a dg-mid" x="53" y="42">A</text>
+<text class="dg-a dg-mid" x="129" y="42">B</text>
+<text class="dg-a dg-mid" x="208" y="42">C</text>
+<text class="dg-a dg-mid" x="260" y="42">D</text>
+<text class="dg-a dg-mid" x="315" y="42">E</text>
+<text class="dg-a dg-mid" x="383" y="42">F</text>
+<text class="dg-a dg-mid" x="445" y="42">G</text>
+<text class="dg-a dg-mid" x="509" y="42">H</text>
+<text class="dg-a dg-mid" x="572" y="42">I</text>
+<text class="dg-a dg-mid" x="12" y="61">1</text>
+<text class="dg-a dg-mid" x="12" y="83">2</text>
+<text class="dg-a dg-mid" x="12" y="105">3</text>
+<text class="dg-a dg-mid" x="12" y="127">4</text>
+<text class="dg-a dg-mid" x="12" y="149">5</text>
+<text class="dg-a dg-mid" x="12" y="171">6</text>
+<text class="dg-a dg-mid" x="12" y="193">7</text>
+<rect class="dg-store" x="24" y="46" width="58" height="22"/>
+<text class="dg-mb" x="29" y="61">Country</text>
+<rect class="dg-store" x="82" y="46" width="94" height="22"/>
+<text class="dg-mb" x="87" y="61">unittype</text>
+<rect class="dg-store" x="176" y="46" width="64" height="22"/>
+<text class="dg-mb" x="181" y="61">Scenario</text>
+<rect class="dg-store" x="240" y="46" width="40" height="22"/>
+<text class="dg-mb" x="245" y="61">Year</text>
+<rect class="dg-store" x="280" y="46" width="70" height="22"/>
+<text class="dg-mb" x="285" y="61">capacity</text>
+<rect class="dg-store" x="350" y="46" width="66" height="22"/>
+<text class="dg-mb" x="355" y="61">vomCosts</text>
+<rect class="dg-store" x="416" y="46" width="58" height="22"/>
+<text class="dg-mb" x="421" y="61">method</text>
+<rect class="dg-ext" x="474" y="46" width="70" height="22"/>
+<text class="dg-a" x="479" y="61">## check</text>
+<rect class="dg-ext" x="544" y="46" width="56" height="22"/>
+<rect class="dg-ext" x="24" y="68" width="58" height="22"/>
+<text class="dg-a" x="29" y="83">## Gas</text>
+<rect class="dg-ext" x="82" y="68" width="94" height="22"/>
+<rect class="dg-ext" x="176" y="68" width="64" height="22"/>
+<rect class="dg-ext" x="240" y="68" width="40" height="22"/>
+<rect class="dg-ext" x="280" y="68" width="70" height="22"/>
+<rect class="dg-ext" x="350" y="68" width="66" height="22"/>
+<rect class="dg-ext" x="416" y="68" width="58" height="22"/>
+<rect class="dg-ext" x="474" y="68" width="70" height="22"/>
+<rect class="dg-ext" x="544" y="68" width="56" height="22"/>
+<rect class="dg-cell" x="24" y="90" width="58" height="22"/>
+<text class="dg-m" x="29" y="105">AT00</text>
+<rect class="dg-cell" x="82" y="90" width="94" height="22"/>
+<text class="dg-m" x="87" y="105">gasCCGTOld1</text>
+<rect class="dg-cell-hi" x="176" y="90" width="64" height="22"/>
+<text class="dg-m" x="181" y="105">all</text>
+<rect class="dg-cell-hi" x="240" y="90" width="40" height="22"/>
+<text class="dg-m" x="245" y="105">1</text>
+<rect class="dg-cell" x="280" y="90" width="70" height="22"/>
+<text class="dg-m" x="285" y="105">340</text>
+<rect class="dg-cell" x="350" y="90" width="66" height="22"/>
+<text class="dg-m" x="355" y="105">1.73</text>
+<rect class="dg-cell" x="416" y="90" width="58" height="22"/>
+<rect class="dg-ext" x="474" y="90" width="70" height="22"/>
+<text class="dg-a" x="479" y="105">ok</text>
+<rect class="dg-ext" x="544" y="90" width="56" height="22"/>
+<text class="dg-a" x="549" y="105">2.1</text>
+<rect class="dg-cell" x="24" y="112" width="58" height="22"/>
+<text class="dg-m" x="29" y="127">AT00</text>
+<rect class="dg-cell" x="82" y="112" width="94" height="22"/>
+<text class="dg-m" x="87" y="127">gasOCGTnew</text>
+<rect class="dg-cell-hi" x="176" y="112" width="64" height="22"/>
+<text class="dg-m" x="181" y="127">all</text>
+<rect class="dg-cell-hi" x="240" y="112" width="40" height="22"/>
+<text class="dg-m" x="245" y="127">1</text>
+<rect class="dg-cell" x="280" y="112" width="70" height="22"/>
+<text class="dg-m" x="285" y="127">50</text>
+<rect class="dg-cell" x="350" y="112" width="66" height="22"/>
+<text class="dg-m" x="355" y="127">1.73</text>
+<rect class="dg-cell" x="416" y="112" width="58" height="22"/>
+<rect class="dg-ext" x="474" y="112" width="70" height="22"/>
+<text class="dg-a" x="479" y="127">ok</text>
+<rect class="dg-ext" x="544" y="112" width="56" height="22"/>
+<rect class="dg-cell" x="24" y="134" width="58" height="22"/>
+<text class="dg-m" x="29" y="149">FI00</text>
+<rect class="dg-cell" x="82" y="134" width="94" height="22"/>
+<text class="dg-m" x="87" y="149">gasOCGTnew</text>
+<rect class="dg-cell-hi" x="176" y="134" width="64" height="22"/>
+<text class="dg-m" x="181" y="149">all</text>
+<rect class="dg-cell-hi" x="240" y="134" width="40" height="22"/>
+<text class="dg-m" x="245" y="149">1</text>
+<rect class="dg-cell" x="280" y="134" width="70" height="22"/>
+<rect class="dg-cell" x="350" y="134" width="66" height="22"/>
+<rect class="dg-cell" x="416" y="134" width="58" height="22"/>
+<text class="dg-m" x="421" y="149">remove</text>
+<rect class="dg-ext" x="474" y="134" width="70" height="22"/>
+<text class="dg-a" x="479" y="149">?</text>
+<rect class="dg-ext" x="544" y="134" width="56" height="22"/>
+<rect class="dg-cell" x="24" y="156" width="58" height="22"/>
+<rect class="dg-cell" x="82" y="156" width="94" height="22"/>
+<rect class="dg-cell" x="176" y="156" width="64" height="22"/>
+<rect class="dg-cell" x="240" y="156" width="40" height="22"/>
+<rect class="dg-cell" x="280" y="156" width="70" height="22"/>
+<rect class="dg-cell" x="350" y="156" width="66" height="22"/>
+<rect class="dg-cell" x="416" y="156" width="58" height="22"/>
+<rect class="dg-ext" x="474" y="156" width="70" height="22"/>
+<rect class="dg-ext" x="544" y="156" width="56" height="22"/>
+<line class="dg-floor" x1="24" y1="156" x2="474" y2="156"/>
+<text class="dg-a-hi" x="88" y="171">the first empty row: the sheet ends here</text>
+<rect class="dg-ext" x="24" y="178" width="58" height="22"/>
+<text class="dg-a" x="29" y="193">## total</text>
+<rect class="dg-ext" x="82" y="178" width="94" height="22"/>
+<rect class="dg-ext" x="176" y="178" width="64" height="22"/>
+<rect class="dg-ext" x="240" y="178" width="40" height="22"/>
+<rect class="dg-ext" x="280" y="178" width="70" height="22"/>
+<text class="dg-a" x="285" y="193">390</text>
+<rect class="dg-ext" x="350" y="178" width="66" height="22"/>
+<rect class="dg-ext" x="416" y="178" width="58" height="22"/>
+<rect class="dg-ext" x="474" y="178" width="70" height="22"/>
+<rect class="dg-ext" x="544" y="178" width="56" height="22"/>
+<g class="dg-badge"><circle cx="620" cy="57" r="9"/><text x="620" y="60.5">2</text></g>
+<g class="dg-badge"><circle cx="620" cy="79" r="9"/><text x="620" y="82.5">6</text></g>
+<g class="dg-badge"><circle cx="620" cy="167" r="9"/><text x="620" y="170.5">8</text></g>
+<path class="dg-leader" d="M600 57 H610"/>
+<path class="dg-leader" d="M600 79 H610"/>
+<path class="dg-leader" d="M600 167 H610"/>
+<path class="dg-hi" d="M24 212 H98 V228 Q98 234 92 234 H30 Q24 234 24 228 Z"/>
+<text class="dg-m dg-mid" x="61" y="227">unitdata</text>
+<text class="dg-a-hi dg-mid" x="61" y="250">read</text>
+<path class="dg-hi" d="M100 212 H212 V228 Q212 234 206 234 H106 Q100 234 100 228 Z"/>
+<text class="dg-m dg-mid" x="156" y="227">unitdata_hydro</text>
+<text class="dg-a-hi dg-mid" x="156" y="250">read</text>
+<path class="dg-box" d="M214 212 H324 V228 Q324 234 318 234 H220 Q214 234 214 228 Z"/>
+<text class="dg-m dg-mid" x="269" y="227">check capacity</text>
+<text class="dg-a dg-mid" x="269" y="250">never opened</text>
+<g class="dg-badge"><circle cx="340" cy="223" r="9"/><text x="340" y="226.5">1</text></g>
+<text class="dg-a" x="356" y="227">tabs, read left to right</text>
+</svg></div>
+<figcaption>A unit data sheet, drawn; the values are made up. Dashed: what the builder never reads. Highlighted: the catch-alls. When several rows describe the same thing, <a href="#which-order-is-later">the later one wins</a>: file order in the config, then tab order, then row order, where the copies of a <code>country = all</code> row count as the last rows of their sheet.</figcaption></figure>
+<ol class="key">
+<li><a href="#which-sheets-are-read">A sheet is read when its name starts with a data type</a>, here <code>unitdata</code>. <code>check capacity</code> is never opened.</li>
+<li><a href="#where-a-sheet-ends">Row 1 is the header</a>, in any case. A blank row above it, and the sheet is skipped.</li>
+<li><a href="#rows-that-apply-to-everything">Which thing the row is about.</a> <code>all</code> and <code>1</code>: every scenario, every year. A blank: none.</li>
+<li><a href="#connection-suffixes">Numbers, under Backbone's parameter names.</a> <code>capacity</code> means <code>capacity_output1</code>.</li>
+<li><a href="#the-methods"><code>method</code></a>: what the row does to an earlier row for the same thing. Empty is <code>replace</code>.</li>
+<li><a href="#marking-what-is-not-input-"><code>##</code> opening a cell</a> makes the row yours, not the model's.</li>
+<li><a href="#marking-what-is-not-input-"><code>##</code> opening a header</a> makes the column yours. Neither is checked.</li>
+<li><a href="#where-a-sheet-ends">The first empty row ends the sheet.</a> It is not a spacer.</li>
+<li><a href="#where-a-sheet-ends">Past the last header</a> is scratch space, ignored in silence.</li>
+</ol>
+<div class="after"><div class="callout trap"><p><strong>What no build can see.</strong> A renamed name that a formula looks up (<a href="#renaming-a-value-a-formula-depends-on">it returns 0, quietly</a>); a <code>-</code> or a word in a column headed <code>…_output1</code> (<a href="#a-word-in-an-output1-column">it can empty that column on every other sheet</a>); a typo in <code>unit_name_prefix</code> (<a href="#a-mistyped-suffix-makes-a-new-node">a new unit, not an edit</a>); a grid written on a <code>unitdata</code> sheet (<a href="#where-a-grid-or-a-node-comes-from">replaced by the unittype's</a>). The rest are marked <em>silent</em> in the quick reference.</p></div></div>
+</div>
+</section>
+
+<section id="quick-reference"><h2>Quick reference</h2>
+<div class="lookup" data-noun="rules">
+<div class="tools">
+<input type="search" id="find" placeholder="What you wrote, or words from a build message" aria-label="Filter the rules, or paste words from a build message" autocomplete="off">
+<span class="count" aria-live="polite"></span>
+<div class="chips" role="group" aria-label="Show one topic"></div>
+</div>
+<div class="found" hidden></div>
+<div class="tw"><table class="lk">
+<thead><tr><th>You write</th><th>The builder</th><th>Build says</th><th>Rule</th></tr></thead>
+
+<tbody data-topic="sheet" data-label="Sheets">
+<tr class="tg"><th colspan="4">Sheets and where they end</th></tr>
+<tr data-k="tab worksheet name prefix"><td><code>unitdata_hydro</code>, a sheet of a workbook in <code>unitdata_files</code></td><td>reads it as unit data, in tab order</td><td><span class="lv" data-level="none">—</span></td><td><a href="#which-sheets-are-read">Which sheets are read</a></td></tr>
+<tr data-k="scratch tab notes sheet"><td><code>check capacity</code>, a sheet named for no data type</td><td>never opens it</td><td><span class="lv" data-level="none">—</span></td><td><a href="#which-sheets-are-read">Which sheets are read</a></td></tr>
+<tr data-k="unlisted file config"><td>a workbook in <code>src_files/data_files/</code> that no <code>*_files</code> list names</td><td>never opens it, and checks nothing in it</td><td><span class="lv" data-level="none">—</span></td><td><a href="#which-sheets-are-read">Which sheets are read</a></td></tr>
+<tr data-k="blank spacer separator ends the table"><td>a fully empty row, with rows below it</td><td>stops reading the sheet there</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#where-a-sheet-ends">Where a sheet ends</a></td></tr>
+<tr data-k="blank first no column has a header"><td>a blank row above the header</td><td>skips the whole sheet</td><td><span class="lv" data-level="error">error</span></td><td><a href="#where-a-sheet-ends">Where a sheet ends</a></td></tr>
+<tr data-k="unnamed blank scratch"><td>a column with no header, past the last named one</td><td>ignores it</td><td><span class="lv" data-level="none">—</span></td><td><a href="#where-a-sheet-ends">Where a sheet ends</a></td></tr>
+<tr data-k="unnamed blank deleted without a header sit inside"><td>a column with no header, between named ones</td><td>drops its values</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#where-a-sheet-ends">Where a sheet ends</a></td></tr>
+<tr data-k="no node names can be built without unit link ends mark the sheet"><td>a <code>nodedata</code> sheet with no <code>grid</code> column, a <code>unitdata</code> sheet with no <code>unittype</code></td><td>drops every row of the sheet</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#the-sheets-shape">Which sheets are read</a></td></tr>
+</tbody>
+
+<tbody data-topic="mark" data-label="##">
+<tr class="tg"><th colspan="4">Marking with ##</th></tr>
+<tr data-k="comment hash heading section"><td><code>##</code> opening any cell of a row</td><td>ignores the whole row, before any check</td><td><span class="lv" data-level="none">—</span></td><td><a href="#marking-what-is-not-input-">Marking what is not input</a></td></tr>
+<tr data-k="comment hash helper description notes"><td><code>##</code> opening a header, <code>## Description</code> say, or a header <code>note</code></td><td>ignores the whole column, before any check</td><td><span class="lv" data-level="none">—</span></td><td><a href="#marking-what-is-not-input-">Marking what is not input</a></td></tr>
+<tr data-k="comment hash single"><td>a single <code>#</code> opening a cell</td><td>nothing special: it is ordinary text</td><td><span class="lv" data-level="none">—</span></td><td><a href="#why-the-marker-is-two-hashes">Why two hashes</a></td></tr>
+</tbody>
+
+<tbody data-topic="every" data-label="Which builds">
+<tr class="tg"><th colspan="4">Which builds read a row</th></tr>
+<tr data-k="wildcard catch-all every year"><td><code>all</code> as scenario, <code>1</code> as year</td><td>reads the row in every scenario, and every scenario year, the config runs</td><td><span class="lv" data-level="none">—</span></td><td><a href="#rows-that-apply-to-everything">Rows that apply to everything</a></td></tr>
+<tr data-k="wildcard catch-all"><td><code>all</code> as country, on <code>nodedata</code>, <code>demanddata</code> or <code>unitdata</code></td><td>writes one row per country in <code>country_codes</code>, before the exclusions</td><td><span class="lv" data-level="none">—</span></td><td><a href="#rows-that-apply-to-everything">Rows that apply to everything</a></td></tr>
+<tr data-msg="msg-twice" data-k="override same sheet country all wins order"><td>a country's own row in the same sheet as a <code>country = all</code> row for its key</td><td>uses the <code>all</code> row, above or below</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#a-country-row-beside-an-all-row">A country's own row loses</a></td></tr>
+<tr data-k="empty missing so those row(s) are not read"><td>a blank <code>scenario</code> or <code>year</code></td><td>does not read the row</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#rows-that-apply-to-everything">Rows that apply to everything</a></td></tr>
+<tr data-k="neither a year nor"><td>a year that is not a year, <code>0</code> say</td><td>the row matches no run</td><td><span class="lv" data-level="error">error</span></td><td><a href="#a-row-that-identifies-nothing">A row that identifies nothing</a></td></tr>
+<tr data-k="typo misspelled scenario country code filter"><td>a scenario, year or country no build of the config has: <code>NationalTrend2026</code>, <code>FI0</code></td><td>no build reads the row</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#a-row-that-identifies-nothing">A row that identifies nothing</a></td></tr>
+<tr data-k="override specific"><td>a row for one year, below the <code>all</code> / <code>1</code> row</td><td>that year reads it; every other year reads the <code>all</code> / <code>1</code> row</td><td><span class="lv" data-level="none">—</span></td><td><a href="#rows-that-apply-to-everything">Rows that apply to everything</a></td></tr>
+<tr data-msg="msg-twice" data-k="override specific user constraint"><td>the same on <code>userconstraintdata</code></td><td>reads it the same way, and reports the key as written twice</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#a-key-written-twice-in-one-sheet">A key written twice</a></td></tr>
+<tr data-msg="msg-twice" data-k="override specific dead"><td>the same row above the <code>all</code> / <code>1</code> row</td><td>no build reads it</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#a-year-row-above-its-catch-all">A year's row above its catch-all</a></td></tr>
+<tr data-msg="msg-whitelist" data-k="missing column filter user constraint"><td>a sheet with no <code>scenario</code>, <code>year</code> or <code>country</code> column</td><td>reads its rows for every scenario, year or country</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#country-and-the-three-tables-that-ignore-it"><code>country</code>, and the tables that ignore it</a></td></tr>
+<tr data-k="user constraint"><td><code>all</code>, or a blank, as country on <code>userconstraintdata</code></td><td>does not read the row</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#country-and-the-three-tables-that-ignore-it"><code>country</code>, and the tables that ignore it</a></td></tr>
+<tr data-k="tag option untagged empty"><td><code>ev:timeseries</code> as <code>variant</code></td><td>reads the row where a build chose <code>timeseries</code></td><td><span class="lv" data-level="none">—</span></td><td><a href="#variants">Variants</a></td></tr>
+<tr data-k="tag option"><td><code>ev:all</code> as <code>variant</code></td><td>reads the row wherever the country has an option of <code>ev</code></td><td><span class="lv" data-level="none">—</span></td><td><a href="#variants">Variants</a></td></tr>
+<tr data-k="tag typo variantdata declared malformed undeclared variant tag"><td>a tag that cannot be read, or its workbook does not declare</td><td>drops the row</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#variants">Variants</a></td></tr>
+</tbody>
+
+<tbody data-topic="names" data-label="Names">
+<tr class="tg"><th colspan="4">Names</th></tr>
+<tr data-k="separator underscores detected containing underscores"><td><code>_</code> in any text cell, on any table but <code>userconstraintdata</code></td><td>drops the row</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#underscore-is-the-node-name-separator">Underscore</a></td></tr>
+<tr data-k="case capital lower upper"><td><code>DH</code> where an earlier row wrote <code>dh</code></td><td>the same thing; the first spelling stays</td><td><span class="lv" data-level="none">—</span></td><td><a href="#case-is-folded-first-spelling-wins">Case is folded</a></td></tr>
+<tr data-k="case capital lower upper unit name prefix"><td><code>hki</code> as <code>unit_name_prefix</code> where an earlier row wrote <code>HKI</code></td><td>the same unit, named with the later row's spelling</td><td><span class="lv" data-level="none">—</span></td><td><a href="#case-is-folded-first-spelling-wins">Case is folded</a></td></tr>
+<tr data-k="case spelling"><td><code>biochp</code> where <code>unittypedata</code> writes <code>bioCHP</code></td><td>names the unit with <code>bioCHP</code></td><td><span class="lv" data-level="none">—</span></td><td><a href="#a-unit-is-named-after-its-unittype">A unit is named after its unittype</a></td></tr>
+<tr data-k="misspelled undeclared rename that no unittypedata declares"><td>a <code>unittype</code> no <code>unittypedata</code> declares</td><td>the unit reaches the model as nothing</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#a-unittype-nothing-declares">A unit is named after its unittype</a></td></tr>
+<tr data-k="typo misspelled override prefix"><td>a typo in <code>unit_name_prefix</code></td><td>a second unit; the one you meant stays as it was</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#a-mistyped-suffix-makes-a-new-node">A mistyped suffix</a></td></tr>
+<tr data-k="typo misspelled override suffix"><td>a typo in <code>node_suffix</code></td><td>a second node; a check between tables names some</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#a-mistyped-suffix-makes-a-new-node">A mistyped suffix</a></td></tr>
+<tr data-k="empty missing key nothing identifies what they describe so no unit can be named"><td>a blank <code>country</code>, <code>grid</code> or <code>unittype</code></td><td>reports the row, and does not drop it: a blank <code>grid</code> makes a node <code>FI00_&lt;NA&gt;</code></td><td><span class="lv" data-level="error">error</span></td><td><a href="#a-row-that-identifies-nothing">A row that identifies nothing</a></td></tr>
+</tbody>
+
+<tbody data-topic="combine" data-label="Combining rows">
+<tr class="tg"><th colspan="4">Combining rows</th></tr>
+<tr data-k="precedence override wins order overlay"><td>the same thing in a later file, tab or row</td><td>the later row wins, as its <code>method</code> says</td><td><span class="lv" data-level="none">—</span></td><td><a href="#which-order-is-later">Which order is "later"</a></td></tr>
+<tr data-k="default"><td>an empty <code>method</code></td><td><code>replace</code>: the later row replaces the earlier one whole, empty cells included</td><td><span class="lv" data-level="none">—</span></td><td><a href="#the-methods">The methods</a></td></tr>
+<tr data-k="partial"><td><code>replace-partial</code></td><td>overwrites only the cells you filled; <code>0</code> counts as filled</td><td><span class="lv" data-level="none">—</span></td><td><a href="#the-methods">The methods</a></td></tr>
+<tr data-k="arithmetic"><td><code>add</code>, <code>add-non-negative</code>, <code>multiply</code></td><td>change only the columns you filled</td><td><span class="lv" data-level="none">—</span></td><td><a href="#the-methods">The methods</a></td></tr>
+<tr data-k="typo unknown method defaulting"><td>a <code>method</code> the builder does not know</td><td>uses <code>replace</code></td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#the-methods">The methods</a></td></tr>
+<tr data-msg="msg-twice" data-k="duplicate dead"><td>a <code>replace</code> row on a key its own sheet already wrote</td><td>the earlier row is dead text</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#a-key-written-twice-in-one-sheet">A key written twice</a></td></tr>
+<tr data-k="arithmetic misspelled no earlier row established"><td><code>add</code> or <code>multiply</code> on a key nothing established</td><td><code>add</code> starts from zero; <code>multiply</code> writes nothing</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#add-and-multiply-need-something-to-change"><code>add</code> and <code>multiply</code></a></td></tr>
+<tr data-k="delete misspelled"><td><code>remove</code> on a key nothing established</td><td>nothing</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#add-and-multiply-need-something-to-change"><code>add</code> and <code>multiply</code></a></td></tr>
+</tbody>
+
+<tbody data-topic="cells" data-label="Cells">
+<tr class="tg"><th colspan="4">Cells</th></tr>
+<tr data-k="malformed thousands separator unit percent comma could not be read and are treated as not set"><td><code>1,000.0</code>, <code>100 MW</code>, <code>(500)</code>, <code>5%</code> among numbers</td><td>reads the cell as not set</td><td><span class="lv" data-level="error">error</span></td><td><a href="#cells-that-should-be-numbers">Cells that should be numbers</a></td></tr>
+<tr data-k="formula broken excel error value"><td><code>#REF!</code>, <code>#N/A</code>, <code>#DIV/0!</code> in any cell</td><td>reads the cell as not set</td><td><span class="lv" data-level="error">error</span></td><td><a href="#cells-that-should-be-numbers">Cells that should be numbers</a></td></tr>
+<tr data-k="text word dash placeholder"><td><code>unknown</code> or <code>-</code> in a column of numbers</td><td>reads it as not set</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#cells-that-should-be-numbers">Cells that should be numbers</a></td></tr>
+<tr data-k="malformed export format single row"><td>a column in which no cell reads as a number: <code>100 MW</code> all the way down, or a sheet's only row</td><td>reads every cell as not set</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#cells-that-should-be-numbers">Cells that should be numbers</a></td></tr>
+<tr data-k="output1 suffix capacity text dash other sheets dropped zero capacity"><td>either of the two above in a column headed <code>capacity_output1</code>, or any <code>…_output1</code></td><td>also takes that parameter from every other sheet of the table that writes it with the suffix</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#a-word-in-an-output1-column">A word in an <code>_output1</code> column</a></td></tr>
+<tr data-k="csv processor input file generated no gdx output will be written"><td>a malformed number in a file a time series processor reads</td><td>the processor writes no output</td><td><span class="lv" data-level="error">error</span></td><td><a href="#timeseries-input-files">Cells that should be numbers</a></td></tr>
+</tbody>
+
+<tbody data-topic="columns" data-label="Columns">
+<tr class="tg"><th colspan="4">Columns</th></tr>
+<tr data-msg="msg-unused" data-k="misspelled typo header unknown unrecognised"><td>a header nothing recognises, <code>capacty</code></td><td>its values reach nothing</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#a-column-nothing-reads">A column nothing reads</a></td></tr>
+<tr data-k="duplicate repeated column header"><td>the same header on two columns</td><td>reads the first</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#a-header-used-twice">A header used twice</a></td></tr>
+<tr data-k="duplicate case crash attributeerror"><td><code>Capacity</code> and <code>capacity</code> on one sheet</td><td>stops the build with a Python error</td><td><span class="lv" data-level="error">error</span></td><td><a href="#a-header-used-twice">A header used twice</a></td></tr>
+<tr data-msg="msg-collision" data-k="duplicate suffix output1"><td><code>vomCosts</code> and <code>vomCosts_output1</code> in one sheet</td><td>reads the <code>_output1</code> column; the bare one, on every sheet of the table, reaches nothing</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#two-spellings-in-one-sheet">Both spellings in one sheet</a></td></tr>
+<tr data-k="suffix output1 bare"><td><code>capacity</code></td><td>reads it as <code>capacity_output1</code></td><td><span class="lv" data-level="none">—</span></td><td><a href="#connection-suffixes">Connection suffixes</a></td></tr>
+<tr data-k="suffix input output unit-level parameter with a connection suffix"><td><code>availability_input2</code>: a unit-level parameter with a suffix</td><td>ignores the column</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#connection-suffixes">Connection suffixes</a></td></tr>
+<tr data-k="grid connection"><td><code>grid_output1</code> on a <code>unitdata</code> sheet</td><td>replaces it with the unittype's grid, or a blank</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#where-a-grid-or-a-node-comes-from">Where a grid or a node comes from</a></td></tr>
+<tr data-msg="msg-unused"><td><code>country</code> on <code>unittypedata</code>, <code>emissiondata</code> or <code>transferdata</code></td><td>the column reaches nothing</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#country-and-the-three-tables-that-ignore-it"><code>country</code>, and the tables that ignore it</a></td></tr>
+<tr data-msg="msg-unused" data-k="bidirectional deprecated column link line interconnector transfercap"><td><code>export_capacity</code>, <code>import_capacity</code></td><td>they reach nothing: a <code>transferdata</code> row is one direction of one link</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#transferdata-is-one-row-per-direction">One row per direction</a></td></tr>
+<tr data-k="demand node parameter emission price influx accepted"><td>a node's parameter, <code>price</code> or <code>emission_CO2</code>, on <code>demanddata</code></td><td>accepts the column, and reads nothing from it</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#a-column-nothing-reads">A column nothing reads</a></td></tr>
+<tr data-k="emission factor co2"><td><code>emission_CO2</code>, or any <code>emission_&lt;name&gt;</code>, on <code>nodedata</code></td><td>the node's factor for an emission of that name</td><td><span class="lv" data-level="none">—</span></td><td><a href="#nodedata-columns-that-stand-for-a-value">Columns that stand for a value</a></td></tr>
+<tr data-k="boundary limit storage series profile constant"><td><code>upwardLimit</code> or another boundary column on <code>nodedata</code>, where a processor writes that limit as a series</td><td>writes the series, and not your constant</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#nodedata-columns-that-stand-for-a-value">Columns that stand for a value</a></td></tr>
+<tr data-k="storage start level share"><td><code>relative</code> on <code>nodedata</code></td><td>the storage's start, as a share of its band; <code>0</code> is the floor</td><td><span class="lv" data-level="none">—</span></td><td><a href="#nodedata-columns-that-stand-for-a-value">Columns that stand for a value</a></td></tr>
+</tbody>
+
+<tbody data-topic="nodes" data-label="Nodes and units">
+<tr class="tg"><th colspan="4">Nodes and units</th></tr>
+<tr data-k="declare create grid"><td>a node in <code>nodedata</code>, <code>demanddata</code>, <code>unitdata</code> or <code>transferdata</code></td><td>the node exists; no sheet has to declare it first</td><td><span class="lv" data-level="none">—</span></td><td><a href="#where-a-grid-or-a-node-comes-from">Where a grid or a node comes from</a></td></tr>
+<tr data-k="missing half edit node(s) appear in"><td>a node in only one of <code>nodedata</code> and <code>demanddata</code></td><td>names it, for a grid the two mostly share</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#a-node-only-one-table-knows-about">Where a grid or a node comes from</a></td></tr>
+<tr data-k="blacklist exclude_grids exclude_nodes chp excluded grids and nodes removed"><td>a grid in <code>exclude_grids</code>, a node in <code>exclude_nodes</code></td><td>drops its rows, and every unit with a connection on it, whole</td><td><span class="lv" data-level="line">line</span></td><td><a href="#excluding-a-grid-or-a-node">Excluding a grid or a node</a></td></tr>
+<tr data-k="blacklist exclude user constraint"><td>a user constraint naming an excluded node or unit</td><td>keeps the constraint</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#user-constraints-keep-excluded-names">User constraints are not excluded</a></td></tr>
+<tr data-k="fuel ratio two inputs cofiring cb_input2"><td>a unit that burns two fuels in a fixed ratio</td><td>needs a unittype of its own</td><td><span class="lv" data-level="none">—</span></td><td><a href="#where-a-grid-or-a-node-comes-from">Where a grid or a node comes from</a></td></tr>
+<tr data-k="lifetime investment"><td><code>becomeAvailable</code> = <code>13</code></td><td>the unit is offline before <code>t000013</code></td><td><span class="lv" data-level="none">—</span></td><td><a href="investment.html#when-a-unit-exists">When a unit exists</a></td></tr>
+</tbody>
+
+<tbody data-topic="edit" data-label="Editing">
+<tr class="tg"><th colspan="4">Editing a workbook</th></tr>
+<tr data-k="formula sumif vlookup countif rename lookup key"><td>a renamed name that a formula looks up</td><td>the formula returns 0, or a neighbouring row's value</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#renaming-a-value-a-formula-depends-on">Renaming a value a formula depends on</a></td></tr>
+<tr data-k="cache processor timeseries rebuild need to run"><td>an edit to a workbook a processor reads</td><td>reruns the processor if what it is handed changed</td><td><span class="lv" data-level="info">info</span></td><td><a href="#editing-a-workbook-reruns-processors">Editing a workbook reruns processors</a></td></tr>
+<tr data-k="reorder tab drag cache rebuild precedence"><td>a tab dragged, or a <code>*_files</code> list put in a new order</td><td>rebuilds nothing; the tables keep the old winner</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#a-new-order-alone-does-not-rebuild">A new order alone</a></td></tr>
+</tbody>
+</table></div>
+</div>
+<p class="note">Build says: <span class="lv" data-level="error">error</span> the build is marked failed; <span class="lv" data-level="warn">warn</span> it asks you to change something; <span class="lv" data-level="info">info</span> and <span class="lv" data-level="line">line</span> it says what it did; <span class="lv" data-level="silent">silent</span> nothing is said, and something may be wrong; a dash, nothing is said because nothing is wrong. <a href="#when-a-build-complains">How to read a message</a>.</p>
+</section>
+
+<p class="group-h" data-toc="The rules"><b>The rules</b> · by topic, each linked from the quick reference</p>
+
+<section id="writing-a-sheet"><h2>Writing a sheet</h2>
+
+<section id="which-sheets-are-read"><h3>Which sheets are read</h3>
+<div class="settings">
+<div class="setting" id="set-files"><div class="sk"><code class="sn">&lt;type&gt;_files</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p>The workbooks read for one data type, in order, a list for each type; a file may sit in several. In each, every sheet whose name starts with the type's name is read, in any case.</p>
+<p class="sd">A later file wins a key an earlier one also writes: <a href="#which-order-is-later">Which order is "later"</a></p></div>
+</div>
+<p>From <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a>:</p>
+<pre><code>unittypedata_files = ['unittypedata_compilation.xlsx',
+                      'TYNDP-2026_National_Trends.xlsx']
+unitdata_files = ['TYNDP-2026_National_Trends.xlsx']</code></pre>
+<p>So all five <code>unitdata…</code> sheets of the TYNDP workbook are read as unit data, and its <code>check capacity</code> sheet is never opened.</p>
+<p id="the-sheets-shape"><strong>A sheet of your own needs only a name that does not start with a data type</strong>, and <code>##</code> in front of a name gives it one. That is what a warning means by "mark the sheet '##'": it comes when a sheet named as input lacks a column its names are built from, <code>grid</code> on a node sheet or <code>unittype</code> on a unit sheet, and every row of that sheet is dropped.</p>
+</section>
+
+<section id="where-a-sheet-ends"><h3>Where a sheet ends</h3>
+<p>As the drawing at the top shows, <strong>row 1 is the header, and the first row that is blank or whitespace in every cell ends the table.</strong> An empty row is not a spacer: every row below it is lost, with a warning, unless those rows are marked <code>##</code>. Past the last named column is scratch space, never reported; a column with no header <em>between</em> named ones is dropped with a warning, since its header, usually one someone deleted, cannot be recovered.</p>
+</section>
+
+<section id="marking-what-is-not-input-"><h3>Marking what is not input: <code>##</code></h3>
+<p>A workbook is a working document as well as a data source, and <code>##</code> says which part of it is yours: <code>unittypedata_compilation.xlsx</code> heads its sections with rows such as <code>## VRE</code>, and both <code>unittypedata</code> sheets of the shipped config carry a <code>## Description</code> column saying in words what each unittype is. Marked rows and columns are removed before anything is checked, and in silence, so a half-finished formula in your working area is never reported.</p>
+<p id="why-the-marker-is-two-hashes"><strong>A single <code>#</code> marks nothing</strong>, because every Excel error value starts with one: a one-hash marker would let a <code>#REF!</code> remove a power plant without a word. No error value begins with <code>##</code>, and a hash does not make Excel read the cell as a formula.</p>
+</section>
+</section>
+
+<section id="columns-and-cells"><h2>Columns and cells</h2>
+
+<section id="what-a-row-says-dimensions-and-parameters"><h3>What a row says: dimensions and parameters</h3>
+<p><strong>Dimension columns say which thing</strong> a row is about; in the drawing, <code>Country</code>, <code>unittype</code>, <code>Scenario</code> and <code>Year</code>. <code>Scenario</code> and <code>Year</code> choose which builds read the row, and the others are its <strong>key</strong>, by which the builder knows that two rows describe the same thing. <strong>Parameter columns hold numbers</strong>, under Backbone's parameter names; <code>../docs/dictionary.md</code> in the Backbone checkout explains each. <code>method</code> and <code>variant</code> are instructions to the builder. Column names match in any case, and so do keys:</p>
+<div class="tw"><table class="kv"><thead><tr><th>Data type</th><th>Two rows are the same thing when these match</th></tr></thead><tbody>
+<tr><td><code>unitdata</code></td><td><code>country</code>, <code>unittype</code>, <code>unit_name_prefix</code></td></tr>
+<tr><td><code>nodedata</code>, <code>demanddata</code></td><td><code>country</code>, <code>grid</code>, and the node they build with <code>node_suffix</code></td></tr>
+<tr><td><code>transferdata</code></td><td><code>from_country</code>, <code>from_suffix</code>, <code>to_country</code>, <code>to_suffix</code>, <code>grid</code></td></tr>
+<tr><td><code>unittypedata</code></td><td><code>unittype</code></td></tr>
+<tr><td><code>emissiondata</code></td><td><code>emission</code> and <code>group</code>: two groups pricing one emission are two rows</td></tr>
+<tr><td><code>userconstraintdata</code></td><td><code>group</code>, the four dimension columns, <code>parameter</code></td></tr>
+</tbody></table></div>
+</section>
+
+<section id="a-column-nothing-reads" data-cited="src/source_data/source_data_loader.py, docs/identified-gaps.md"><h3>A column nothing reads</h3>
+<p>A header is free text, so a wrong one looks right: <code>capacty</code> sits in a sheet exactly like <code>capacity</code>, and the unit built from that row has no capacity. <strong>Every sheet is checked against the names its data type can carry</strong>, and <a href="#msg-unused">a warning</a> names any other column, spelled as you typed it. Those names are the dimension columns; <code>scenario</code>, <code>year</code>, <code>method</code> and <code>variant</code>; the Backbone parameters this build writes for the type, with a <a href="#connection-suffixes">connection suffix</a> where the bare name allows one; a few the builder reads by name, such as <code>TWh/year</code> on <code>demanddata</code>; and the open families <code>emission_&lt;name&gt;</code> on a node and <code>emission_group&lt;n&gt;</code> on a unit (<a href="source-data.html#columns-nothing-reads">where each comes from</a>). The builder cannot tell three reasons apart:</p>
+<ul>
+<li><strong>It is misspelled</strong>, the usual case: correct it against <code>../docs/dictionary.md</code>.</li>
+<li><strong>It is yours, not the model's</strong>: open the header with <code>##</code>.</li>
+<li><strong>It names a Backbone parameter this build does not write yet</strong>, <code>boundStateMaxDiff</code> or <code>eff02</code> say, which <a href="identified-gaps.html">Identified gaps</a> lists. It still reaches nothing, which is why it is reported.</li>
+</ul>
+<p><strong><code>demanddata</code> is let through generously, and in silence:</strong> any node parameter, <code>price</code> or <code>influx</code> say, is accepted there, and read from <code>nodedata</code> only.</p>
+</section>
+
+<section id="a-header-used-twice"><h3>A header used twice</h3>
+<p>Only the first of two columns with one header is read, and the build names the other: nothing in the sheet says which should win, and a wrong answer chosen automatically is worse than a question asked out loud. <strong>Two headers that differ only in case</strong>, <code>Capacity</code> and <code>capacity</code>, escape that check and stop the build in the source data phase with <code>AttributeError: 'DataFrame' object has no attribute 'dtype'</code>. Delete or rename one.</p>
+</section>
+
+<section id="cells-that-should-be-numbers"><h3>Cells that should be numbers</h3>
+<p><strong>A parameter column holds plain numbers, and the builder does not try to interpret one that is not:</strong></p>
+<p><code>1,000.0</code> · <code>1 000</code> · <code>1'000</code> · <code>12,345,678</code> · <code>1.000,5</code> · <code>1_000</code> · <code>100 MW</code> · <code>100MW</code> · <code>5%</code> · <code>€100</code> · <code>$5</code> · <code>(500)</code> · <code>−5</code></p>
+<p>Each is read as <strong>not set</strong>, which Backbone treats as zero, and reported as an error, one message per workbook; so is an Excel error value such as <code>#REF!</code> or <code>#N/A</code>, in any column. The builder never guesses: <code>1.000</code> is a thousand in one locale and one in another, and a confidently wrong number would never be found. Rows this build does not use are checked too.</p>
+<p>A cell is reported when, after any sign, currency symbol or bracket, it starts with a digit and does not read as a number, in a column where other cells do. <strong>So two cases are read as not set without a word:</strong> text that never looked like a number, <code>unknown</code> or <code>-</code>, since a rule that caught it would also eat names like <code>chp1</code>; and a column in which no cell reads as a number, an export that wrote <code>100 MW</code> on every row, or a sheet of one row. In a column headed <code>…_output1</code> either costs more than its own cells: <a href="#a-word-in-an-output1-column">A word in an <code>_output1</code> column</a>.</p>
+<p id="timeseries-input-files"><strong>A file a time series processor reads</strong>, CSV or Excel, is held to a stricter rule: one malformed number and the processor writes no output, since a program does not make isolated typos, and blanking would leave zeros that look like data.</p>
+</section>
+
+<section id="connection-suffixes" data-cited="docs/investment.html, src/source_workbook_shape.py"><h3>Connection suffixes</h3>
+<p><strong>A unit's parameter for one of its inputs or outputs carries a suffix</strong>, <code>_input1</code> to <code>_input5</code> or <code>_output1</code> to <code>_output5</code>: <code>capacity_output1</code>, <code>grid_input2</code>. A parameter of the unit as a whole, <code>availability</code> or <code>eff00</code> say, takes none: written with any but <code>_output1</code>, the column is ignored and reported. <strong>The bare name means <code>_output1</code></strong>: the builder takes <code>_output1</code> off a column of numbers as it reads a sheet, and puts it back when it writes <code>inputData.xlsx</code>, reading the suffixed spelling where both reach it. Two traps follow.</p>
+<ul class="rules trap">
+<li id="a-word-in-an-output1-column"><strong>A word in an <code>_output1</code> column can empty that column on every other sheet</strong><p class="looks"><b>Looks like</b> units of other sheets, whose capacity you never touched, dropped for zero capacity (<a href="input-excel.html#units-it-drops">Units it drops</a>).</p><p>The suffix comes off a column of numbers only. A <code>-</code> or <code>unknown</code> in one sheet's <code>capacity_output1</code> keeps that column under its own name, while every other sheet's becomes <code>capacity</code>, which the builder then does not read. A column in which no cell reads as a number does the same. The shipped unit sheets all write <code>capacity_output1</code>.</p><p class="by"><span class="badge warn">yours</span> leave a cell you cannot fill empty, never <code>-</code>; or write the bare name on every sheet, and a text cell costs only itself.</p></li>
+<li id="two-spellings-in-one-sheet"><strong>Both spellings in one sheet: the bare column reaches nothing</strong><p>Beside <code>vomCosts_output1</code>, which is read, <code>vomCosts</code> reaches nothing, on that sheet and on every other sheet of the table that writes the bare name. The build warns only for the sheet with both (<a href="#msg-collision">the message</a>). Keep one spelling.</p></li>
+</ul>
+</section>
+</section>
+
+<section id="which-builds-read-a-row"><h2>Which builds read a row</h2>
+<p>A build reads a row when its <code>scenario</code>, <code>year</code> and <code>country</code> match the build's, and its <code>variant</code> tag, if it has one, names an option the build chose.</p>
+
+<section id="rows-that-apply-to-everything" data-cited="tests/unit/source_data/test_unusable_keys.py"><h3>Rows that apply to everything</h3>
+<ul>
+<li><strong><code>year = 1</code> is the one nobody guesses.</strong> It is not year 1 and not a placeholder: it says the number does not change between scenario years, which saves a block of rows per year. <code>unittypedata_compilation.xlsx</code> writes <code>all</code> and <code>1</code> on all but three of its rows.</li>
+<li><strong>A blank <code>scenario</code> or <code>year</code> is not "every run"</strong>, so that a half-finished row cannot reach every scenario: the row is not read, and the build says so.</li>
+<li><strong><code>country = all</code> is copied</strong>, one row per country in <code>country_codes</code>, before the exclusions run. The shipped <code>nodedata</code> sheet gives each fuel's price this way.</li>
+</ul>
+<p><strong>A row for one scenario or year goes below the catch-all it overrides</strong>, in the same sheet if you like: rows are applied in order, so it wins in its own year, and every other year reads the catch-all. <code>unittypedata_compilation.xlsx</code> does this for <code>Electrolyser</code>: an <code>all</code> / <code>1</code> row, then rows for 2035, 2040 and 2050.</p>
+<ul class="rules trap">
+<li id="a-year-row-above-its-catch-all"><strong>A year's row above its <code>all</code> / <code>1</code> row reaches no build</strong><p>The catch-all below it replaces it in its own year as well, and the build warns that the key is <a href="#msg-twice">written twice</a>. Move the row below its catch-all.</p></li>
+<li id="a-country-row-beside-an-all-row"><strong>A country's own row loses to a <code>country = all</code> row in its own sheet</strong><p>The copies of an <code>all</code> row are put after the sheet's other rows, wherever it sat. A <code>FI00</code> row for <code>gas</code> added to the shipped <code>nodedata</code> sheet would lose to the <code>all</code> row's price, with the same warning. Put the country's row in a later sheet or file (<a href="source-data.html#all-rows-merge-last">the source data phase</a>).</p></li>
+</ul>
+</section>
+
+<section id="a-row-that-identifies-nothing"><h3>A row that identifies nothing</h3>
+<p><strong>A blank in a column that says which thing the row is about</strong>, or a year that is neither 1900 to 2200 nor <code>1</code>, is an error naming the spreadsheet row; <code>unit_name_prefix</code> and the suffixes may be blank. <strong>The row is reported, not dropped</strong>: a blank <code>grid</code> builds a node <code>FI00_&lt;NA&gt;</code> that reaches <code>inputData.xlsx</code> (<a href="identified-gaps.html#a-unit-name-can-contain-na">Identified gaps</a>). A row for another scenario, year or country is dropped without a word, because that is what such rows are for, and so is a misspelled one: <code>NationalTrend2026</code>, <code>FI0</code>.</p>
+</section>
+
+<section id="country-and-the-three-tables-that-ignore-it"><h3><code>country</code>, and the three tables that ignore it</h3>
+<p><strong><code>unittypedata</code>, <code>emissiondata</code> and <code>transferdata</code> are not filtered by country</strong>: the first two hold none, and a link survives only if the model carries both its <code>from_country</code> and its <code>to_country</code>. A <code>country</code> column on any of the three is reported, because whoever wrote one believes they made something country-specific, and did not. <strong>On <code>userconstraintdata</code> a row needs a real country code</strong>: <code>all</code> is not copied there, and neither it nor a blank matches a country, so the row is not read and nothing is said. A sheet with no <code>scenario</code>, <code>year</code> or <code>country</code> column is read for every one, with <a href="#msg-whitelist">a warning</a>.</p>
+</section>
+
+<section id="variants"><h3>Variants</h3>
+<p>A workbook can hold several versions of the same data, each an <strong>option</strong> of a <strong>variant</strong>, and a build chooses one per country: in the TYNDP workbook, <code>ev</code> has the options <code>1fleet</code> and <code>timeseries</code>. An untagged row is read by every build. <strong>Every tag must be declared on the workbook's own <code>variantdata</code> sheet</strong>, or its row is dropped. A chosen option's rows are applied after the untagged and <code>:all</code> ones, whatever file they sit in. Tagging, declaring and choosing: <a href="variants.html">Variants</a>.</p>
+</section>
+</section>
+
+<section id="naming-things"><h2>Naming things</h2>
+<p>A node is named <code>{country}_{grid}</code>, or <code>{country}_{grid}_{node_suffix}</code>; a unit <code>{country}_{unittype}</code>, or <code>{country}_{unit_name_prefix}_{unittype}</code>. A cell is therefore also part of a name, and every rule here follows from that.</p>
+
+<section id="underscore-is-the-node-name-separator"><h3>Underscore is the node-name separator</h3>
+<p><strong>A row with <code>_</code> in any text cell is dropped</strong>, and reported: an <code>_</code> inside a cell would make a name nobody can take apart again. Free text in a <code>##</code> or <code>note</code> column may hold one, since those are gone before the check. <code>userconstraintdata</code> is exempt, and has to be: its dimension columns hold node and unit names.</p>
+</section>
+
+<section id="case-is-folded-first-spelling-wins"><h3>Case is folded, first spelling wins</h3>
+<p><strong>Rows match in any case, and the spelling used first is the one that reaches the model</strong>, because GAMS treats <code>dh</code> and <code>DH</code> as one set element and refuses a GDX holding both. A later row cannot rename a node by changing its case. <strong>A unit's name is the exception</strong>: it is built from each row and is not part of the key, so a later <code>replace</code> or <code>replace-partial</code> row whose <code>unit_name_prefix</code> or <code>country</code> is spelled in another case gives the one unit its own spelling, <code>hki</code> over <code>HKI</code> making <code>FI00_hki_bioCHP</code>.</p>
+</section>
+
+<section id="a-unit-is-named-after-its-unittype"><h3>A unit is named after its unittype</h3>
+<p><strong>Your sheet's spelling of <code>unittype</code> is replaced by the one <code>unittypedata</code> uses</strong>, since lower-casing it would rename every unit in the model: <code>biochp</code> against the <code>bioCHP</code> row of <code>unittypedata_compilation.xlsx</code> makes <code>FI00_bioCHP</code>.</p>
+<p id="a-unittype-nothing-declares"><strong>A <code>unittype</code> that no <code>unittypedata</code> sheet declares</strong> gets no grids, no nodes and no type-level defaults, so it reaches the model as nothing. The build names each, with its sheet: correct the spelling, or list the missing <code>unittypedata</code> workbook in the config.</p>
+</section>
+
+<section id="a-mistyped-suffix-makes-a-new-node"><h3>A mistyped suffix makes a new node</h3>
+<div class="callout trap"><p><strong>A typo in <code>node_suffix</code> or <code>unit_name_prefix</code> does not fail to override an earlier row: it creates a second node or unit</strong>, and the value you meant to change stays as it was. Both are part of the key and of the name, and an intended new node looks exactly the same.</p>
+<p>Two checks catch some mistyped nodes: <a href="#a-node-only-one-table-knows-about">a node only one of <code>nodedata</code> and <code>demanddata</code> has</a>, and one a unit's connection brings into being with nothing to say whether it is a price or a balance node (<a href="input-excel.html#how-a-node-is-classified">How a node is classified</a>). Nothing catches a mistyped <code>unit_name_prefix</code>. Check the result: the node and unit sheets of <code>inputData.xlsx</code> list every name the build made.</p></div>
+</section>
+</section>
+
+<section id="combining-rows"><h2>Combining rows</h2>
+<p>Several files and sheets can describe the same thing. They are applied in order, and <code>method</code> on a later row says what that row does to what came before.</p>
+
+<section id="which-order-is-later"><h3>Which order is "later"</h3>
+<p><strong>"Later" has three levels, and only the first is visible in the config.</strong></p>
+<ol class="flow">
+<li><span class="fk">Between files</span><b>The config's list</b><p>The order of <code>unitdata_files</code> and the rest. The intended lever.</p></li>
+<li class="hi"><span class="fk">Within a workbook</span><b>Tab order</b><p>The order its sheets sit in. Nothing on screen suggests it.</p></li>
+<li><span class="fk">Within a sheet</span><b>Row order</b><p>A later row for the same key. <a href="#a-key-written-twice-in-one-sheet">Usually a mistake</a>, and a <code>country = all</code> row counts as the last.</p></li>
+</ol>
+<p><code>config_NT2026.ini</code> lists <code>unittypedata_compilation.xlsx</code> first under <code>unittypedata_files</code>, so where both workbooks describe a unittype, the TYNDP workbook's row wins; and dragging one of that workbook's five <code>unitdata*</code> tabs changes which of them wins a key another also writes. Variants add a pass, not a level: <a href="variants.html#base-first-options-after">Base first, options after</a>.</p>
+<ul class="rules trap">
+<li id="a-new-order-alone-does-not-rebuild"><strong>A new order alone does not rebuild</strong><p class="looks"><b>Looks like</b> a build that runs no phase after you dragged a tab or reordered a <code>*_files</code> list, and tables that keep the old winner.</p><p>The cache compares each listed workbook's sheets by name and content, and the set of files in each list, never their order (<a href="source-data.html#order-alone-does-not-rebuild">the source data phase</a>).</p><p class="by"><span class="badge warn">yours</span> set <code>force_full_rerun = True</code> in the config for the next build, and back to <code>False</code> after it.</p></li>
+</ul>
+</section>
+
+<section id="the-methods"><h3>The methods</h3>
+<div class="tw"><table class="kv"><thead><tr><th><code>method</code></th><th>The later row</th></tr></thead><tbody>
+<tr><td><code>replace</code>, or empty</td><td>overwrites the whole row, empties and zeros included; the key keeps its first spelling</td></tr>
+<tr><td><code>replace-partial</code></td><td>overwrites only the cells you filled in; a zero counts as filled</td></tr>
+<tr><td><code>add</code></td><td>adds into the parameter columns</td></tr>
+<tr><td><code>add-non-negative</code></td><td>adds, but never below zero</td></tr>
+<tr><td><code>multiply</code></td><td>multiplies the parameter columns</td></tr>
+<tr><td><code>remove</code></td><td>deletes the earlier row for this key</td></tr>
+</tbody></table></div>
+<p>The arithmetic methods touch only the columns your row fills in, so <code>add-non-negative</code> cannot clamp a column your row never mentioned. <strong>A missing value is not a zero here:</strong> adding to a missing value treats it as <code>0.0</code>, multiplying where either side is missing leaves the value as it was, and missing on both sides stays missing.</p>
+</section>
+
+<section id="a-key-written-twice-in-one-sheet"><h3>A key written twice in one sheet</h3>
+<p><strong>A <code>replace</code> or <code>replace-partial</code> row on a key its own sheet already wrote makes the earlier row dead text</strong>, wholly under <code>replace</code> and wherever the later row fills a cell under <code>replace-partial</code>, and <a href="#msg-twice">the build names the key and the sheet</a>. Overriding a value is what the file order is for. Not counted:</p>
+<ul>
+<li><strong>A later <code>add</code> or <code>multiply</code> row</strong>: stacking is what they are for. A <code>replace</code> after an <code>add</code> does count.</li>
+<li><strong>Rows for other years</strong>: the check runs after the scenario and year filter.</li>
+<li><strong>A row for one scenario or year below its <code>all</code> / <code>1</code> row</strong>, since the catch-all is still what every other build reads. <a href="#a-year-row-above-its-catch-all">The other way round</a> is reported, and so is the right way round on <code>userconstraintdata</code>, which merges without its <code>scenario</code> and <code>year</code> (<a href="identified-gaps.html#a-narrower-constraint-row-warns-as-written-twice">Identified gaps</a>).</li>
+<li><strong>A chosen option's row over its own sheet's base row</strong>: the option is meant to override.</li>
+</ul>
+<p>A <code>country = all</code> row is no catch-all here: its copy replacing a country's own row in the same sheet <a href="#a-country-row-beside-an-all-row">is reported</a>.</p>
+</section>
+
+<section id="add-and-multiply-need-something-to-change"><h3><code>add</code> and <code>multiply</code> need something to change</h3>
+<p><strong>An arithmetic row on a key that matches nothing is nearly always a misspelled key</strong>, and is reported. <code>add</code> then creates the record from zero; <code>multiply</code> creates nothing, because writing a multiplier as if it were a quantity is how a <code>0.5</code> meant to halve a capacity becomes a capacity of <code>0.5</code>. A <code>remove</code> that matches nothing is silent, so that one row can remove a unit from every country that has it, and a misspelled <code>remove</code> looks the same (<a href="source-data.html#removing-something-that-is-not-there">the source data phase</a>).</p>
+</section>
+</section>
+
+<section id="what-each-table-needs"><h2>What each table needs</h2>
+
+<section id="where-a-grid-or-a-node-comes-from"><h3>Where a grid or a node comes from</h3>
+<p><strong>Four sheets can bring a grid or a node into being, and none is more official than the others:</strong> a <code>nodedata</code> row, a <code>demanddata</code> row, each connection of a <code>unitdata</code> row, and either end of a <code>transferdata</code> link. A battery charger's <code>battery</code> output creates that grid and its <code>XX00_battery</code> node, and every fuel grid arrives the same way. So no sheet has to declare a node before another uses it, and a mistyped name cannot always be told from a new node.</p>
+<div class="callout trap"><p><strong>Which grid a unit's connection has is <code>unittypedata</code>'s to say, not <code>unitdata</code>'s.</strong> <code>grid_output1</code> is read from the unittype's row and written over whatever the <code>unitdata</code> sheet holds, without a word, and left blank where the unittype does not define that connection. A <code>unitdata</code> row adds to the node name only its country and the optional <code>node_suffix_output1</code>.</p></div>
+<p><strong>A plant that burns two fuels in a fixed ratio</strong> is therefore a unittype of its own, with <code>grid_input1</code> and <code>grid_input2</code> on its row, as <code>gasOCGTnewCofire</code> takes <code>gas</code> and <code>biomass</code>. <code>cb_input2</code>, which may sit on the <code>unitdata</code> row, holds the second input at that multiple of the first; without it, the unit burns whichever is cheaper.</p>
+<p id="a-node-only-one-table-knows-about"><strong>A node that only one of <code>nodedata</code> and <code>demanddata</code> has</strong> is usually half of an edit, and the build names each, per grid, and drops nothing. A grid is checked only when at least half of its <code>demanddata</code> nodes also have a <code>nodedata</code> row, so a grid that <code>nodedata</code> does not describe stays quiet.</p>
+</section>
+
+<section id="nodedata-columns-that-stand-for-a-value"><h3><code>nodedata</code> columns that stand for a value</h3>
+<dl class="glance">
+<div><dt><code>emission_CO2</code>, <code>emission_CH4</code>, …</dt><dd>The node's emission factor per MWh. The part after <code>emission_</code> is the emission's name, and whatever you write there becomes an emission in the model. The shipped sheet writes <code>emission_CO2</code> and <code>emission_bioCO2</code>.</dd></div>
+<div><dt><code>upwardLimit</code>, <code>downwardLimit</code>, <code>reference</code>, <code>balancePenalty</code>, <code>maxSpill</code>, <code>downwardSlack01</code></dt><dd>The node's state boundaries, a column per type, each filled cell a constant. <strong>Where a time series processor makes that limit a series, the series is written and your constant is not</strong>, without a word. A processor may still read the constant, as the hydro level limits read <code>upwardLimit</code> as the storage's size (<a href="hydro-pecd42.html">Hydro</a>). No cell can ask for the constant instead (<a href="identified-gaps.html#a-boundary-table-with-no-workbook">Identified gaps</a>).</dd></div>
+<div><dt><code>relative</code></dt><dd>Not a limit: the share, 0 to 1, of the band between <code>downwardLimit</code> and <code>upwardLimit</code> that a storage starts at. <code>0</code> is a value, the floor; an empty cell means the node starts at a level instead (<a href="input-excel.html#storage-start-levels">Storage start levels</a>).</dd></div>
+</dl>
+</section>
+
+<section id="excluding-a-grid-or-a-node"><h3>Excluding a grid or a node</h3>
+<div class="settings">
+<div class="setting" id="set-exclude"><div class="sk"><code class="sn">exclude_grids</code>, <code class="sn">exclude_nodes</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p>Grids, and nodes by name such as <code>EE00_dheat</code>, that the model leaves out, matched in any case.</p>
+<p class="sd">Default <code>[]</code>, which is what <code>config_NT2026.ini</code> has</p></div>
+</div>
+<p><strong>A unit goes whole</strong> when the grid or the node of any of its connections is excluded, so <strong>excluding a heat node takes its CHP plants' electricity with it</strong>. The build counts the units removed: read the count after every change to the exclusions. <a href="source-data.html#what-the-blacklists-remove">What the blacklists remove</a> has the rest.</p>
+<ul class="rules trap">
+<li id="user-constraints-keep-excluded-names"><strong>A user constraint naming an excluded node or unit stays</strong><p class="looks"><b>Looks like</b> a row of <code>p_userconstraint</code> in <code>inputData.xlsx</code> on a node or unit the model does not have.</p><p>The exclusions do not read <code>userconstraintdata</code>, whose names sit in free dimension columns. Taking a country out of <code>country_codes</code> takes out its constraints; excluding its nodes does not.</p><p class="by"><span class="badge warn">yours</span> take the constraints out with the node, or tag them into a variant (<a href="identified-gaps.html#user-constraints-ignore-the-exclusions">Identified gaps</a>).</p></li>
+</ul>
+</section>
+
+<section id="transferdata-is-one-row-per-direction"><h3><code>transferdata</code> is one row per direction</h3>
+<p><strong>A link is one direction</strong>: every line needs a row for each direction, with <code>transferCap</code> as the capacity. <code>export_capacity</code> and <code>import_capacity</code>, one row carrying both directions, reach no Backbone parameter, and the build names them.</p>
+</section>
+</section>
+
+<p class="group-h" data-toc="Changing and checking"><b>Changing and checking</b> · what no build can see, and what a build says</p>
+
+<section id="changing-a-workbook"><h2>Changing a workbook</h2>
+
+<section id="renaming-a-value-a-formula-depends-on"><h3>Renaming a value a formula depends on</h3>
+<div class="callout trap"><p><strong>A name typed in a cell can also be a formula's lookup key.</strong> Rename it, and a <code>SUMIF</code>, <code>VLOOKUP</code> or <code>COUNTIF</code> that matched it returns <code>0</code>, or the value from a neighbouring row, while the sheet still looks finished. No build check can see it, because a zero capacity may be meant. It is the hazard that costs most.</p></div>
+<p>So a rename is a data change, and is checked as one:</p>
+<ol class="steps">
+<li><strong>Replace across the whole workbook, not one sheet</strong><p>A helper table on another sheet is where a lookup keeps the old name.</p></li>
+<li><strong>Re-read every formula that picks rows by the text of a name</strong><p>A criterion such as <code>"*heat pump*"</code> stops matching when <code>Ground source heat pump</code> becomes <code>GSHP</code>.</p></li>
+<li><strong>Compare the numbers, not the names</strong><p>Rows are matched on their dimension columns and every number compared, so a rename shows only where it moved a value; <code>--git-ref</code> takes the earlier version from git. It is the only readable diff an <code>.xlsx</code> has.</p><div class="cmd"><code>python tools/compare_source_workbooks.py --git-ref HEAD</code></div></li>
+<li><strong>Compare what a build made</strong><p><code>tools/compare_input_excels.py</code> compares two <code>inputData.xlsx</code> sheet by sheet; for a model run, compare <code>results.gdx</code> from before and after with <code>gdxdiff</code>.</p></li>
+</ol>
+<p class="note">The compare tool reads the values Excel cached for each formula. A workbook saved by a script and never opened in Excel has none, and shows as a sheet full of differences.</p>
+</section>
+
+<section id="editing-a-workbook-reruns-processors"><h3>Editing a workbook reruns processors</h3>
+<p><strong>A time series processor reruns when what it reads from a source table changes</strong>, not whenever the workbook does: <code>VRE_TYNDP2026</code> reads the <code>flow</code> and node columns of <code>unitdata</code>, so a new wind unit in a new node reruns it, and a cost edit in the same sheet does not. The build says which ran and why. The full rule: <a href="timeseries.html#what-is-cached-and-what-forces-a-rebuild">What is cached, and what forces a rebuild</a>.</p>
+</section>
+</section>
+
+<section id="when-a-build-complains"><h2>What a build says</h2>
+<p>A build that finds nothing wrong in the workbooks prints one line a data type, <code>Reading Excel files for 'unitdata': 1 file(s) ...</code>, and nothing more about them; its lines about variants are on <a href="variants.html#what-a-build-says">Variants</a>. A finding is an <span class="lv" data-level="error">error</span>, after which the build still writes its output but is marked failed, and the next build of that folder reruns in full; or a <span class="lv" data-level="warn">warn</span>, which asks you to change something. Every one is repeated at the end of the log, written to <code>summary.log</code> in the output folder. The checks on how a cell, a key or a tag is written run before the builder decides whether this build wants the row, so one build reports such mistakes across the whole workbook (<a href="source-data.html#the-order-and-why-it-is-that-order">the order, and why</a>).</p>
+<p id="where-the-message-points-you"><strong>A message names where to look.</strong> One about a sheet opens with <code>[&lt;workbook&gt;:&lt;sheet&gt;]</code>, and a row it gives is the spreadsheet's row number. The malformed-cell error names the sheet on each of its lines, and a key the merge reports is followed by its workbook and sheet. Two name only the data type, <code>[unitdata]</code> say: the underscore warning and a missing filter column, so search that type's sheets for what they quote. One about a node, a grid or a unittype names the sheet that wrote it, and when no sheet spells a node the way the model carries it, the spelling it found, "spelled <code>FI00_DHeat</code> in <code>&lt;workbook&gt;:&lt;sheet&gt;</code>": that sheet is the one a rename missed.</p>
+<p>Most messages state their cause and what to change, and the quick reference has each case in a line. Four need more than their own words:</p>
+<div class="says">
+<div class="msg" id="msg-unused" data-level="warn" data-match="are read by nothing"><span class="lvl">warn</span><code>[&lt;workbook&gt;:&lt;sheet&gt;] 1 column(s) are read by nothing and their values are discarded: 'capacty' (12 values). Check the spelling against docs/source-workbook-conventions.html; …</code><p><strong>Asks:</strong> correct the spelling, open the header with <code>##</code>, or check <a href="identified-gaps.html">Identified gaps</a>. Which names a sheet may carry: <a href="#a-column-nothing-reads">A column nothing reads</a>.</p></div>
+<div class="msg" id="msg-collision" data-level="warn" data-match="skipped renaming due to existing column"><span class="lvl">warn</span><code>[&lt;workbook&gt;:&lt;sheet&gt;] Skipped renaming due to existing column name(s): vomcosts_output1 -&gt; vomcosts.</code><p><strong>Asks:</strong> keep one of <code>vomCosts</code> and <code>vomCosts_output1</code>. The bare one reaches nothing, on every sheet of the table: <a href="#two-spellings-in-one-sheet">Both spellings in one sheet</a>.</p></div>
+<div class="msg" id="msg-twice" data-level="warn" data-match="written twice in the same sheet"><span class="lvl">warn</span><code>1 key(s) are written twice in the same sheet, where the later row replaces the earlier one: 'fi00/biochp/' in &lt;workbook&gt;:&lt;sheet&gt;. Overriding a value belongs in a later file, which is what the file order is for; …</code><p><strong>Asks:</strong> delete the earlier row, whose key is shown in lower case; move an override to a later file; put a row for one year below its <code>all</code> / <code>1</code> row; move a country's own row beside a <code>country = all</code> row to a later sheet. On <code>userconstraintdata</code> a year's row below its catch-all is reported too, and is right as it is. <a href="#a-key-written-twice-in-one-sheet">A key written twice in one sheet</a></p></div>
+<div class="msg" id="msg-whitelist" data-level="warn" data-match="whitelist skipped"><span class="lvl">warn</span><code>[&lt;table&gt;] Whitelist skipped: missing column 'country'.</code><p>The sheet has no such column, so its rows are read whatever the scenario, year or country. <strong>Asks:</strong> add the column, with <code>all</code> or <code>1</code> where the rows belong to every run. On <code>userconstraintdata</code> a sheet may leave <code>country</code> out to hold constraints for every country, and then it asks nothing. <a href="#country-and-the-three-tables-that-ignore-it"><code>country</code>, and the three tables</a></p></div>
+</div>
+<p>What no build says is marked <em>silent</em> in the quick reference, and its Silent chip shows those rows alone.</p>
+</section>
+
+<section id="where-it-is-defined"><h2>Where it is defined</h2>
+<dl class="glance files">
+<div><dt><a class="ref" href="../src/source_data/source_data_loader.py"><code>src/source_data/source_data_loader.py</code></a></dt><dd>every rule of reading and merging a sheet, and every message about one: <code>read_input_excels</code> (which sheets, <code>##</code>, the empty row, unnamed and repeated headers), <code>report_unusable_keys</code>, <code>report_unused_columns</code>, <code>normalize_dataframe</code> (the <code>_output1</code> strip), <code>drop_underscore_values</code>, <code>canonicalize_unittype_and_build_unit</code>, <code>build_unit_grid_and_node_columns</code>, <code>expand_all_country</code>, <code>apply_whitelist</code>, <code>merge_row_by_row</code> (the methods, a key written twice, arithmetic on nothing), <code>report_node_disagreements</code></dd></div>
+<div><dt><a class="ref" href="../src/source_workbook_shape.py"><code>src/source_workbook_shape.py</code></a></dt><dd>the columns each data type may carry, and which must be filled: <code>STRUCTURAL_COLUMNS</code>, <code>REQUIRED_COLUMNS</code>, <code>PLAUSIBLE_YEARS</code>, <code>DERIVATION_INPUTS</code>, <code>COLUMN_FAMILIES</code>, <code>CONNECTION_SUFFIXES</code>, <code>unrecognised_columns</code></dd></div>
+<div><dt><a class="ref" href="../src/backbone_params.py"><code>src/backbone_params.py</code></a></dt><dd>the parameter names a sheet may use: <code>PARAM_GNU</code>, <code>PARAM_UNIT</code>, <code>PARAM_GN</code>, <code>PARAM_GN_BOUNDARY_TYPES</code>, <code>PARAM_GNN</code>, <code>PARAM_EMISSION</code>, <code>PARAM_USERCONSTRAINT</code></dd></div>
+<div><dt><a class="ref" href="../src/utils.py"><code>src/utils.py</code></a></dt><dd><code>IGNORE_MARKER</code>, <code>ignored_row_mask</code>; the malformed-cell check, <code>gate_xlsx_frame</code>, <code>find_malformed_numeric_cells</code>, <code>find_excel_error_values</code></dd></div>
+<div><dt><a class="ref" href="../src/source_data/source_data_pipeline.py"><code>src/source_data/source_data_pipeline.py</code></a></dt><dd>the key of each table, <code>KEY_COLUMNS</code>; in <code>run</code>, the order of reading, filtering and merging, and the count of excluded units</dd></div>
+<div><dt><a class="ref" href="../src/bb_excel/bb_excel_pipeline.py"><code>src/bb_excel/bb_excel_pipeline.py</code></a></dt><dd><code>_normalize_unitdata_columns</code> puts <code>_output1</code> back; <code>_coerce_numeric_dtypes</code> warns of a unit-level column with a suffix; <code>create_p_gnBoundaryPropertiesForStates</code> lets a series win over a constant</dd></div>
+<div><dt><a class="ref" href="../src/timeseries/processors/base_processor.py"><code>src/timeseries/processors/base_processor.py</code></a></dt><dd>the stricter rule for a processor's files: <code>read_input_csv</code>, <code>read_input_excel</code></dd></div>
+<div><dt><code>tests/unit/source_data/</code></dt><dd>the rules, pinned: <code>test_ignore_marker.py</code>, <code>test_blank_rows_and_columns.py</code>, <code>test_duplicate_headers.py</code>, <code>test_numeric_cell_mistakes.py</code>, <code>test_unusable_keys.py</code>, <code>test_unused_columns.py</code>, <code>test_whitelist.py</code>, <code>test_merge_self_replacement.py</code>, <code>test_merge_unmatched_keys.py</code>, <code>test_node_disagreements.py</code></dd></div>
+<div><dt><code>tools/</code></dt><dd><a class="ref" href="../tools/compare_source_workbooks.py"><code>compare_source_workbooks.py</code></a>, what an edit moved; <a class="ref" href="../tools/check_unittype_columns.py"><code>check_unittype_columns.py</code></a>, unittypes no <code>unittypedata</code> declares, across a folder</dd></div>
+</dl>
+</section>
+
+<footer class="foot" id="see-also">
+<p>See also <a href="source-data.html">The source data phase</a>, the same sheets from the builder's side; <a href="variants.html">Variants</a>, several versions of the data in one workbook; <a href="input-excel.html">Input Excel</a>, which columns reach <code>inputData.xlsx</code>; <a href="dh-demand-timeseries.html#what-twhyear-means">District heating demand</a>, what <code>TWh/year</code> in a demand sheet means; <a href="identified-gaps.html">Identified gaps</a>, Backbone parameters with no column yet; <code>../docs/dictionary.md</code> in the Backbone checkout, what each parameter means.</p>
+</footer>
+</main></div>
+
+</body></html>

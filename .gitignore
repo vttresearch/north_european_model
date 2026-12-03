@@ -1,21 +1,64 @@
 # All folders except
 /*/
+!/docs/
 !/src/
 !/src_files/
+!/tests/
+!/tools/
 !/.spinetoolbox/
-!/plot scripts/
+!/mod-simplify-NEBB/
+!/mod-storage-tracker/
+!/copernicusAPI/
+!/entsoeAPI/
 
-#toolbox stuff
+# API clients. Each holds a personal key in API-key/API-key.txt, which must never be
+# committed. So these two folders work by allowlist: git sees the scripts, the READMEs and
+# requirements.txt, and nothing else. A key under any name, a backup of it, a download,
+# a fetch log or a lock file is ignored without needing a rule of its own. Do not add a
+# broader '!' line here; tests/unit/test_api_keys.py checks these rules.
+/copernicusAPI/*
+!/copernicusAPI/*.py
+!/copernicusAPI/README.md
+!/copernicusAPI/requirements.txt
+!/copernicusAPI/API-key/
+/copernicusAPI/API-key/*
+!/copernicusAPI/API-key/README.md
+/entsoeAPI/*
+!/entsoeAPI/*.py
+!/entsoeAPI/README.md
+!/entsoeAPI/requirements.txt
+!/entsoeAPI/API-key/
+/entsoeAPI/API-key/*
+!/entsoeAPI/API-key/README.md
+
+# Documentation pages are shared. Name a page here to keep it local instead --
+# a draft, or something that has not earned a link from README.md yet.
+/docs/Migration guide.md
+
+# toolbox stuff
 /.spinetoolbox/items
 /.spinetoolbox/local
 
-# python specific subfolders
-/*/__pycache__
-/*/*/__pycache__
-/*/*/*/__pycache__
+# python
+__pycache__/
+.pytest_cache/
 
-# sub-folders under src_files/timeseries
-/src_files/timeseries/*/
+# Large time series sources are downloaded separately (see README) and the parquet
+# caches are generated. Ignore everything here and allowlist the small sources that
+# this repository shares. Note: subfolders (PECD41-PV-single, PECD42-onshore-current, ...) are
+# ignored wholesale, so a future shared subfolder needs its own '!' line for the folder.
+/src_files/timeseries/*
+!/src_files/timeseries/PECD-hydro-*.csv
+!/src_files/timeseries/PEMMDB_*.xlsx
+!/src_files/timeseries/Temperature.csv
+
+# Same for data_scripts: a script that makes a source workbook is shared, the
+# source files it downloads and what it writes beside them are not.
+/src_files/data_scripts/*
+!/src_files/data_scripts/*.py
+
+# generated dataframe caches
+*.parquet
 
 # GAMS specific
 *.gdx
@@ -23,38 +66,41 @@
 *.gsp
 *.lst
 *.lxi
-*.tmp
 *.put
 *.log*
 *.gchf
 *.lic
-/*/*.lic
 
-# Temporary files 
+# temporary files
 *.~*
 *~$*
 *.tmp*
-/*/*.~*
-/*/*~$*
-/*/*.tmp
+*~lock*
 
+# Run scripts. Every run-*.cmd is somebody's own -- a scenario, a climate year, a
+# horizon, a solver -- and stays on their machine. run_model.py is the shared way
+# to start a run.
+/*.cmd
 
-# kde directory files
+# Observed Trends is not shared: its configs and workbooks stay on the machine that
+# has them, beside the shared ones, so that it still builds there. The TYNDP 2024
+# workbook the same, where work on a machine still reads it.
+/src_files/config_OT*.ini
+/src_files/data_files/ObservedTrends*.xlsx
+/src_files/data_files/TYNDP-2024_National_Trends.xlsx
+
+# personal notes
+todo.txt
+
+# This machine's interpreter and the commands proven to work on it. Machine-local by
+# construction -- that is what makes writing it allowed. See CLAUDE.md.
+local-setup.txt
+
+# editor and OS files
 .directory
 .vscode
 *.code-workspace
-
-#temporary files
-*~lock*
-
-# certain large input files instructed for separate download
-inputfiles/timeseries/elec_2030_National_Trends.xlsx
-inputfiles/timeseries/elec_2040_National_Trends.xlsx
-inputfiles/timeseries/PECD-MAF2019-wide-PV.csv
-inputfiles/timeseries/PECD-MAF2019-wide-WindOffshore.csv
-inputfiles/timeseries/PECD-MAF2019-wide-WindOnshore.csv
-src_files/timeseries/elec_2030_National_Trends.xlsx
-src_files/timeseries/elec_2040_National_Trends.xlsx
-src_files/timeseries/PECD-MAF2019-wide-PV.csv
-src_files/timeseries/PECD-MAF2019-wide-WindOffshore.csv
-src_files/timeseries/PECD-MAF2019-wide-WindOnshore.csv
+.idea/
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db

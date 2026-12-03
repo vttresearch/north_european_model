@@ -35,8 +35,15 @@ $if not set modelledDays $setglobal modelledDays 365
 // NOTE: do not edit the line below in the git version
 // unless updating also _patch_gams_file_content() in build_input_data.py
 // No restrictions for local versions.
-$if not set forecasts $evalglobal forecastNumber 4
+$if not set forecasts $evalglobal forecastNumber 3
 $if set forecasts $evalglobal forecastNumber %forecasts%
+// The dummies' base penalty, Backbone's --penalty: active when the config sets
+// bb_penalty, and a --penalty on the command line still wins. Read before Backbone
+// sets its penalties, in inc/3a_periodicInit.gms.
+// NOTE: do not edit the line below in the git version
+// unless updating also _patch_gams_file_content() in build_input_data.py
+// No restrictions for local versions.
+* $if not set penalty $setglobal penalty 1e4
 
 
 
@@ -119,6 +126,16 @@ $endif
 * --------------------------------------------------------------------------------
 
 
+* drop the data of the forecast branches this run does not use
+option gn_tmp<ts_node;
+ts_node(gn_tmp(grid,node),param_gnBoundaryTypes,f,t) $ {ord(f) > %forecastNumber% + 1} = 0;
+option gn_tmp<ts_influx;
+ts_influx(gn_tmp(grid,node),f,t) $ {ord(f) > %forecastNumber% + 1} = 0;
+option node_tmp<ts_cf;
+ts_cf(flow,node_tmp(node),f,t) $ {ord(f) > %forecastNumber% + 1} = 0;
+
+
+
 * --- converting constant ts_influx to p_gn('influx') ---------
 
 // timeseries with constant values are much slower to process than single constant parameter
@@ -152,7 +169,7 @@ loop(gn_tmp(grid, node),
 p_gn(gn_tmp_(grid, node), 'influx') = ts_influx(grid, node, 'f00', 't000001');
 
 // clearing ts_influx of filtered gn 
-ts_influx(gn_tmp_, ff, tt) = 0;
+ts_influx(gn_tmp_(grid, node), ff, tt) = 0;
 
 
 * --- converting constant ts_node('upwardLimit') to actual constant in p_gnBoundaryProperties ---------
@@ -182,12 +199,12 @@ loop(gn_tmp(grid, node),
 ); // END loop(gn_tmp)
 
 // replacing values in p_gnBoundaryPropertiesForStates
-p_gnBoundaryPropertiesForStates(gn_tmp_, 'upwardLimit', 'useTimeSeries') = 0;
-p_gnBoundaryPropertiesForStates(gn_tmp_, 'upwardLimit', 'useConstant') = 1;
+p_gnBoundaryPropertiesForStates(gn_tmp_(grid, node), 'upwardLimit', 'useTimeseries') = 0;
+p_gnBoundaryPropertiesForStates(gn_tmp_(grid, node), 'upwardLimit', 'useConstant') = 1;
 p_gnBoundaryPropertiesForStates(gn_tmp_(grid, node), 'upwardLimit', 'constant') = ts_node(grid, node, 'upwardLimit', 'f00', 't000001');
 
 // clear timeseries from ts_node to speed up compilation
-ts_node(gn_tmp_, 'upwardLimit', ff, tt) = 0;
+ts_node(gn_tmp_(grid, node), 'upwardLimit', ff, tt) = 0;
 
 
 * --- converting constant ts_node('downwardLimit') to actual constant in p_gnBoundaryProperties ---------
@@ -217,12 +234,12 @@ loop(gn_tmp(grid, node),
 ); // END loop(gn_tmp)
 
 // replacing values in p_gnBoundaryPropertiesForStates
-p_gnBoundaryPropertiesForStates(gn_tmp_, 'downwardLimit', 'useTimeSeries') = 0;
-p_gnBoundaryPropertiesForStates(gn_tmp_, 'downwardLimit', 'useConstant') = 1;
+p_gnBoundaryPropertiesForStates(gn_tmp_(grid, node), 'downwardLimit', 'useTimeseries') = 0;
+p_gnBoundaryPropertiesForStates(gn_tmp_(grid, node), 'downwardLimit', 'useConstant') = 1;
 p_gnBoundaryPropertiesForStates(gn_tmp_(grid, node), 'downwardLimit', 'constant') = ts_node(grid, node, 'downwardLimit', 'f00', 't000001');
 
 // clear timeseries from ts_node to speed up compilation
-ts_node(gn_tmp_, 'downwardLimit', ff, tt) = 0;
+ts_node(gn_tmp_(grid, node), 'downwardLimit', ff, tt) = 0;
 
 
 
@@ -232,36 +249,37 @@ ts_node(gn_tmp_, 'downwardLimit', ff, tt) = 0;
 * --------------------------------------------------------------------------------
 
 
-// setting cautious forecasts for hydro power nodes with timeseries downward limit
+// every forecast branch reads the realized storage limits of hydro power nodes
 option gn_tmp < ts_node;
 option tt < ts_node;
 
-ts_node(gn_tmp, 'upwardLimit', 'f01', tt) $ ts_node(gn_tmp, 'upwardLimit', 'f00', tt) = ts_node(gn_tmp, 'upwardLimit', 'f00', tt);
-ts_node(gn_tmp, 'upwardLimit', 'f02', tt) $ ts_node(gn_tmp, 'upwardLimit', 'f00', tt) = ts_node(gn_tmp, 'upwardLimit', 'f00', tt) * 0.9;
-ts_node(gn_tmp, 'upwardLimit', 'f03', tt) $ ts_node(gn_tmp, 'upwardLimit', 'f00', tt) = ts_node(gn_tmp, 'upwardLimit', 'f00', tt) * 1.1;
+ts_node(gn_tmp(grid, node), 'upwardLimit', f, tt)
+    $ {ord(f) > 1 and ord(f) <= %forecastNumber% + 1}
+    = ts_node(grid, node, 'upwardLimit', 'f00', tt);
 
-ts_node(gn_tmp, 'downwardLimit', 'f01', tt) $ ts_node(gn_tmp, 'downwardLimit', 'f00', tt) = ts_node(gn_tmp, 'downwardLimit', 'f00', tt);
-ts_node(gn_tmp, 'downwardLimit', 'f02', tt) $ ts_node(gn_tmp, 'downwardLimit', 'f00', tt) = ts_node(gn_tmp, 'downwardLimit', 'f00', tt) * 1.1;
-ts_node(gn_tmp, 'downwardLimit', 'f03', tt) $ ts_node(gn_tmp, 'downwardLimit', 'f00', tt) = ts_node(gn_tmp, 'downwardLimit', 'f00', tt) * 0.9;
+ts_node(gn_tmp(grid, node), 'downwardLimit', f, tt)
+    $ {ord(f) > 1 and ord(f) <= %forecastNumber% + 1}
+    = ts_node(grid, node, 'downwardLimit', 'f00', tt);
 
+// except two, each against its own branch's risk: the dry f02 keeps a floor 10 % higher,
+// and the wet f03 a ceiling 10 % lower
+ts_node(gn_tmp(grid, node), 'downwardLimit', f, tt)
+    $ {ord(f) = 3 and ord(f) <= %forecastNumber% + 1}
+    = ts_node(grid, node, 'downwardLimit', 'f00', tt) * 1.1;
 
-// Set storage start levels for psOpen and reservoir hydro
-option clear = gn_tmp;
-option tt < ts_node;
-gn_tmp(grid, node) 
-    $ {[sameAs(grid, 'psOpen') or sameAs(grid, 'reservoir')]
-       and p_gn(grid, node, 'boundStart') = 1
-       and p_gnBoundaryPropertiesForStates(grid, node, 'reference', 'constant') > 0
+ts_node(gn_tmp(grid, node), 'upwardLimit', f, tt)
+    $ {ord(f) = 4 and ord(f) <= %forecastNumber% + 1}
+    = ts_node(grid, node, 'upwardLimit', 'f00', tt) * 0.9;
+
+// additional safety margin for France and Spain
+ts_node(gn_tmp(grid, node), 'downwardLimit', f, tt)
+    $ {ord(f) = 3
+       and ord(f) <= %forecastNumber% + 1
+       and [sameAs(node, 'FR00_reservoir')
+            or sameAs(node, 'ES00_reservoir')
+            ]
        }
-    = yes;
-p_gnBoundaryPropertiesForStates(gn_tmp, 'reference', 'constant')
-    = max(0.7 * p_gnBoundaryPropertiesForStates(gn_tmp, 'upwardLimit', 'constant'),
-          0.7 * smax(tt, ts_node(gn_tmp, 'upwardLimit', 'f00', tt))
-          );
-p_gnBoundaryPropertiesForStates('reservoir', 'ES00_reservoir', 'reference', 'constant')
-    = max(0.5 * p_gnBoundaryPropertiesForStates('reservoir', 'ES00_reservoir', 'upwardLimit', 'constant'),
-          0.5 * smax(tt, ts_node('reservoir', 'ES00_reservoir', 'upwardLimit', 'f00', tt))
-          );
+    = ts_node(grid, node, 'downwardLimit', 'f00', tt) * 1.15;
 
 
 * --------------------------------------------------------------------------------

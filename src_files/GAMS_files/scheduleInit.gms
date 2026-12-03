@@ -28,11 +28,26 @@ if (mType('schedule'),
     // Define simulation start and end time indeces
     mSettings('schedule', 't_start') = 1;  // First time step to be solved, 1 corresponds to t000001 (t000000 will then be used for initial status of dynamic variables)
 
-    mSettings('schedule', 't_end') =  mSettings('schedule', 't_start') + 24*%modelledDays% - 1; // Last time step to be included in the solve (may solve and output more time steps in case t_jump does not match)
-
     // Define simulation horizon and moving horizon optimization "speed"
-    mSettings('schedule', 't_horizon') = 24*7*65;    // How many active time steps the solve contains (aggregation of time steps does not impact this, unless the aggregation does not match)
-    mSettings('schedule', 't_jump') = 24;          // How many time steps the model rolls forward between each solve
+    // NOTE: do not edit the lines below in the git version
+    // unless updating also _patch_gams_file_content() in build_input_data.py
+    // No restrictions for local versions.
+    mSettings('schedule', 't_horizon') = 24*7*52;    // How many active time steps the solve contains (aggregation of time steps does not impact this, unless the aggregation does not match)
+    mSettings('schedule', 't_jump') = 24;          // How many time steps the model rolls forward between each solve: 24 a day, 168 a week (bb_t_jump in the config)
+
+    // Last time step: the modelled days cut to whole jumps, and at least one jump. Backbone
+    // stops a run that is not a whole number of jumps, so at a week a solve --days 365
+    // models 364 days, and a run of fewer than seven days models one week.
+    mSettings('schedule', 't_end') = mSettings('schedule', 't_start') - 1
+        + mSettings('schedule', 't_jump') * max(1, floor(24*%modelledDays% / mSettings('schedule', 't_jump')));
+
+    // Horizon discount: weight 1 for the realized hours (t_jump) and 3 more days, then a
+    // linear fall to 0.95 at the horizon end. It orders otherwise equal-cost hours for the
+    // solver rather than valuing the far horizon less. See docs/running-the-model.html
+    mSettings('schedule', 'horizonDiscountFlat') = 1;
+    mSettings('schedule', 'horizonDiscountFlatLength') = 24*3;
+    mSettings('schedule', 'horizonDiscountRampLength') = mSettings('schedule', 't_horizon') - mSettings('schedule', 't_jump') - mSettings('schedule', 'horizonDiscountFlatLength');
+    mSettings('schedule', 'horizonDiscountFloor') = 0.95;
 
     // Define length of data for proper circulation
     // NOTE: do not edit the line below in the git version 
@@ -71,16 +86,21 @@ if (mType('schedule'),
     // Define the duration of a single time-step in hours
     mSettings('schedule', 'stepLengthInHours') = 1;
 
-    // Define the time step intervals in time-steps
+    // Define the time step intervals in time-steps, laid out from t_jump: an hour to three
+    // hours past the realized jump, three hours for 27 more, six hours to the first whole
+    // week at or after twice t_jump, a day for a week more, then a week to the horizon's
+    // end. At a t_jump of 24 the blocks end at 27, 54, 168 and 336; at 168 at 171, 198,
+    // 336 and 504, so that every week from a solve's start ends on a step edge.
+    // config_reader.schedule_step_blocks() states the same layout for the build's checks.
     mInterval('schedule', 'stepsPerInterval', 'c000') = 1;
-    mInterval('schedule', 'lastStepInIntervalBlock', 'c000') = 1*24;
+    mInterval('schedule', 'lastStepInIntervalBlock', 'c000') = mSettings('schedule', 't_jump') + 3;
     mInterval('schedule', 'stepsPerInterval', 'c001') = 3;
-    mInterval('schedule', 'lastStepInIntervalBlock', 'c001') = 2*24;
+    mInterval('schedule', 'lastStepInIntervalBlock', 'c001') = mSettings('schedule', 't_jump') + 30;
     mInterval('schedule', 'stepsPerInterval', 'c002') = 6;
-    mInterval('schedule', 'lastStepInIntervalBlock', 'c002') = 24*7;
+    mInterval('schedule', 'lastStepInIntervalBlock', 'c002') = 24*7 * ceil(2 * mSettings('schedule', 't_jump') / (24*7));
 
     mInterval('schedule', 'stepsPerInterval', 'c003') = 24;
-    mInterval('schedule', 'lastStepInIntervalBlock', 'c003') = 24*14;
+    mInterval('schedule', 'lastStepInIntervalBlock', 'c003') = mInterval('schedule', 'lastStepInIntervalBlock', 'c002') + 24*7;
     mInterval('schedule', 'stepsPerInterval', 'c004') = 168;
     mInterval('schedule', 'lastStepInIntervalBlock', 'c004') = mSettings('schedule', 't_horizon');
 
@@ -97,8 +117,13 @@ if (mType('schedule'),
     mf_realization('schedule', 'f00') = yes;
 
     // Define Central forecast
-    mf_central('schedule', f) = no;      
-    mf_central('schedule', 'f01') = yes;
+    mf_central('schedule', f) = no;    
+    if(%forecastNumber%>0,
+        mf_central('schedule', 'f01') = yes;
+    );
+    if(%forecastNumber%=0,
+        mf_central('schedule', 'f00') = yes;
+    );
 
     // Define forecast probabilities (weights)
     p_mfProbability('schedule', f) = 0;
@@ -146,27 +171,54 @@ if (mType('schedule'),
 
     // Define forecast properties and features
     mSettings('schedule', 't_forecastStart') = 1;                  // At which time step the first forecast is available ( 1 = t000001 )
-    mSettings('schedule', 't_forecastLengthUnchanging') = 3576;       // Length of forecasts in time steps - this does not decrease when the solve moves forward 
+    mSettings('schedule', 'forecastLength') = min(3576, mSettings('schedule', 't_horizon')); // Length of a forecast branch in time steps, unless p_forecast below gives the branch its own. This does not decrease when the solve moves forward
     mSettings('schedule', 't_forecastLengthDecreasesFrom') = 0; // Length of forecasts in time steps - this decreases when the solve moves forward until the new forecast data is read
     mSettings('schedule', 't_perfectForesight') = 0;               // How many time steps after there is perfect foresight (including t_jump)
-    mSettings('schedule', 't_forecastJump') = 24;                  // How many time steps before new forecast is available
-    mSettings('schedule', 't_improveForecastNew') = 24*10;           // Number of time steps ahead of time that the forecast is improved on each solve, new method.
-    mSettings('schedule', 'boundForecastEnds') = 0;                // 0/1 parameter if last v_state and v_online in f02,f03,... are bound to f01
+    mSettings('schedule', 't_forecastJump') = mSettings('schedule', 't_jump'); // How many time steps before new forecast is available
+    mSettings('schedule', 't_improveForecastNew') = mSettings('schedule', 't_jump') + 24*4; // Number of time steps ahead of time that the forecast is improved on each solve, new method. Counted from the solve's start, so it grows with t_jump
+    mSettings('schedule', 'boundForecastEnds') = 0;                // How a branch ends unless p_forecast below says otherwise: 0 cut, 1 bound to f01, 2 continued on f01 data
 
-    // Shorter forecast improvement for cf nodes
-    option flowNode_tmp < ts_cf;
-    p_gn_improveForecastNew(flowNode_tmp, 'ts_cf_') = 24*4;
+    // Length, end and blend of each branch beside the central f01, from forecast_branches
+    // in the config. A length counts to the start of a model time step, and after the daily
+    // steps (from hour 337 at a t_jump of 24) the steps are a week long: a length between
+    // two of them holds until the later one.
+    // NOTE: do not edit the lines below in the git version
+    // unless updating also _patch_gams_file_content() in build_input_data.py
+    // No restrictions for local versions.
+    p_forecast('f02', 'forecastLength') = 3576;
+    p_forecast('f03', 'forecastLength') = 3576;
 
-    // shorter improvement for upward and downward ts
+    // Wind and solar are improved over the t_improveForecastNew above in every branch:
+    // ts_cf has no setting of its own per branch. Node time series set theirs per forecast
+    // branch in p_node_timeseries, for every branch of the run: the realized f00 and the
+    // forecasts beside it. A branch shorter than the improvement keeps t_improveForecastNew.
+    // Every improvement counts from the solve's start, so each grows with t_jump: at a
+    // t_jump of 24 they are 4, 14 and 7 days.
+
+    // storage limits of hydro nodes
     option gn_tmp < ts_node;
-    p_gn_improveForecastNew(gn_tmp(grid, node), 'ts_node_') $ {SameAs(grid, 'psOpen')}= 24*4;
-    p_gn_improveForecastNew(gn_tmp(grid, node), 'ts_node_') $ {SameAs(grid, 'reservoir')}= 24*4;
+    loop(gn_tmp(grid, node) $ {SameAs(grid, 'psOpen') or SameAs(grid, 'reservoir')},
+        p_node_timeseries(node, f, 'ts_node', 't_improveForecastNew')
+            $ {ord(f) <= 1 + mSettings('schedule', 'forecasts')} = mSettings('schedule', 't_jump') + 24*3;
+    );
 
-    // longer improvement for hydro influx
+    // longer improvement for hydro influx, and for demand between it and wind
     option gn_tmp < ts_influx;
-    p_gn_improveForecastNew(gn_tmp(grid, node), 'ts_influx_') $ {SameAs(grid, 'psOpen')}= 168*4;
-    p_gn_improveForecastNew(gn_tmp(grid, node), 'ts_influx_') $ {SameAs(grid, 'reservoir')}= 168*4;
-    p_gn_improveForecastNew(gn_tmp(grid, node), 'ts_influx_') $ {SameAs(grid, 'ror')}= 168*4;
+    loop(gn_tmp(grid, node),
+        if(SameAs(grid, 'psOpen') or SameAs(grid, 'reservoir') or SameAs(grid, 'ror'),
+            p_node_timeseries(node, f, 'ts_influx', 't_improveForecastNew')
+                $ {ord(f) <= 1 + mSettings('schedule', 'forecasts')
+                   and [not p_forecast(f, 'forecastLength')
+                        or p_forecast(f, 'forecastLength') >= mSettings('schedule', 't_jump') + 24*13]
+                   } = mSettings('schedule', 't_jump') + 24*13;
+        else
+            p_node_timeseries(node, f, 'ts_influx', 't_improveForecastNew')
+                $ {ord(f) <= 1 + mSettings('schedule', 'forecasts')
+                   and [not p_forecast(f, 'forecastLength')
+                        or p_forecast(f, 'forecastLength') >= mSettings('schedule', 't_jump') + 24*6]
+                   } = mSettings('schedule', 't_jump') + 24*6;
+        );
+    );
 
 
 * =============================================================================
@@ -179,8 +231,8 @@ if (mType('schedule'),
 * --- Define Unit Approximations ----------------------------------------------
 
     // Define the last time step for each unit aggregation and efficiency level (3a_periodicInit.gms ensures that there is a effLevel until t_horizon)
-    mSettingsEff('schedule', 'level1') = 24;
-    mSettingsEff('schedule', 'level2') = 336;
+    mSettingsEff('schedule', 'level1') = mSettings('schedule', 't_jump');
+    mSettingsEff('schedule', 'level2') = mInterval('schedule', 'lastStepInIntervalBlock', 'c003');
     mSettingsEff('schedule', 'level3') = mSettings('schedule', 't_horizon');
 
 
@@ -189,29 +241,6 @@ if (mType('schedule'),
     // Control the use of advanced basis
     mSettings('schedule', 'loadPoint') = 0;  // 0 = no basis, 1 = latest solve, 2 = all solves, 3 = first solve
     mSettings('schedule', 'savePoint') = 0;  // 0 = no basis, 1 = latest solve, 2 = all solves, 3 = first solve
-
-
-* --- additional data circulation rules ---------------------------------------
-
-    option clear = ff;
-    option ff < p_mfProbability;
-
-    option flowNode_tmp < ts_cf;
-    gn_tsCirculation('ts_cf', flowNode_tmp, ff, 'interpolateStepChange', 'isActive') = 1;
-    gn_tsCirculation('ts_cf', flowNode_tmp, ff, 'interpolateStepChange', 'length') = 12;
-
-    // not needed for PV as year changes overnight
-    gn_tsCirculation('ts_cf', flowNode_tmp('PV', node), ff, 'interpolateStepChange', 'isActive') = 0;
-    gn_tsCirculation('ts_cf', flowNode_tmp('PV', node), ff, 'interpolateStepChange', 'length') = 0;
-
-    option gn_tmp < ts_influx;
-    gn_tsCirculation('ts_influx', gn_tmp, ff, 'interpolateStepChange', 'isActive') = 1;
-    gn_tsCirculation('ts_influx', gn_tmp, ff, 'interpolateStepChange', 'length') = 24;
-
-    option gn_tmp < ts_node;
-    gn_tsCirculation('ts_node', gn_tmp, ff, 'interpolateStepChange', 'isActive') = 1;
-    gn_tsCirculation('ts_node', gn_tmp, ff, 'interpolateStepChange', 'length') = 48;
-
 
 
 * --- Solver speed improvements -------------------------------
@@ -223,7 +252,7 @@ if (mType('schedule'),
     // Impacts vq_gen, vq_reserveDemand, vq_resMissing, vq_unitConstraint, and vq_userconstraint
     // NOTE: Should be used only with well behaving models
     // NOTE: this changes the shape of the problem and there are typically differences in the decimals of the solutions
-    // NOTE: It is the best to keep 0 here when editing and updating the model and drop the dummies only when running a stable model.      
+    // NOTE: It is the best to keep 0 here when editing and updating the model and drop the dummies only when running a stable model.
     mSettings('schedule', 'reducedDummies') = 1;  
                        
     // Scaling the model with a factor of 10^N. 0 = off = default. Accepted values 1-6.                                         
@@ -233,6 +262,10 @@ if (mType('schedule'),
 
     // Automatic rounding of cost parameters, ts_influx, ts_node, ts_cf, ts_gnn, and ts_reserveDemand. 0 = off = default. 1 = on. 
     mSettings('schedule', 'automaticRoundings') = 1; 
+
+    // Automatically drop ts_cf values below the threshold
+    mSettings('schedule', 'discard_ts_cf_below') = 0.01; 
+
 
 
 ); // END if(mType)

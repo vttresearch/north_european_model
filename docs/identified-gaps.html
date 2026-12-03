@@ -1,0 +1,964 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Identified gaps · North European model docs</title>
+<!-- Edited by hand: the inventory of what the build does not write, does not check, says too little or too
+     much about, holds provisionally, and needs from outside git. For maintainers about to design a change, and
+     for whoever is about to trust a build. Each entry records a state no code states: it describes a state,
+     never a plan, and it leaves the page only when the code closes its gap (the changelog says so), never for
+     length. The page holds what a person reads; the code holds the rest, reached through each entry's Code line.
+     Code names this page. src/backbone_params.py and src/source_data/source_data_loader.py quote the title
+     "Backbone parameters this build does not write": keep its words. The loader's build warning sends a workbook
+     writer here ("see docs/identified-gaps... if it is a Backbone parameter this build does not write yet"),
+     which the callout and that section answer. src/bb_excel/bb_excel_pipeline.py and
+     src/source_data/source_data_contributions.py point here for the boundary table with no workbook
+     (#a-boundary-table-with-no-workbook), and src/timeseries/processors/VRE_PECD.py links
+     #the-pecd-download-does-not-follow-the-scenario-year.
+     Other pages link entry ids: keep every id.
+     Ids kept from the old .md: every heading's, on the entry or group that holds its content;
+     #one-minute-summary on the page head; #slots-declared-here-that-nothing-feeds inside #slackcost;
+     #deferred-by-the-source-data-pass on the "Says too little" heading; #a-run-of-a-label-the-build-did-not-write
+     inside #run-year-not-checked; #the-source-workbook-side on the first paragraph of
+     #backbone-parameters-this-build-does-not-write.
+     Keep in step:
+     - Every entry is an article.lk-item.gap in a kind's section of the lookup. Its shape is fixed: an h4 that
+       states the gap with a mark (what the build prints about it), then Today (what a reader meets and the one
+       consequence that matters, in two or three sentences), Code (the search key: file, line, function), Would
+       take (a line), Page (links). data-tags names where it sits: wb workbooks, sd source data, ts time series,
+       xl input Excel, run running, nt the shipped scenario, tools. data-k holds extra words for the filter.
+       The script counts the chips.
+     - The kinds run from what costs most to whoever trusts a build (a mistake nothing catches) to what costs
+       least (a file outside git). Within a kind, what a workbook writer or a person running meets comes first.
+     - Line numbers are as of 2026-11-27. Check an entry against the code before relying on it.
+     - The counts in the two reference sections were measured on 2026-11-27: the parameters by the recipe in
+       #how-to-re-derive-it against ../inc/1a_definitions.gms; the symbols from src_files/indexSheet.xlsx's
+       INDEX sheet against BBExcelPipeline's sheet list and the processors' bb_parameter.
+     Shared looks and behaviour, and the list of pages: assets/docs.css and assets/docs.js. -->
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-toc-depth="3">
+<header class="bar"><a class="brand" href="index.html">North European model <small>docs</small></a>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+<button class="theme" id="theme" type="button">Theme</button></header>
+<div class="layout">
+<aside class="side" id="side"><div class="search"><input id="q" type="search" placeholder="Search this page and the page list" aria-label="Search this page and the page list" autocomplete="off"><div class="qc" id="qc"></div></div>
+<nav class="nav" id="nav" aria-label="Pages"></nav></aside>
+<main id="main">
+<header class="page-head" id="one-minute-summary"><p class="crumb" id="crumb"><a href="index.html">Docs</a></p>
+<h1>Identified gaps</h1>
+<p class="lede">What this build cannot write, does not check, says too little or too much about, or holds provisionally, and what it needs from outside git. Each entry says what is true today, where the code says so and what closing it would take. <strong>Read it before you add a parameter, a sheet or a check.</strong> It decides nothing: an entry describes a state, not a plan.</p></header>
+
+<div class="callout"><p><strong>Sent here by a build line saying a column is "read by nothing"?</strong> If the column is a Backbone parameter, it is in <a href="#backbone-parameters-this-build-does-not-write">Backbone parameters this build does not write</a>: the build drops its values.</p></div>
+
+<section id="entries" class="lookup" data-noun="entries" data-counts><h2>The entries</h2>
+<p>Pick a kind or a place, or type a word: a parameter, a file, a zone. The kinds run from what costs most to whoever trusts a build, a mistake nothing catches, to what costs least, a file kept outside git. The mark beside a title says what the build prints about the gap:&nbsp;<span class="lv" data-level="silent">silent</span> where it prints nothing,&nbsp;<span class="lv" data-level="none">—</span> where there is nothing to print.</p>
+<div class="tools">
+<input type="search" placeholder="A parameter, a file, a zone, a word" aria-label="Filter the entries" autocomplete="off">
+<span class="count" aria-live="polite"></span>
+<div class="chips" role="group" aria-label="Show one kind of gap, or one part of the build">
+<span class="chips-l">Kind</span>
+<span class="chips-br" aria-hidden="true"></span>
+<span class="chips-l tags">Where</span>
+<button class="chip" type="button" data-tag="wb">Workbooks</button>
+<button class="chip" type="button" data-tag="sd">Source data</button>
+<button class="chip" type="button" data-tag="ts">Time series</button>
+<button class="chip" type="button" data-tag="xl">Input Excel</button>
+<button class="chip" type="button" data-tag="run">Running</button>
+<button class="chip" type="button" data-tag="nt">Shipped scenario</button>
+<button class="chip" type="button" data-tag="tools">Tools</button>
+</div>
+</div>
+
+<section id="not-checked" data-topic="checked" data-label="Not checked"><h3>Not checked</h3>
+<p class="gaps-about">A mistake nothing catches, or a question no check can answer yet.</p>
+<div class="gaps">
+
+<article class="lk-item gap" id="a-misspelled-scenario-or-country-is-silent" data-tags="wb sd" data-k="typo misspelled scenario country year filter whitelist NationalTrend2026 FI0">
+<h4>A misspelled scenario or country drops its row in silence&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A row is read only where its <code>scenario</code>, <code>year</code> and <code>country</code> are ones the build has: <code>NationalTrend2026</code> or <code>FI0</code> drops the row, and only a blank cell is reported.</dd></div>
+<div><dt>Code</dt><dd><code>apply_whitelist</code>, <a class="ref" href="../src/source_data/source_data_loader.py#L1440"><code>source_data_loader.py:1440</code></a>; the blank count, <a class="ref" href="../src/source_data/source_data_loader.py#L1426"><code>:1426</code></a></dd></div>
+<div><dt>Would take</dt><dd>The values no config can build, named.</dd></div>
+<div><dt>Page</dt><dd><a href="source-workbook-conventions.html#a-row-that-identifies-nothing">A row that identifies nothing</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="nothing-checks-the-size-of-a-value" data-tags="sd xl" data-k="magnitude plausible capacity transfer limit range units form">
+<h4>Nothing checks the size of a value&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>The build checks that a cell is a number, not that the number is plausible: a capacity typed ten times too large reaches the model.</dd></div>
+<div><dt>Code</dt><dd>the form check, <code>gate_xlsx_frame</code>, <a class="ref" href="../src/utils.py#L377"><code>utils.py:377</code></a></dd></div>
+<div><dt>Would take</dt><dd>A range per parameter, warning or refusing.</dd></div>
+<div><dt>Page</dt><dd><a href="source-workbook-conventions.html#cells-that-should-be-numbers">Cells that should be numbers</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="run-year-not-checked" data-tags="run nt" data-k="--year climate year label 1998 1982 run_model import_timeseries ifthen exist">
+<span id="a-run-of-a-label-the-build-did-not-write"></span>
+<h4>A run's year is not checked against the years its folder was built with&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd><code>run_model.py</code> takes any <code>--year</code> (default 1998), and a year the folder was not built with loads no series, without a word. Every folder the shipped config builds needs <code>--year 1982</code>.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../run_model.py#L494"><code>run_model.py:494</code></a>; <code>update_import_timeseries_inc</code>, <a class="ref" href="../src/timeseries/timeseries_helpers.py#L288"><code>timeseries_helpers.py:288</code></a></dd></div>
+<div><dt>Would take</dt><dd>A year the folder was not built with, refused.</dd></div>
+<div><dt>Page</dt><dd><a href="running-the-model.html#traps-that-have-already-cost-time-here">Running the model: traps</a>; <a href="tyndp2026-weather-timeseries.html#water-of-the-same-year">The year a run takes is a label</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="weather-scenario-not-compared-across-specs" data-tags="ts nt" data-k="weather_scenario WS003 specs agree config reader">
+<h4>Specs may name different weather scenarios&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>Each of the shipped config's seven specs carries its own <code>weather_scenario</code>. Specs that disagree build wind of one weather and demand of another.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/base_TYNDP2026.py#L96"><code>base_TYNDP2026.py:96</code></a>; the specs in <a class="ref" href="../src_files/config_NT2026.ini"><code>config_NT2026.ini</code></a></dd></div>
+<div><dt>Would take</dt><dd>A check in the config reader that the specs agree.</dd></div>
+<div><dt>Page</dt><dd><a href="tyndp2026-weather-timeseries.html#in-the-config">TYNDP 2026 weather: in the config</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="tyndp2026-start-and-end-level-not-compared" data-tags="nt wb" data-k="relative start share end pin storageEnd userconstraintdata v_state t008736 nodedata_plants">
+<h4>A storage's start share and its end level are two numbers nothing compares&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>The start is a <code>relative</code> share on <code>nodedata_plants</code>, the end pin a level in MWh on <code>userconstraintdata</code> written from it: editing the share leaves the end where it was.</dd></div>
+<div><dt>Code</dt><dd>both sheets of <a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>TYNDP-2026_National_Trends.xlsx</code></a>; nothing in <code>src/</code> reads them together</dd></div>
+<div><dt>Would take</dt><dd>The end written from the start by the builder, or the two compared.</dd></div>
+<div><dt>Page</dt><dd><a href="tyndp2026-scenario.html#storages-end-where-they-start">Storages end where they start</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-remove-that-removes-nothing-cannot-be-verified" data-tags="wb sd" data-k="remove method unmatched misspelled key merge">
+<h4>A <code>remove</code> that removes nothing cannot be verified&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A <code>remove</code> row that matches nothing says nothing, because rows written for every country on purpose look the same as a misspelled key.</dd></div>
+<div><dt>Code</dt><dd><code>merge_row_by_row</code>, <a class="ref" href="../src/source_data/source_data_loader.py#L1879"><code>source_data_loader.py:1879</code></a>; the report, <a class="ref" href="../src/source_data/source_data_loader.py#L1949"><code>:1949</code></a></dd></div>
+<div><dt>Would take</dt><dd>A way for a <code>remove</code> row to say it meant to match something.</dd></div>
+<div><dt>Page</dt><dd><a href="source-data.html#removing-something-that-is-not-there">Removing something that is not there</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-price-node-with-demand-gets-both-flags" data-tags="xl" data-k="usePrice nodeBalance price demand classification contradiction node">
+<h4>A price node with demand gets both flags&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A node with a <code>price</code> above 0 and a <code>demanddata</code> row is deduced to be both a price and a balance node. The contradiction check reads only <code>nodedata</code>, so the build says nothing; Backbone's <code>warnings.log</code> does (<code>../inc/1e_inputs.gms:2443</code>).</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L981"><code>bb_excel_pipeline.py:981</code></a> and <a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L994"><code>:994</code></a></dd></div>
+<div><dt>Would take</dt><dd>The check after the deductions, or no balance deduction on a price node.</dd></div>
+<div><dt>Page</dt><dd><a href="input-excel.html#how-a-node-is-classified">How a node is classified</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="headers-differing-only-in-case-stop-the-build" data-tags="wb sd" data-k="Capacity capacity duplicate header case AttributeError crash normalize_dataframe">
+<h4>Two headers that differ only in case stop the build&nbsp;<span class="lv" data-level="error">error</span></h4>
+<dl>
+<div><dt>Today</dt><dd><code>Capacity</code> and <code>capacity</code> on one sheet pass the repeated-header check, become one name when lower-cased, and stop the whole build with a Python error, not a build message.</dd></div>
+<div><dt>Code</dt><dd>the lower-casing, <a class="ref" href="../src/source_data/source_data_loader.py#L705"><code>source_data_loader.py:705</code></a>; the failure, <a class="ref" href="../src/utils.py#L500"><code>utils.py:500</code></a>; the call, <a class="ref" href="../build_input_data.py#L187"><code>build_input_data.py:187</code></a></dd></div>
+<div><dt>Would take</dt><dd>Headers compared after lower-casing, and reported like other repeats.</dd></div>
+<div><dt>Page</dt><dd><a href="source-workbook-conventions.html#a-header-used-twice">A header used twice</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-new-order-alone-does-not-rebuild" data-tags="sd wb" data-k="cache order files tabs precedence force_full_rerun rebuild">
+<h4>A new file or tab order is not a change to the cache&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>Precedence follows file and tab order, but the cache does not keep the order: a reorder alone rebuilds nothing, and <code>force_full_rerun</code> is needed.</dd></div>
+<div><dt>Code</dt><dd><code>_compare_sheet_hashes</code>, <a class="ref" href="../src/infrastructure/cache_manager.py#L447"><code>cache_manager.py:447</code></a>; the settings kept, <a class="ref" href="../src/infrastructure/cache_manager.py#L1168"><code>:1168</code></a></dd></div>
+<div><dt>Would take</dt><dd>The order kept with the hashes.</dd></div>
+<div><dt>Page</dt><dd><a href="source-data.html#order-alone-does-not-rebuild">Source data phase</a>; <a href="timeseries.html#order-alone-does-not-rebuild">Time series</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="undeclared-input-files-are-not-watched" data-tags="ts" data-k="reads_input_files cache rerun record processor files open undeclared own reader">
+<h4>A file a processor opens with code of its own is watched only if it is declared&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>The cache watches the files a processor's <code>reads_input_files</code> names. The shared readers note what they read, and a file read and not named is warned about; a file opened any other way is not seen. Left out of the declaration, it can be replaced and the old series stand.</dd></div>
+<div><dt>Code</dt><dd><code>_warn_on_undeclared_reads</code>, <a class="ref" href="../src/timeseries/timeseries_processor.py#L360"><code>timeseries_processor.py:360</code></a>; <code>undeclared_files</code>, <a class="ref" href="../src/infrastructure/processor_input_record.py#L145"><code>processor_input_record.py:145</code></a>; <code>_note_read</code>, <a class="ref" href="../src/timeseries/processors/base_processor.py#L199"><code>base_processor.py:199</code></a></dd></div>
+<div><dt>Would take</dt><dd>Every read going through the shared readers, which a processor written elsewhere need not use.</dd></div>
+<div><dt>Page</dt><dd><a href="timeseries.html#what-a-processor-declares">Adding a source</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="duplicate-rows-in-the-unit-limit-table" data-tags="ts" data-k="unit_limits_monthly duplicate rows month zone unittype year sort">
+<h4>Two rows of the unit limit table for one month: which is kept is not fixed&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>With a <code>year</code> column, duplicates are dropped after a sort that does not keep order, so which row survives is not fixed; without one, the first wins. A <code>year</code> that is not a number counts as every year.</dd></div>
+<div><dt>Code</dt><dd><code>_table</code>, <a class="ref" href="../src/timeseries/processors/unit_limits_monthly.py#L154"><code>unit_limits_monthly.py:154</code></a>; <a class="ref" href="../src/timeseries/processors/unit_limits_monthly.py#L184"><code>:184</code></a></dd></div>
+<div><dt>Would take</dt><dd>A warning naming the pair, or a sort that keeps order.</dd></div>
+<div><dt>Page</dt><dd><a href="unit-limits-timeseries.html#the-table">Unit limits by month: the table</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="nothing-checks-that-the-plan-and-the-run-match" data-tags="run" data-k="mod-storage-tracker tracker plan follow days stateTargets">
+<h4>Nothing checks that a planned year and its run model the same days&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd><code>run_model.py --tracker</code> makes the plan and the run from one command, so they match; a run started by hand with a plan of another length runs without a word.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../mod-storage-tracker/changes.inc#L11"><code>mod-storage-tracker/changes.inc:11</code></a></dd></div>
+<div><dt>Would take</dt><dd>The plan's days written beside its levels, and compared.</dd></div>
+<div><dt>Page</dt><dd><a href="mod-storage-tracker.html#what-it-needs">A planned year: what it needs</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="nothing-checks-a-capacity-factors-level" data-tags="ts" data-k="capacity factor plausible mean wind solar country validation value_range">
+<h4>Nothing checks a capacity factor's level&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A value outside a processor's declared range is warned about. Whether a country's mean capacity factor is plausible, nothing asks.</dd></div>
+<div><dt>Code</dt><dd><code>_warn_on_declaration_breaches</code>, <a class="ref" href="../src/timeseries/timeseries_processor.py#L155"><code>timeseries_processor.py:155</code></a></dd></div>
+<div><dt>Would take</dt><dd>A reference per country and technology to compare with.</dd></div>
+<div><dt>Page</dt><dd><a href="vre-timeseries.html#what-this-does-not-model">Wind and solar: what this does not model</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="checks-that-cannot-be-made-yet" data-tags="ts sd" data-k="emission group restype p_userconstraint selector slots dimension declared name check">
+<h4>Emissions, groups, constraint slots and reserve types cannot be checked yet&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A processor's grids, nodes, units and flows are checked against the source tables. Emissions, groups, <code>p_userconstraint</code> slots and <code>restype</code> have nothing to be checked against, so they pass unchecked.</dd></div>
+<div><dt>Code</dt><dd>"What is not here", <a class="ref" href="../src/source_workbook_shape.py#L41"><code>source_workbook_shape.py:41</code></a>; the dimensions checked, <a class="ref" href="../src/source_workbook_shape.py#L76"><code>:76</code></a></dd></div>
+<div><dt>Would take</dt><dd>Declaring tables, and the dictionary's slot contract in a form code can read.</dd></div>
+<div><dt>Page</dt><dd><a href="timeseries.html#a-name-the-model-does-not-have">A name the model does not have</a></dd></div>
+</dl>
+</article>
+
+</div>
+</section>
+
+<section id="says-too-little" data-topic="quiet" data-label="Says too little"><h3 id="deferred-by-the-source-data-pass">Says too little</h3>
+<p class="gaps-about">The build changes or drops something and says nothing, or too little to be noticed.</p>
+<div class="gaps">
+
+<article class="lk-item gap" id="a-units-grid-is-unittypedatas-and-a-unitdata-sheet-is-not-told" data-tags="wb sd" data-k="grid_output1 grid_input1 unitdata unittypedata connection overwritten build_unit_grid_and_node_columns">
+<h4>A grid written on a <code>unitdata</code> sheet is replaced without a word&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A unit's grids come from its unit type, so <code>grid_output1</code> on a <code>unitdata</code> sheet is overwritten, or blanked, unless no unit type has the column. One authority per connection is the rule; the silence is the gap.</dd></div>
+<div><dt>Code</dt><dd><code>build_unit_grid_and_node_columns</code>, <a class="ref" href="../src/source_data/source_data_loader.py#L950"><code>source_data_loader.py:950</code></a> and <a class="ref" href="../src/source_data/source_data_loader.py#L981"><code>:981</code></a></dd></div>
+<div><dt>Would take</dt><dd>A warning where the sheet's grid differs, or the column refused.</dd></div>
+<div><dt>Page</dt><dd><a href="source-workbook-conventions.html#where-a-grid-or-a-node-comes-from">Where a grid or a node comes from</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="demanddata-accepts-what-it-does-not-read" data-tags="wb xl" data-k="demanddata price influx emission node parameter accepted nothing reads PARAMETER_COLUMNS">
+<h4><code>demanddata</code> accepts node parameters and emission columns that nothing reads&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A demand sheet may carry node parameters such as <code>price</code> or <code>influx</code>, and <code>emission_*</code> columns, but the builder reads them from <code>nodedata</code> alone, so their values reach nothing.</dd></div>
+<div><dt>Code</dt><dd>accepted on purpose, <a class="ref" href="../src/source_workbook_shape.py#L268"><code>source_workbook_shape.py:268</code></a>; read from <code>nodedata</code>, <a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L1037"><code>bb_excel_pipeline.py:1037</code></a> and <a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L1547"><code>:1547</code></a></dd></div>
+<div><dt>Would take</dt><dd>The columns read from <code>demanddata</code> too, or reported there.</dd></div>
+<div><dt>Page</dt><dd><a href="source-workbook-conventions.html#a-column-nothing-reads">A column nothing reads</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-later-row-can-respell-a-unit" data-tags="wb sd" data-k="unit_name_prefix case spelling replace hki HKI unit name respelled">
+<h4>A later row can respell a unit's name&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>Keys keep their first spelling, but <code>unit</code> is not a key: a <code>replace</code> row writing <code>hki</code> over <code>HKI</code> names the unit <code>FI00_hki_gasCC</code>. A node keeps its first spelling.</dd></div>
+<div><dt>Code</dt><dd><code>_handle_replace</code>, <a class="ref" href="../src/source_data/source_data_loader.py#L1752"><code>source_data_loader.py:1752</code></a>; the keys, <a class="ref" href="../src/source_data/source_data_pipeline.py#L154"><code>source_data_pipeline.py:154</code></a></dd></div>
+<div><dt>Would take</dt><dd>The unit name rebuilt from the kept keys.</dd></div>
+<div><dt>Page</dt><dd><a href="source-workbook-conventions.html#case-is-folded-first-spelling-wins">Case is folded, first spelling wins</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-unit-name-can-contain-na" data-tags="sd" data-k="NA unittype grid blank key unit node name FI00_&lt;NA&gt; nothing identifies no unittype">
+<h4>A unit or node name can contain <code>&lt;NA&gt;</code>&nbsp;<span class="lv" data-level="error">error</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A row with a blank <code>grid</code> or <code>unittype</code> is reported as an error, and stays: a blank <code>grid</code> builds a node <code>FI00_&lt;NA&gt;</code> that reaches <code>inputData.xlsx</code>, a blank <code>unittype</code> a unit of that name with no connections.</dd></div>
+<div><dt>Code</dt><dd>the report, <a class="ref" href="../src/source_data/source_data_loader.py#L556"><code>source_data_loader.py:556</code></a>; the names, <a class="ref" href="../src/source_data/source_data_loader.py#L891"><code>:891</code></a> and <a class="ref" href="../src/source_data/source_data_loader.py#L1183"><code>:1183</code></a></dd></div>
+<div><dt>Would take</dt><dd>The row dropped once it is reported.</dd></div>
+<div><dt>Page</dt><dd><a href="source-workbook-conventions.html#a-row-that-identifies-nothing">A row that identifies nothing</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="silent-steps-that-change-what-reaches-the-model" data-tags="sd" data-k="expand_all_country count all method replace output1 suffix rename empty unittypedata">
+<h4>Three steps that change the tables without a count&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd><ul>
+<li>A <code>country = all</code> row becomes a row per country, uncounted.</li>
+<li>An empty <code>unittypedata</code> leaves every unit unnamed: a table that looks empty rather than unbuilt.</li>
+<li>A blank <code>method</code> is read as <code>replace</code>, and a numeric <code>*_output1</code> column loses its suffix.</li></ul></dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/source_data/source_data_loader.py#L1354"><code>source_data_loader.py:1354</code></a>; <a class="ref" href="../src/source_data/source_data_loader.py#L1117"><code>:1117</code></a>; <a class="ref" href="../src/source_data/source_data_loader.py#L744"><code>:744</code></a> and <a class="ref" href="../src/source_data/source_data_loader.py#L768"><code>:768</code></a></dd></div>
+<div><dt>Would take</dt><dd>A count each.</dd></div>
+<div><dt>Page</dt><dd><a href="source-data.html#where-a-row-can-leave">Where a row can leave</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="excluding-a-node-is-counted-for-units-only" data-tags="sd" data-k="exclude_grids exclude_nodes blacklist count nodedata demanddata transferdata">
+<h4>Excluding a node is counted for units only&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>The build counts the units <code>exclude_grids</code> and <code>exclude_nodes</code> take out, not the rows they drop from <code>nodedata</code>, <code>demanddata</code> and <code>transferdata</code>.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/source_data/source_data_pipeline.py#L360"><code>source_data_pipeline.py:360</code></a></dd></div>
+<div><dt>Would take</dt><dd>A count beside the units'.</dd></div>
+<div><dt>Page</dt><dd><a href="source-data.html#what-the-blacklists-remove">What the blacklists remove</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-sheet-that-normalises-to-nothing-loses-its-column-names" data-tags="sd" data-k="normalize_dataframe empty frame columns schema ## marked KeyError contract">
+<h4>A sheet that normalises to nothing loses its column names&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A sheet whose every row is marked <code>##</code> arrives with no columns, because <code>normalize_dataframe</code> returns an empty frame without them. The <code>userconstraintdata</code> step guards against it.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/source_data/source_data_loader.py#L699"><code>source_data_loader.py:699</code></a>; the guard, <a class="ref" href="../src/source_data/source_data_pipeline.py#L413"><code>source_data_pipeline.py:413</code></a></dd></div>
+<div><dt>Would take</dt><dd>An empty frame that keeps its columns.</dd></div>
+<div><dt>Page</dt><dd><a class="ref" href="../tests/README.md"><code>tests/README.md</code></a>, the boundary map</dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-pecd-folder-missing-climate-years-is-silent" data-tags="ts" data-k="VRE_PECD folder climate years missing files zeros download">
+<h4>A PECD folder missing some climate years writes zeros without a line&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd><code>VRE_PECD</code> warns only when no file covers the window; the years a folder lacks become zeros at the GDX.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/VRE_PECD.py#L985"><code>VRE_PECD.py:985</code></a></dd></div>
+<div><dt>Would take</dt><dd>A warning naming the years the folder lacks.</dd></div>
+<div><dt>Page</dt><dd><a href="vre-timeseries.html#zeros-and-holes">Zeros and holes</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-three-letter-match-can-take-a-neighbours-zone" data-tags="ts" data-k="VRE_PECD zone prefix match NOS1 NOS2 offshore zone_folding">
+<h4>A three-letter zone match can take a neighbour's zone&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>Nodes are matched to PECD's zones on four letters, then three, then two, and only two warns: on offshore wind <code>NOS1</code> takes <code>NOS2</code>'s zone, and the two get one series.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/VRE_PECD.py#L571"><code>VRE_PECD.py:571</code></a>; the two-letter warning, <a class="ref" href="../src/timeseries/processors/VRE_PECD.py#L646"><code>:646</code></a></dd></div>
+<div><dt>Would take</dt><dd>A warning at three letters, or a zone map; <code>zone_folding</code> is the remedy today.</dd></div>
+<div><dt>Page</dt><dd><a href="vre-timeseries.html#which-zone-a-node-gets">Which zone a node gets</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="hydro-inflow-partial-series" data-tags="ts" data-k="hydro_inflow_PECD42 inflow missing file series week forward fill">
+<h4>A missing inflow series is silent unless the whole year is missing&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>When one series file of a year is absent, its nodes repeat the week before for a week, then have no water to the year's end; only a climate year with no file at all is named.</dd></div>
+<div><dt>Code</dt><dd><code>_hourly</code>, <a class="ref" href="../src/timeseries/processors/hydro_inflow_PECD42.py#L205"><code>hydro_inflow_PECD42.py:205</code></a>; the warning, <a class="ref" href="../src/timeseries/processors/hydro_inflow_PECD42.py#L239"><code>:239</code></a></dd></div>
+<div><dt>Would take</dt><dd>A warning for a node whose series stops inside the window.</dd></div>
+<div><dt>Page</dt><dd><a href="hydro-pecd42.html#fetching">Hydro: fetching</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-ceiling-of-zero-all-year-writes-no-series" data-tags="ts" data-k="hydro_storage_limits_shares ceiling floor zero upwardLimit share table">
+<h4>A ceiling of zero in every week writes no series&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A limit whose year sums to zero is skipped, which is right for a floor. A ceiling of zero all year leaves the constant <code>upwardLimit</code>: a full-size storage.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/hydro_storage_limits_shares.py#L176"><code>hydro_storage_limits_shares.py:176</code></a></dd></div>
+<div><dt>Would take</dt><dd>A ceiling of zero written, or reported.</dd></div>
+<div><dt>Page</dt><dd><a href="hydro-pecd42.html#zeros">Hydro: zeros</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-scenario-year-the-unit-limit-table-does-not-hold" data-tags="ts" data-k="unit_limits_monthly scenario year table availability must-run constant nothing to build">
+<h4>A scenario year the unit limit table does not hold gives an info line&nbsp;<span class="lv" data-level="info">info</span></h4>
+<dl>
+<div><dt>Today</dt><dd>With no rows for the build's scenario year, the info line says only that there is nothing to build, and every unit keeps its constant availability.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/unit_limits_monthly.py#L154"><code>unit_limits_monthly.py:154</code></a>; the line, <a class="ref" href="../src/timeseries/processors/unit_limits_monthly.py#L233"><code>:233</code></a></dd></div>
+<div><dt>Would take</dt><dd>A warning naming the years the table does hold.</dd></div>
+<div><dt>Page</dt><dd><a href="unit-limits-timeseries.html#trap-year">Unit limits by month</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="ev-fleet-file-missing-names-no-node" data-tags="ts" data-k="fixed_charging.csv week_profiles.csv missing file fleet EV_fleet_demand zero demand unbuilt nodes">
+<h4>A missing fleet file does not name the nodes it leaves empty&nbsp;<span class="lv" data-level="warn">warn</span></h4>
+<dl>
+<div><dt>Today</dt><dd>The warning names the missing <code>fixed_charging.csv</code> or <code>week_profiles.csv</code>, not the nodes it would feed, which reach GAMS with no demand.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/EV_fleet_demand.py#L206"><code>EV_fleet_demand.py:206</code></a>; the file warnings, <a class="ref" href="../src/timeseries/processors/base_EV_fleets.py#L128"><code>base_EV_fleets.py:128</code></a></dd></div>
+<div><dt>Would take</dt><dd>The nodes listed as unbuilt when their file is missing.</dd></div>
+<div><dt>Page</dt><dd><a href="ev-fleets.html#zeros">EV fleets: zeros</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-climate-year-with-no-rows-writes-no-file" data-tags="ts" data-k="climate year window rows file GDX split find_incomplete_climate_windows">
+<h4>A climate year a processor returns no rows for gets no file&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>The window split skips a year with no rows, and the completeness check sees only windows that exist: the year gets no file, and a run of it no series.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/timeseries_helpers.py#L683"><code>timeseries_helpers.py:683</code></a>; <code>find_incomplete_climate_windows</code>, <a class="ref" href="../src/timeseries/timeseries_helpers.py#L517"><code>:517</code></a></dd></div>
+<div><dt>Would take</dt><dd>A warning naming the year.</dd></div>
+<div><dt>Page</dt><dd><a href="timeseries.html#the-time-axis">The time axis</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-failed-processor-keeps-its-last-output" data-tags="ts run" data-k="failed processor partial rerun stale GDX include contributions _abandon">
+<h4>After a failure, a run reads the processor's previous series&nbsp;<span class="lv" data-level="warn">warn</span></h4>
+<dl>
+<div><dt>Today</dt><dd>On a partial rerun a failed processor's old GDX files, include block and cached contributions stay, so a run reads the last build's series. The failure is reported; the stale series are not.</dd></div>
+<div><dt>Code</dt><dd><code>_abandon</code>, <a class="ref" href="../src/timeseries/timeseries_processor.py#L360"><code>timeseries_processor.py:360</code></a></dd></div>
+<div><dt>Would take</dt><dd>The old output removed, or the build marked.</dd></div>
+<div><dt>Page</dt><dd><a href="timeseries.html#a-failed-processor-keeps-its-last-output">Time series: what is cached</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-removed-spec-stays-in-the-folder" data-tags="ts run" data-k="spec removed config gdx_name_suffix changed stale files include dropped cached contributions">
+<h4>A spec taken out of the config keeps its series until a full rerun&nbsp;<span class="lv" data-level="info">info</span></h4>
+<dl>
+<div><dt>Today</dt><dd>Its cached contributions are dropped with an info line, but its GDX files and include block stay, and a run reads them. A changed <code>gdx_name_suffix</code> leaves the old files the same way.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/infrastructure/cache_manager.py#L751"><code>cache_manager.py:751</code></a>; the specs compared, <a class="ref" href="../src/infrastructure/cache_manager.py#L494"><code>:494</code></a></dd></div>
+<div><dt>Would take</dt><dd>A removed spec as a cause of a full rerun, or its files pruned.</dd></div>
+<div><dt>Page</dt><dd><a href="timeseries.html#a-removed-spec-stays-in-the-folder">Time series: what is cached</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-spec-without-a-gdx-name-suffix-is-never-loaded" data-tags="ts run" data-k="gdx_name_suffix import_timeseries include file name loaded">
+<h4>A spec without <code>gdx_name_suffix</code> writes files the run never loads&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>The files are written as <code>ts_cf_1982.gdx</code>; the include looks for <code>ts_cf__1982.gdx</code> and skips what it does not find. Every spec of the shipped config gives a suffix.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/GDX_exchange.py#L420"><code>GDX_exchange.py:420</code></a>; <a class="ref" href="../src/timeseries/timeseries_helpers.py#L268"><code>timeseries_helpers.py:268</code></a>; the default, <a class="ref" href="../src/infrastructure/config_reader.py#L126"><code>config_reader.py:126</code></a></dd></div>
+<div><dt>Would take</dt><dd>A suffix required, or the include naming the files written.</dd></div>
+<div><dt>Page</dt><dd><a href="timeseries.html#what-a-build-produces">What a build produces</a></dd></div>
+</dl>
+</article>
+
+</div>
+</section>
+
+<section id="does-not-fit" data-topic="fit" data-label="Does not fit"><h3>Does not fit</h3>
+<p class="gaps-about">Two parts of the project that do not work together yet, or a rule that reaches some tables and not others.</p>
+<div class="gaps">
+
+<article class="lk-item gap" id="an-output1-column-and-its-bare-name-split" data-tags="wb sd xl" data-k="capacity_output1 capacity output1 suffix text cell dash unknown TBD vomCosts zero capacity dropped units normalize_dataframe _normalize_unitdata_columns">
+<h4>A word in one sheet's <code>capacity_output1</code> takes the capacity of every other unit sheet&nbsp;<span class="lv" data-level="info">info</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A <code>-</code> or a word such as <code>unknown</code> in one sheet's <code>capacity_output1</code> is not reported, and keeps that column as text with its suffix while every other sheet's becomes <code>capacity</code>. The builder reads <code>capacity_output1</code>, so the units of every other sheet are dropped as having zero capacity. Every <code>*_output1</code> parameter splits the same way.</dd></div>
+<div><dt>Code</dt><dd>the rename, <a class="ref" href="../src/source_data/source_data_loader.py#L768"><code>source_data_loader.py:768</code></a>; what counts as a number, <a class="ref" href="../src/utils.py#L224"><code>utils.py:224</code></a> and <a class="ref" href="../src/utils.py#L311"><code>:311</code></a>; the builder, <a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L1805"><code>bb_excel_pipeline.py:1805</code></a>; the drop, <a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L449"><code>:449</code></a></dd></div>
+<div><dt>Would take</dt><dd>The suffix taken off whatever the column holds, or the two spellings merged in the builder.</dd></div>
+<div><dt>Page</dt><dd><a href="source-workbook-conventions.html#a-word-in-an-output1-column">A word in an <code>_output1</code> column</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="country--all-is-expanded-for-three-tables-of-five" data-tags="wb sd" data-k="country all expand transferdata userconstraintdata from_country to_country">
+<h4><code>country = all</code> reaches three tables of five&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd><code>all</code> is expanded on <code>nodedata</code>, <code>demanddata</code> and <code>unitdata</code>. On <code>transferdata</code> and <code>userconstraintdata</code> an <code>all</code> row matches no country and is dropped. No shipped sheet writes one there.</dd></div>
+<div><dt>Code</dt><dd>the expansions, <a class="ref" href="../src/source_data/source_data_pipeline.py#L252"><code>source_data_pipeline.py:252</code></a>, <a class="ref" href="../src/source_data/source_data_pipeline.py#L265"><code>:265</code></a>, <a class="ref" href="../src/source_data/source_data_pipeline.py#L278"><code>:278</code></a>; the other two, <a class="ref" href="../src/source_data/source_data_pipeline.py#L296"><code>:296</code></a>, <a class="ref" href="../src/source_data/source_data_pipeline.py#L316"><code>:316</code></a></dd></div>
+<div><dt>Would take</dt><dd>Both ends expanded on <code>transferdata</code>, and <code>userconstraintdata</code> expanded before its filter.</dd></div>
+<div><dt>Page</dt><dd><a href="source-workbook-conventions.html#rows-that-apply-to-everything">Rows that apply to everything</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="user-constraints-ignore-the-exclusions" data-tags="sd xl" data-k="exclude_grids exclude_nodes userconstraintdata p_userconstraint excluded node unit country_codes">
+<h4>Excluding a node leaves the user constraints that name it&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd><code>exclude_grids</code> and <code>exclude_nodes</code> do not reach <code>userconstraintdata</code>, so every constraint row is written. Leaving a country out of <code>country_codes</code> does remove its constraints.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/source_data/source_data_pipeline.py#L316"><code>source_data_pipeline.py:316</code></a>; <code>create_p_userconstraint</code>, <a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L1679"><code>bb_excel_pipeline.py:1679</code></a></dd></div>
+<div><dt>Would take</dt><dd>The exclusions applied to the slots that name a node or a unit.</dd></div>
+<div><dt>Page</dt><dd><a href="source-workbook-conventions.html#user-constraints-keep-excluded-names">Workbook conventions</a>; <a href="source-data.html#what-the-blacklists-remove">What the blacklists remove</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="tyndp2026-pecd42-weather-set" data-tags="nt ts" data-k="PECD 4.2 history weather climate years NOS0 NOS1 NOS2 NOS3 CZ00 demand profiles 30 zones">
+<h4>The shipped scenario cannot be built on PECD 4.2's history&nbsp;<span class="lv" data-level="warn">warn</span></h4>
+<dl>
+<div><dt>Today</dt><dd>Demand over historical weather years comes from the TYNDP 2024 profiles, which have southern Norway as one zone, <code>NOS0</code>, and refuse Czechia's sheet, so four of the scenario's zones would get no demand.</dd></div>
+<div><dt>Code</dt><dd><code>ALLOWED_COUNTRIES</code>, <a class="ref" href="../src/timeseries/processors/elec_demand_TYNDP2024.py#L118"><code>elec_demand_TYNDP2024.py:118</code></a></dd></div>
+<div><dt>Would take</dt><dd>Demand profiles for the 30 zones over the history years.</dd></div>
+<div><dt>Page</dt><dd><a href="tyndp2026-scenario.html#weather">TYNDP 2026 scenario: weather</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="czechias-2030-demand-sheet-is-refused" data-tags="ts" data-k="CZ00 Czechia elec_demand_TYNDP2024 month 1 12 0 11 sheet refused">
+<h4>Czechia's sheet of the TYNDP 2024 demand profiles is refused&nbsp;<span class="lv" data-level="warn">warn</span></h4>
+<dl>
+<div><dt>Today</dt><dd>Its sheet numbers months 1 to 12 where the reader expects 0 to 11, so every rebuild of the cache warns and <code>CZ00</code> gets no electricity demand, though it is in <code>ALLOWED_COUNTRIES</code>.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/elec_demand_TYNDP2024.py#L388"><code>elec_demand_TYNDP2024.py:388</code></a>; the list, <a class="ref" href="../src/timeseries/processors/elec_demand_TYNDP2024.py#L118"><code>:118</code></a></dd></div>
+<div><dt>Would take</dt><dd>That sheet's months read as they are, or <code>CZ00</code> off the list.</dd></div>
+<div><dt>Page</dt><dd><a href="elec-demand-timeseries.html#which-countries-and-which-climate-years">Which zones and which climate years</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="dh-rows-southern-norway" data-tags="wb ts nt" data-k="district heating NOS0 NOS1 NOS2 NOS3 Norway demanddata_DH_own_projection dheat">
+<h4>The district heating rows know southern Norway as <code>NOS0</code>&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>The workbook writes southern Norway as <code>NOS0</code>. A config of the shipped zones, <code>NOS1</code> to <code>NOS3</code>, filters those rows out and has no heat there.</dd></div>
+<div><dt>Code</dt><dd>the sheet <code>demanddata_dh</code> of <a class="ref" href="../src_files/data_files/demanddata_DH_own_projection.xlsx"><code>demanddata_DH_own_projection.xlsx</code></a>; the country filter, <a class="ref" href="../src/source_data/source_data_pipeline.py#L204"><code>source_data_pipeline.py:204</code></a></dd></div>
+<div><dt>Would take</dt><dd>Rows for the three zones.</dd></div>
+<div><dt>Page</dt><dd><a href="dh-demand-timeseries.html#the-rows-in-git">District heating: the rows in git</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="dh-rows-2050" data-tags="wb ts" data-k="district heating 2050 year rows demanddata_DH_own_projection dheat No demand data found for grid">
+<h4>No district heating row for 2050&nbsp;<span class="lv" data-level="warn">warn</span></h4>
+<dl>
+<div><dt>Today</dt><dd>The rows run from 2015 to 2040, and a row is read only in its own scenario year: a 2050 build with the district heating spec warns "No demand data found for grid 'dheat'", without saying why.</dd></div>
+<div><dt>Code</dt><dd>the year filter, <a class="ref" href="../src/source_data/source_data_loader.py#L1446"><code>source_data_loader.py:1446</code></a>; the warning, <a class="ref" href="../src/timeseries/timeseries_processor.py#L459"><code>timeseries_processor.py:459</code></a></dd></div>
+<div><dt>Would take</dt><dd>Rows for 2050.</dd></div>
+<div><dt>Page</dt><dd><a href="dh-demand-timeseries.html#the-rows-in-git">District heating: the rows in git</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="mod-simplify-nebb-runs-on-no-shipped-folder" data-tags="run nt" data-k="mod-simplify-NEBB Polish merge PL00_ror t_jump 24 user constraints abort tracker">
+<h4><code>mod-simplify-NEBB</code> stops on every folder the shipped config builds&nbsp;<span class="lv" data-level="error">error</span></h4>
+<dl>
+<div><dt>Today</dt><dd>Three checks stop it before the first solve: <code>PL00_ror</code> has no start for the Polish merge, a week a solve is not the day its day blocks need, and the folders carry user constraints. Untried with <code>--tracker</code>.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../mod-simplify-NEBB/changes.inc#L71"><code>changes.inc:71</code></a>; <a class="ref" href="../mod-simplify-NEBB/modInit.inc#L41"><code>modInit.inc:41</code></a>; <a class="ref" href="../mod-simplify-NEBB/changes_loop.inc#L14"><code>changes_loop.inc:14</code></a>, all in <code>mod-simplify-NEBB/</code></dd></div>
+<div><dt>Would take</dt><dd>Each of the three handled, or the mod kept for configs of one's own.</dd></div>
+<div><dt>Page</dt><dd><a href="mod-simplifying-NEBB.html#shipped-config">Simplifying for speed: the shipped config</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="check-hydro-sources-shipped-data" data-tags="tools nt" data-k="check_hydro_sources unitdata_hydro nodedata_plants capacity_input1 hydro_level_limits zone factors fleet water">
+<h4>The hydro source check cannot read the shipped workbook&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>The tool reads sheets named exactly <code>unitdata</code> and <code>nodedata</code>, pumps from <code>capacity_output1</code>, and limits from TYNDP's package or MAF2019. The shipped workbook has <code>unitdata_hydro</code>, <code>nodedata_plants</code>, pumps on <code>capacity_input1</code> and a share table.</dd></div>
+<div><dt>Code</dt><dd><code>read_workbook_capacities</code>, <a class="ref" href="../tools/check_hydro_sources.py#L424"><code>tools/check_hydro_sources.py:424</code></a>; the limits, <a class="ref" href="../tools/check_hydro_sources.py#L1012"><code>:1012</code></a></dd></div>
+<div><dt>Would take</dt><dd>The tool taught the shipped workbook's layout.</dd></div>
+<div><dt>Page</dt><dd><a href="hydro-pecd42.html#does-the-fleet-match-its-water">Does the fleet match its water</a></dd></div>
+</dl>
+</article>
+
+</div>
+</section>
+
+<section id="misleads" data-topic="misleads" data-label="Misleads"><h3>Misleads</h3>
+<p class="gaps-about">A message that asks for nothing, or says what is not so.</p>
+<div class="gaps">
+
+<article class="lk-item gap" id="a-unit-limits-warning-names-the-wrong-fallback" data-tags="ts" data-k="unit_limits_monthly warning constant availability no minimum minGen">
+<h4>The unit limits warning names a fallback that is not always so&nbsp;<span class="lv" data-level="warn">warn</span></h4>
+<dl>
+<div><dt>Today</dt><dd>Both specs end the warning "These keep their constant availability and no minimum." In the minimum's spec a refused unit may keep the other spec's availability series, or a constant <code>minGen</code> its row writes.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/unit_limits_monthly.py#L228"><code>unit_limits_monthly.py:228</code></a></dd></div>
+<div><dt>Would take</dt><dd>Wording per spec.</dd></div>
+<div><dt>Page</dt><dd><a href="unit-limits-timeseries.html#what-a-build-says">Unit limits by month: what a build says</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="the-isolated-hour-check-speaks-on-offshore" data-tags="ts" data-k="VRE_PECD isolated empty hour dropout offshore storm">
+<h4>The isolated empty hour check warns on every offshore build&nbsp;<span class="lv" data-level="warn">warn</span></h4>
+<dl>
+<div><dt>Today</dt><dd>PECD 4.2's offshore downloads have empty hours between two above 0.5, so the warning fires on every build that reads them, and changes nothing. Whether those are storm stops or lost values is not known.</dd></div>
+<div><dt>Code</dt><dd><code>_report_isolated_dropouts</code>, <a class="ref" href="../src/timeseries/processors/VRE_PECD.py#L743"><code>VRE_PECD.py:743</code></a></dd></div>
+<div><dt>Would take</dt><dd>A decision: a warning, an info line, or the hours accepted.</dd></div>
+<div><dt>Page</dt><dd><a href="vre-timeseries.html#msg-isolated">Wind and solar: the message</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="run-model-cpus-warns-on-every-run" data-tags="run" data-k="--cpus --threads run_model run_backbone threads_warning pin performance cores">
+<h4><code>--cpus</code> from <code>run_model.py</code> warns on every run&nbsp;<span class="lv" data-level="warn">warn</span></h4>
+<dl>
+<div><dt>Today</dt><dd><code>run_model.py</code> sets threads through a mod layer, not the runner's <code>--threads</code>, so the runner warns as if threads were <code>-1</code>, while the folder runs one thread.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../run_model.py#L410"><code>run_model.py:410</code></a>; the warning in <code>../scripts/run_backbone.py:563</code></dd></div>
+<div><dt>Would take</dt><dd>The runner's own <code>--threads</code> passed through.</dd></div>
+<div><dt>Page</dt><dd><a href="running-the-model.html#msg-cpus-threads">Running the model: the warning</a>; <a href="running-the-model.html#performance-cores-an-optional-safeguard">Performance cores</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="run-model-prints-a-results-command-that-stops" data-tags="run" data-k="print_results -s r_info_solveStatus r_cost_realizedCost r_cost_penalty hint commas">
+<h4>The results command <code>run_model.py</code> prints at the end stops on its own arguments&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>The hint gives <code>-s</code> three names, but it takes one, so <code>print_results.py</code> stops; separated by commas they work.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../run_model.py#L591"><code>run_model.py:591</code></a>; <code>../scripts/print_results.py:338</code></dd></div>
+<div><dt>Would take</dt><dd>Commas in the hint.</dd></div>
+<div><dt>Page</dt><dd><a href="running-the-model.html#msg-end">Running the model: the closing lines</a>; <a href="running-the-model.html#check-every-solve">Every solve succeeded</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-constraint-sheet-without-its-unused-columns-warns" data-tags="xl wb" data-k="uc_data missing required columns userconstraintdata dimension selector">
+<h4>A constraint sheet without its unused columns warns&nbsp;<span class="lv" data-level="warn">warn</span></h4>
+<dl>
+<div><dt>Today</dt><dd>It fires when a <code>userconstraintdata</code> sheet leaves out dimension columns its constraints do not use, which the code's own comment calls ordinary. The shipped sheet carries all four.</dd></div>
+<div><dt>Code</dt><dd><code>create_p_userconstraint</code>, <a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L1717"><code>bb_excel_pipeline.py:1717</code></a></dd></div>
+<div><dt>Would take</dt><dd>No warning when only selector columns are missing.</dd></div>
+<div><dt>Page</dt><dd><a href="input-excel.html#what-a-build-says">Input Excel: what a build says</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-constraint-sheet-without-country-warns" data-tags="wb sd" data-k="Whitelist skipped missing column country userconstraintdata every country">
+<h4>A constraint sheet without <code>country</code> warns on correct data&nbsp;<span class="lv" data-level="warn">warn</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A <code>userconstraintdata</code> sheet may leave <code>country</code> out to hold constraints for every country; the filter then warns "Whitelist skipped", though the rows are read as meant.</dd></div>
+<div><dt>Code</dt><dd><code>apply_whitelist</code>, <a class="ref" href="../src/source_data/source_data_loader.py#L1435"><code>source_data_loader.py:1435</code></a>; the call, <a class="ref" href="../src/source_data/source_data_pipeline.py#L319"><code>source_data_pipeline.py:319</code></a></dd></div>
+<div><dt>Would take</dt><dd>No warning for that column on that table, or the column required.</dd></div>
+<div><dt>Page</dt><dd><a href="source-workbook-conventions.html#country-and-the-three-tables-that-ignore-it"><code>country</code>, and the three tables that ignore it</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-missing-optional-key-column-warns" data-tags="sd" data-k="merge_row_by_row key_columns not found unit_name_prefix 3rd dimension optional">
+<h4>The merge warns when no sheet has an optional key column&nbsp;<span class="lv" data-level="warn">warn</span></h4>
+<dl>
+<div><dt>Today</dt><dd>It fires when no sheet of a table carries a key such as <code>unit_name_prefix</code>; the column is created empty and the merge is right. The shipped workbook carries every key.</dd></div>
+<div><dt>Code</dt><dd><code>merge_row_by_row</code>, <a class="ref" href="../src/source_data/source_data_loader.py#L1702"><code>source_data_loader.py:1702</code></a></dd></div>
+<div><dt>Would take</dt><dd>Optional keys named as such, and not reported.</dd></div>
+<div><dt>Page</dt><dd><a href="source-data.html#what-a-build-says">Source data phase: what a build says</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-narrower-constraint-row-warns-as-written-twice" data-tags="sd wb" data-k="userconstraintdata written twice dead text all year catch-all exemption narrower">
+<h4>A year's constraint row under its <code>all</code> row warns as written twice&nbsp;<span class="lv" data-level="warn">warn</span></h4>
+<dl>
+<div><dt>Today</dt><dd><code>userconstraintdata</code> drops <code>scenario</code> and <code>year</code> before its merge, so the exemption for a row narrower than its <code>all</code> row cannot apply. The warning calls the catch-all dead text, though every other year reads it.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/source_data/source_data_pipeline.py#L413"><code>source_data_pipeline.py:413</code></a>; <code>_catch_all</code>, <a class="ref" href="../src/source_data/source_data_loader.py#L1843"><code>source_data_loader.py:1843</code></a></dd></div>
+<div><dt>Would take</dt><dd>The exemption decided before those columns are dropped.</dd></div>
+<div><dt>Page</dt><dd><a href="source-workbook-conventions.html#a-year-row-above-its-catch-all">Workbook conventions</a>; <a href="source-workbook-conventions.html#a-key-written-twice-in-one-sheet">A key written twice in one sheet</a></dd></div>
+</dl>
+</article>
+
+</div>
+</section>
+
+<section id="rules-known-to-be-provisional" data-topic="provisional" data-label="Provisional"><h3>Provisional</h3>
+<p class="gaps-about">A rule whose author knows it is not the final answer, or whose intent nothing records.</p>
+<div class="gaps">
+
+<article class="lk-item gap" id="a-zero-written-where-backbone-reads-it-as-not-set" data-tags="xl" data-k="zero not set dollar gated multiplier default sweep">
+<h4>A zero written where Backbone reads it as not set&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>Backbone reads some written zeros as absent: a <code>multiplier</code> of 0 becomes 1 (<code>../inc/1e_inputs.gms:1507</code>), and the build writes no <code>multiplier</code>. The other parameters it writes have not been checked for the same.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/backbone_params.py#L171"><code>backbone_params.py:171</code></a></dd></div>
+<div><dt>Would take</dt><dd>A pass over each written parameter against how Backbone reads a 0.</dd></div>
+<div><dt>Page</dt><dd><a href="input-excel.html#zero-is-not-a-number-here">Zero is not a number here</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="the-cv-test-in-the-capacity-rule-never-fires" data-tags="xl" data-k="cv cb extraction CHP fill_capacities capacity derived input outputs">
+<h4>The <code>cv</code> test in the capacity rule never fires&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>An extraction plant is left out of the rule only when an output's <code>cv</code> is above 0, but Backbone's <code>cv</code> is below 0, so a plant with a valid <code>cv</code> gets its input derived from the sum of its outputs; six shipped unit types carry one. The test uses 0.15, which Backbone refuses.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L339"><code>bb_excel_pipeline.py:339</code></a> and <a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L370"><code>:370</code></a>; <a class="ref" href="../tests/unit/bb_excel/test_capacities_and_redundant_units.py#L100"><code>test_capacities_and_redundant_units.py:100</code></a></dd></div>
+<div><dt>Would take</dt><dd>A decision whether the sum is right for these plants.</dd></div>
+<div><dt>Page</dt><dd><a href="input-excel.html#capacities-it-fills-in">Capacities it fills in</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-country-all-row-merges-last-in-its-sheet" data-tags="wb sd" data-k="country all expand_all_country order precedence written twice copies">
+<h4>A <code>country = all</code> row wins over its own sheet's country rows&nbsp;<span class="lv" data-level="warn">warn</span></h4>
+<dl>
+<div><dt>Today</dt><dd>Its copies are placed after the sheet's other rows, so they replace a country's own row for the same key, with a written-twice warning. Nothing records whether this is meant.</dd></div>
+<div><dt>Code</dt><dd><code>expand_all_country</code>, <a class="ref" href="../src/source_data/source_data_loader.py#L1376"><code>source_data_loader.py:1376</code></a></dd></div>
+<div><dt>Would take</dt><dd>A decision; or the copies placed where the <code>all</code> row sat.</dd></div>
+<div><dt>Page</dt><dd><a href="source-workbook-conventions.html#a-country-row-beside-an-all-row">Workbook conventions</a>; <a href="source-data.html#all-rows-merge-last">Source data phase: precedence</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="tyndp2026-hydro-limits" data-tags="nt" data-k="hydro minGen ramp availability weekly power limit measuring aid unitdata_hydro">
+<h4>The shipped scenario's hydro has no minimum, ramp or power limit&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd><code>unitdata_hydro</code> carries capacity and cost alone, with no minimum, ramp, availability below one or weekly power limit, so a run shows what the fleet, the water and the level limits do on their own.</dd></div>
+<div><dt>Code</dt><dd>the sheet <code>unitdata_hydro</code> of <a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>TYNDP-2026_National_Trends.xlsx</code></a></dd></div>
+<div><dt>Would take</dt><dd>Limits in the workbook, once runs show which are needed.</dd></div>
+<div><dt>Page</dt><dd><a href="tyndp2026-scenario.html#hydro">TYNDP 2026 scenario: hydro</a>; <a href="hydro-pecd42.html#minimum-generation">Hydro: minimum generation</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="the-2040-demand-profiles-go-below-zero" data-tags="ts" data-k="elec_demand_TYNDP2024 2040 profile negative SE04 UK00 DKW1 net embedded generation PROFILE_WORKBOOK">
+<h4>The 2040 demand profiles go below zero&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd>The 2040 workbook has hours below zero in SE04, UK00 and DKW1, so every scenario year reads the 2030 profiles: a 2040 build has 2040's energy on 2030's hours. Whether those are net of generation is for the data's authors to say.</dd></div>
+<div><dt>Code</dt><dd><code>PROFILE_WORKBOOK</code>, <a class="ref" href="../src/timeseries/processors/elec_demand_TYNDP2024.py#L95"><code>elec_demand_TYNDP2024.py:95</code></a></dd></div>
+<div><dt>Would take</dt><dd>Their answer; then the 2040 workbook, or a repair that writes no false zero.</dd></div>
+<div><dt>Page</dt><dd><a href="elec-demand-timeseries.html#only-the-2030-workbook-is-used">Every scenario year reads the 2030 profiles</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="the-pecd-download-does-not-follow-the-scenario-year" data-tags="ts" data-k="VRE_PECD input_sub_folder fleet turbine scenario year PecdFile wind solar">
+<h4>The PECD download a spec reads does not follow the scenario year&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A spec reads one folder, so every scenario year gets the same fleet or turbine, though the record kept of each file would let the choice follow the year.</dd></div>
+<div><dt>Code</dt><dd><code>PecdFile</code>, <a class="ref" href="../src/timeseries/processors/VRE_PECD.py#L64"><code>VRE_PECD.py:64</code></a></dd></div>
+<div><dt>Would take</dt><dd>A folder per scenario year, chosen from the files' records.</dd></div>
+<div><dt>Page</dt><dd><a href="vre-timeseries.html#one-folder-one-download">One folder, one download</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="climate-years-stop-at-2016" data-tags="ts run" data-k="climate_data weather years 1982 2016 PECD history config reader for now">
+<h4>Climate years stop at 2016, "for now"&nbsp;<span class="lv" data-level="error">error</span></h4>
+<dl>
+<div><dt>Today</dt><dd>The config reader refuses <code>climate_data</code> outside 1982 to 2016 "for now". PECD 4.2's history runs from 1980 to 2025, <code>Temperature.csv</code> from 1980 to 2019.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/infrastructure/config_reader.py#L37"><code>config_reader.py:37</code></a></dd></div>
+<div><dt>Would take</dt><dd>A wider range, held to what every source a config reads covers.</dd></div>
+<div><dt>Page</dt><dd><a href="timeseries.html#climate-years-and-the-window">Climate years and the window</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-processor-could-declare-the-columns-it-reads" data-tags="sd ts" data-k="DERIVATION_INPUTS reads_source_columns lp/mip twh/year constant_share declaration">
+<h4>Three source columns are declared by hand, in two places&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd><code>DERIVATION_INPUTS</code> lists by hand three columns later phases read, because the source phase runs first and imports no processor. Processors declare theirs in <code>reads_source_columns</code>, and a test holds each inside the list.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/source_workbook_shape.py#L290"><code>source_workbook_shape.py:290</code></a>; <a class="ref" href="../tests/unit/source_data/test_source_workbook_shape.py#L290"><code>test_source_workbook_shape.py:290</code></a></dd></div>
+<div><dt>Would take</dt><dd>Processors' declarations read without importing them.</dd></div>
+<div><dt>Page</dt><dd><a href="timeseries.html#what-a-processor-declares">What a processor declares</a></dd></div>
+</dl>
+</article>
+
+</div>
+</section>
+
+<section id="not-written" data-topic="written" data-label="Not written"><h3>Not written</h3>
+<p class="gaps-about">Backbone can express it, or a source holds it, and the build has no way to write it.</p>
+<div class="gaps">
+
+<article class="lk-item gap" id="parameters-with-no-column" data-tags="wb xl" data-k="read by nothing boundStateMaxDiff portion_of_transfer_to_reserve useTimeseriesAvailability useTimeseriesLoss transferCapBidirectional unitSize eff02 eff03 eff12 op02 op12 hr00 hr12 hrop00 hrop12 heat rate part-load section hrsection outputCapacityTotal unitOutputCapacityTotal upwardSlack downwardSlack minSpill multiplier p_unit p_gnn efficiency">
+<h4>Part-load efficiency, heat rates, slack layers and five link parameters have no column&nbsp;<span class="lv" data-level="warn">warn</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A column of such a name is reported as read by nothing, and its values are dropped. Part-load efficiency is one straight segment, <code>eff00</code>/<code>op00</code> to <code>eff01</code>/<code>op01</code>, and the heat-rate form is not available.</dd></div>
+<div><dt>Code</dt><dd>the <code>PARAM_*</code> lists, <a class="ref" href="../src/backbone_params.py#L32"><code>backbone_params.py:32</code></a>; the warning, <a class="ref" href="../src/source_data/source_data_loader.py#L637"><code>source_data_loader.py:637</code></a></dd></div>
+<div><dt>Would take</dt><dd>The name in its sheet's <code>PARAM_*</code> list, and a builder that writes it.</dd></div>
+<div><dt>Page</dt><dd><a href="#backbone-parameters-this-build-does-not-write">The full list, sheet by sheet</a>; <a href="source-workbook-conventions.html#a-column-nothing-reads">A column nothing reads</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="symbols-with-no-sheet" data-tags="xl" data-k="reserves restype p_gnuReserves p_gnnReserves p_groupReserves restypeDirection p_groupPolicy p_groupPolicyUnit p_groupPolicyEmission uGroup gnuGroup gn2nGroup sGroup p_unitConstraint p_unitConstraintNode p_storageValue p_uStartupfuel p_gnuBoundaryProperties unitUnitEffLevel unit_fail gnss_bound uss_bound t_invest p_gnuEmission ts_price ts_gnn ts_storageValue ts_reserveDemand ts_groupPolicy indexSheet">
+<h4>Reserves, group policies and unit constraints have no sheet&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd>26 of the 63 symbols <code>src_files/indexSheet.xlsx</code> declares have no sheet, and 11 of its 15 time series have no processor. The <code>restype</code> sheet is written empty, so that the symbol exists.</dd></div>
+<div><dt>Code</dt><dd>the sheet list, <a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L2049"><code>bb_excel_pipeline.py:2049</code></a>; <code>restype</code>, <a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L2031"><code>:2031</code></a></dd></div>
+<div><dt>Would take</dt><dd>A sheet in the builder, one at a time, and source data to fill it.</dd></div>
+<div><dt>Page</dt><dd><a href="#backbone-symbols-with-no-sheet-at-all">Every symbol, by family</a>; <a href="input-excel.html#what-each-sheet-holds">What each sheet holds</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="slackcost" data-tags="wb xl" data-k="downwardSlack01 slack layer price param_gnBoundaryProperties boundary free room floor">
+<span id="slots-declared-here-that-nothing-feeds"></span>
+<h4>A slack layer can be written, and its price cannot&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A <code>downwardSlack01</code> column on <code>nodedata</code> becomes a boundary row, but nothing fills <code>slackCost</code>: at Backbone's default of 0 the room below the floor is free. No workbook in git writes one.</dd></div>
+<div><dt>Code</dt><dd><code>build_boundarydata</code>, <a class="ref" href="../src/source_data/source_data_contributions.py#L394"><code>source_data_contributions.py:394</code></a>; the column, <a class="ref" href="../src/source_data/source_data_contributions.py#L75"><code>:75</code></a>; <a class="ref" href="../tests/unit/bb_excel/test_storage_starts.py#L311"><code>test_storage_starts.py:311</code></a></dd></div>
+<div><dt>Would take</dt><dd>A source for <code>slackCost</code> beside the layer it prices.</dd></div>
+<div><dt>Page</dt><dd><a href="input-excel.html#what-each-sheet-holds">Input Excel: what each sheet holds</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-boundary-table-with-no-workbook" data-tags="wb sd" data-k="boundarydata useTimeseries useConstant precedence p_gnBoundaryPropertiesForStates contribution series constant">
+<h4>Boundaries have no workbook, so a constant cannot be preferred to a series&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd>Boundary rows come from <code>nodedata</code> and from processors, and where both write one the processor's series wins, the reverse of every other table. No workbook cell can write <code>useTimeseries = 0</code> to choose otherwise.</dd></div>
+<div><dt>Code</dt><dd><code>build_boundarydata</code>, <a class="ref" href="../src/source_data/source_data_contributions.py#L368"><code>source_data_contributions.py:368</code></a>; <a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L1124"><code>bb_excel_pipeline.py:1124</code></a></dd></div>
+<div><dt>Would take</dt><dd>A boundary sheet in the source workbooks.</dd></div>
+<div><dt>Page</dt><dd><a href="source-data.html#what-the-time-series-phase-adds">What the time series phase adds</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-node-cannot-be-switched-off-from-nodedata" data-tags="wb xl" data-k="isActive deactivate exclude_nodes p_gn zero default">
+<h4>A node cannot be switched off from <code>nodedata</code>&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<dl>
+<div><dt>Today</dt><dd><code>isActive = 0</code> on <code>nodedata</code> is read as not set and written as 1. Only <code>exclude_nodes</code> in the config takes a node out.</dd></div>
+<div><dt>Code</dt><dd><code>create_p_gn</code>, <a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L1035"><code>bb_excel_pipeline.py:1035</code></a>; <a class="ref" href="../src/backbone_params.py#L222"><code>backbone_params.py:222</code></a></dd></div>
+<div><dt>Would take</dt><dd>A zero the builder carries for this one flag.</dd></div>
+<div><dt>Page</dt><dd><a href="input-excel.html#how-a-node-is-classified">How a node is classified</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-storage-that-only-invests-gets-no-start" data-tags="xl" data-k="maxInvest investment storage start boundStartRelative relative upwardLimit upperLimitCapacityRatio No storage start level could be determined">
+<h4>A storage that only invests gets no start level&nbsp;<span class="lv" data-level="warn">warn</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A start comes from <code>upwardLimit</code> or a unit's capacity times <code>upperLimitCapacityRatio</code>, never from <code>maxInvest</code>: such a node starts free, and the warning asks for a limit it is not meant to have.</dd></div>
+<div><dt>Code</dt><dd><code>add_storage_starts</code>, <a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L1301"><code>bb_excel_pipeline.py:1301</code></a>; the warning, <a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L1405"><code>:1405</code></a></dd></div>
+<div><dt>Would take</dt><dd>A ceiling counted from what may be built; Backbone's <code>boundStartRelative</code> counts invested capacity in the band.</dd></div>
+<div><dt>Page</dt><dd><a href="investment.html#trap-no-start">Investment</a>; <a href="input-excel.html#storage-start-levels">Storage start levels</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-link-has-no-unitsize" data-tags="wb xl run" data-k="transferdata investMIP transferCapInvLimit p_gnn invest link integer read by nothing">
+<h4>A transfer link has no <code>unitSize</code>&nbsp;<span class="lv" data-level="warn">warn</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A <code>unitSize</code> column on <code>transferdata</code> is reported as read by nothing, and links invest continuously. With <code>investMIP</code> on a link, Backbone divides by the <code>unitSize</code> nobody wrote (<code>../inc/3d_setVariableLimits.gms:845</code>).</dd></div>
+<div><dt>Code</dt><dd><code>PARAM_GNN</code>, <a class="ref" href="../src/backbone_params.py#L111"><code>backbone_params.py:111</code></a></dd></div>
+<div><dt>Would take</dt><dd><code>unitSize</code> in <code>PARAM_GNN</code>, and so a column on <code>transferdata</code>.</dd></div>
+<div><dt>Page</dt><dd><a href="investment.html#a-transfer-link">Investment: a transfer link</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="t-invest-is-not-written" data-tags="xl run" data-k="t_invest transfer link investment decision staged build-out">
+<h4><code>t_invest</code> is not written&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A link's investment is decided once, at the first modelled step (<code>../inc/3a_periodicInit.gms:274</code>), so a staged build-out of links cannot be written.</dd></div>
+<div><dt>Code</dt><dd>no sheet in the list, <a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L2049"><code>bb_excel_pipeline.py:2049</code></a></dd></div>
+<div><dt>Would take</dt><dd>A sheet of decision steps, or the set in an investment init file.</dd></div>
+<div><dt>Page</dt><dd><a href="investment.html#starting-an-investment-run">Starting an investment run</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="group-investment-limits-are-not-written" data-tags="xl" data-k="p_groupPolicy p_groupPolicyUnit p_groupPolicyEmission uGroup gnuGroup cap wind solar together investment">
+<h4>Group investment limits are not written&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd><code>p_groupPolicy</code>, <code>p_groupPolicyUnit</code>, <code>uGroup</code> and <code>gnuGroup</code> have no sheet, so a cap on wind and solar together cannot be set. <code>gnGroup</code> is the one group sheet written.</dd></div>
+<div><dt>Code</dt><dd>the sheet list, <a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L2049"><code>bb_excel_pipeline.py:2049</code></a></dd></div>
+<div><dt>Would take</dt><dd>The sheets, and a source table for groups of units.</dd></div>
+<div><dt>Page</dt><dd><a href="investment.html#what-the-build-does-not-write">Investment: what the build does not write</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="the-samples-set-holds-two" data-tags="run" data-k="timeAndSamples.inc s000 s001 samples representative periods investment init">
+<h4>The samples set holds two&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd><code>timeAndSamples.inc</code> declares <code>s000 * s001</code>, and the build does not patch that line: more periods need a wider one in the built folder, which the next build writes over.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src_files/GAMS_files/timeAndSamples.inc#L4"><code>timeAndSamples.inc:4</code></a>; <code>_patch_gams_file_content</code>, <a class="ref" href="../build_input_data.py#L678"><code>build_input_data.py:678</code></a></dd></div>
+<div><dt>Would take</dt><dd>A config setting for the number of samples, patched like <code>t</code> and <code>f</code>.</dd></div>
+<div><dt>Page</dt><dd><a href="investment.html#starting-an-investment-run">Starting an investment run</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="tyndp2026-trade-outside" data-tags="nt" data-k="trade border Slovenia Hungary Slovakia lines pipelines outside neighbours check lines">
+<h4>No trade with the countries outside the model&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd>Lines and pipelines to Slovenia, Hungary, Slovakia and beyond are dropped, and nothing stands in for the flows across that border.</dd></div>
+<div><dt>Code</dt><dd>the sheet <code>check lines</code> of <a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>TYNDP-2026_National_Trends.xlsx</code></a></dd></div>
+<div><dt>Would take</dt><dd>A fixed exchange on the border nodes, or the neighbours as zones.</dd></div>
+<div><dt>Page</dt><dd><a href="tyndp2026-scenario.html#scenario-years-and-zones">Scenario years and zones</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="tyndp2026-hydrogen-demand-shape" data-tags="nt ts" data-k="hydrogen H2 demand profile winter heating flat influx">
+<h4>Hydrogen demand is the same in every hour&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd>TYNDP's hydrogen demand is higher in winter where hydrogen heats. No spec builds that shape, so each hydrogen node's <code>TWh/year</code> is written as a constant influx.</dd></div>
+<div><dt>Code</dt><dd><code>_influx_for_grids_without_a_processor</code>, <a class="ref" href="../src/timeseries/timeseries_pipeline.py#L104"><code>timeseries_pipeline.py:104</code></a></dd></div>
+<div><dt>Would take</dt><dd>A processor for TYNDP's hourly hydrogen demand.</dd></div>
+<div><dt>Page</dt><dd><a href="tyndp2026-scenario.html#hydrogen">TYNDP 2026 scenario: hydrogen</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="tyndp2026-electrolyser-tied-res" data-tags="nt" data-k="electrolyser dedicated islanded wind solar hydrogen">
+<h4>Wind and solar tied to electrolysers sell to the grid&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd>TYNDP ties some wind and solar to electrolysers, apart from the grid. The workbook carries them as ordinary capacity of their zone.</dd></div>
+<div><dt>Code</dt><dd>— (the capacities in <a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>TYNDP-2026_National_Trends.xlsx</code></a>)</dd></div>
+<div><dt>Would take</dt><dd>A node of their own between the plants and the electrolyser.</dd></div>
+<div><dt>Page</dt><dd><a href="tyndp2026-scenario.html#what-differs-from-tyndp-2026-and-why">What differs from TYNDP 2026</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="tyndp2026-own-district-heating" data-tags="nt wb" data-k="district heating dheat industry CHP heat-bound must-run add-on">
+<h4>The shipped scenario has no heat or industry of the model's own&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd><code>config_NT2026.ini</code> reads TYNDP's view alone, with plants that run for heat held by TYNDP's monthly must-run. The district heating processor and workbooks in git are read by no config.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src_files/config_NT2026.ini#L5"><code>config_NT2026.ini:5</code></a>, its workbooks at <a class="ref" href="../src_files/config_NT2026.ini#L94"><code>:94</code></a></dd></div>
+<div><dt>Would take</dt><dd>An add-on workbook and the district heating spec; the two district heating entries under <a href="#does-not-fit">Does not fit</a> stand in the way.</dd></div>
+<div><dt>Page</dt><dd><a href="tyndp2026-scenario.html#what-is-carried-from-tyndp-2026">What is carried</a>; <a href="unit-limits-timeseries.html#the-shipped-table">Unit limits by month</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="ev-giving-back" data-tags="ts nt" data-k="V2G vehicle-to-grid discharge EV_charging_TYNDP2026 1fleet timeseries electric vehicles count as no charging">
+<h4>Vehicles give nothing back to the grid, in either EV option&nbsp;<span class="lv" data-level="info">info</span></h4>
+<dl>
+<div><dt>Today</dt><dd>In the option <code>timeseries</code> an hour of net giving back counts as no charging, with an info line; a <code>1fleet</code> fleet has no discharge. TYNDP gives back more in its later years.</dd></div>
+<div><dt>Code</dt><dd><code>build_zone</code>, <a class="ref" href="../src/timeseries/processors/EV_charging_TYNDP2026.py#L86"><code>EV_charging_TYNDP2026.py:86</code></a></dd></div>
+<div><dt>Would take</dt><dd>A discharging unit on the fleet, or a charging series allowed below zero.</dd></div>
+<div><dt>Page</dt><dd><a href="ev-charging-timeseries.html#the-energy">EV charging</a>; <a href="ev-fleets.html#part-9">EV fleets, part 9</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="ev-fleet-driving-season" data-tags="ts nt" data-k="fleet week driving connected season winter temperature week_profiles.csv EV_fleet_demand 1fleet electric vehicles">
+<h4>A fleet drives the same week all year&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd>One week of driving and connection, as in TYNDP, is written for every week of every climate year: habits are treated as a plan, not weather. A cold week costs a flexible car what a mild one does.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/base_EV_fleets.py#L7"><code>base_EV_fleets.py:7</code></a>; <a class="ref" href="../src/timeseries/processors/EV_fleet_demand.py#L206"><code>EV_fleet_demand.py:206</code></a></dd></div>
+<div><dt>Would take</dt><dd>Driving or connection that follows the season or the temperature.</dd></div>
+<div><dt>Page</dt><dd><a href="ev-fleets.html#not">EV fleets: what it does not model</a></dd></div>
+</dl>
+</article>
+
+</div>
+</section>
+
+<section id="files-and-sources" data-topic="files" data-label="Files and sources"><h3>Files and sources</h3>
+<p class="gaps-about">What a build or a run needs that git does not hold, a source whose origin is not recorded, or a file nothing reads.</p>
+<div class="gaps">
+
+<article class="lk-item gap" id="tyndp2026-time-series-not-published" data-tags="nt ts" data-k="time series not in git weather EV hydro level limits unit limits published scripts is not there">
+<h4>The shipped config cannot be built from the repository alone&nbsp;<span class="lv" data-level="warn">warn</span></h4>
+<dl>
+<div><dt>Today</dt><dd>Its weather, vehicle, hydro level and unit limit files are made by scripts outside the repository, and its hydro inflow is fetched by whoever builds. A spec without its file warns and builds nothing.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src_files/config_NT2026.ini#L13"><code>config_NT2026.ini:13</code></a>; <a class="ref" href="../ATTRIBUTION.md"><code>ATTRIBUTION.md</code></a>, "TYNDP 2026"; the warning, <a class="ref" href="../src/timeseries/processors/base_TYNDP2026.py#L112"><code>base_TYNDP2026.py:112</code></a></dd></div>
+<div><dt>Would take</dt><dd>The files, or the scripts that make them, in git.</dd></div>
+<div><dt>Page</dt><dd><a href="tyndp2026-scenario.html#building-and-running">Building and running</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="no-investment-init-file-is-shipped" data-tags="run" data-k="investment init file investInit scheduleInit GAMS_files">
+<h4>No investment init file is shipped&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd><code>src_files/GAMS_files/</code> holds <code>scheduleInit.gms</code> alone: the build writes investment data, and a run of it needs an init file of one's own.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src_files/GAMS_files/scheduleInit.gms"><code>src_files/GAMS_files/</code></a></dd></div>
+<div><dt>Would take</dt><dd>An init file for an investment form of the shipped scenario.</dd></div>
+<div><dt>Page</dt><dd><a href="investment.html#starting-an-investment-run">Starting an investment run</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="tyndp2026-cost-spread-source" data-tags="nt wb" data-k="cost spread multiplier ObservedTrends.xlsx vomcost GDP per head zone">
+<h4>Most of the scenario's cost multipliers come from a workbook not in git&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd>The <code>cost spread</code> sheet takes 21 of the 30 zones' multipliers from <code>ObservedTrends.xlsx</code>, which is not in the repository; the other nine come from GDP per head.</dd></div>
+<div><dt>Code</dt><dd>the sheet <code>cost spread</code> of <a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>TYNDP-2026_National_Trends.xlsx</code></a></dd></div>
+<div><dt>Would take</dt><dd>All 30 from one reproducible rule, or the source recorded.</dd></div>
+<div><dt>Page</dt><dd><a href="tyndp2026-scenario.html#what-differs-from-tyndp-2026-and-why">What differs from TYNDP 2026</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="temperature-csv-source" data-tags="ts wb" data-k="Temperature.csv source licence provenance attribution heat hydrogen industry Norway NVE ENTSO-E">
+<h4>Where <code>Temperature.csv</code> and the other heat, hydrogen and industry data come from is not recorded&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd><code>Temperature.csv</code> is in git. <code>ATTRIBUTION.md</code> marks as not yet documented the sources of the hydro, district heating, hydrogen and industry data, and the terms of Norway's two hydro fleet sources.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../ATTRIBUTION.md"><code>ATTRIBUTION.md</code></a>, "Hydro, district heating, hydrogen and industry timeseries"; <a class="ref" href="../.gitignore#L53"><code>.gitignore:53</code></a></dd></div>
+<div><dt>Would take</dt><dd>Each source and its terms recorded.</dd></div>
+<div><dt>Page</dt><dd><a href="dh-demand-timeseries.html#which-countries-can-be-built">District heating: which countries</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="dh-constant-share-provenance" data-tags="wb ts" data-k="Constant_share 0.3 district heating calibration I5 Eurostat water heating">
+<h4>Where the district heating <code>Constant_share</code> of 0.3 comes from is not recorded&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd>It is typed once, in cell <code>I5</code> of each country sheet, and taken by formula everywhere else. The Eurostat water-heating shares in the same workbook are not linked to it.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src_files/data_files/demanddata_DH_own_projection.xlsx"><code>demanddata_DH_own_projection.xlsx</code></a></dd></div>
+<div><dt>Would take</dt><dd>A record of the calibration, or a share derived from a source.</dd></div>
+<div><dt>Page</dt><dd><a href="dh-demand-timeseries.html#constant-share">The constant share</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="five-workbooks-no-config-names" data-tags="wb" data-k="workbooks unlisted H2 heavy transferdata_TYNDP2020 unittypedata_nuclear-lwr-smr transferdata_additional1 demanddata_other Finland_dheat_and_industry industrialCHP hydropower-compilation dheat Generator_ID">
+<h4>Twelve of the fourteen workbooks in git are read by no config in git&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd><code>config_NT2026.ini</code> reads two. The district heating, industry and hydro workbooks wait for a config; <code>H2 heavy.xlsx</code> and <code>transferdata_additional1.xlsx</code> keep formats the readers refuse.</dd></div>
+<div><dt>Code</dt><dd>the file lists, <a class="ref" href="../src_files/config_NT2026.ini#L94"><code>config_NT2026.ini:94</code></a>; <a class="ref" href="../src/source_workbook_shape.py#L213"><code>source_workbook_shape.py:213</code></a></dd></div>
+<div><dt>Would take</dt><dd>Each one listed by a config, or deleted.</dd></div>
+<div><dt>Page</dt><dd><a href="source-data.html#columns-nothing-reads">Columns nothing reads</a></dd></div>
+</dl>
+</article>
+
+</div>
+</section>
+</section>
+
+<p class="group-h" data-toc="Reference"><b>Reference</b> · Backbone's names this build does not write</p>
+
+<section id="backbone-parameters-this-build-does-not-write" data-cited="src/source_data/source_data_loader.py, src/backbone_params.py, docs/source-workbook-conventions.html"><h2>Backbone parameters this build does not write</h2>
+<p id="the-source-workbook-side">A workbook column named for one of these is a real Backbone parameter that this build does not write yet: the build reports it as read by nothing and drops its values. It is not misspelled, and marking it <code>##</code> would only silence the line (<a href="source-workbook-conventions.html#a-column-nothing-reads">A column nothing reads</a> has the other two remedies). Boundary types and properties are the two dimensions of the sheet <code>p_gnBoundaryPropertiesForStates</code>.</p>
+<div class="tw"><table>
+<thead><tr><th>Sheet</th><th>Written</th><th>In Backbone, not written</th></tr></thead>
+<tbody>
+<tr><td><code>p_unit</code></td><td>24 of 76</td><td><code>eff02</code>–<code>eff12</code>, <code>op02</code>–<code>op12</code>, the heat rates <code>hr00</code>–<code>hr12</code> and <code>hrop00</code>–<code>hrop12</code>, <code>section</code>, <code>hrsection</code>, <code>outputCapacityTotal</code>, <code>unitOutputCapacityTotal</code>: 52</td></tr>
+<tr><td><code>p_gnn</code></td><td>12 of 18</td><td><code>boundStateMaxDiff</code>, <code>unitSize</code>, <code>portion_of_transfer_to_reserve</code>, <code>useTimeseriesAvailability</code>, <code>useTimeseriesLoss</code>, and <code>transferCapBidirectional</code>, which the dictionary marks deprecated and without effect</td></tr>
+<tr><td>boundary types</td><td>7 of 47</td><td><code>upwardSlack01</code>–<code>upwardSlack20</code>, <code>downwardSlack02</code>–<code>downwardSlack20</code>, <code>minSpill</code>: 40</td></tr>
+<tr><td>boundary properties</td><td>4 of 5</td><td><code>multiplier</code>, left out on purpose: <a href="#a-zero-written-where-backbone-reads-it-as-not-set">a zero Backbone reads as not set</a></td></tr>
+<tr><td><code>p_gn</code></td><td>21 of 21</td><td>—</td></tr>
+<tr><td><code>p_gnu_io</code></td><td>35 of 35</td><td>—</td></tr>
+</tbody></table></div>
+<p>Counted on neither side: what Backbone comments out as not implemented, and what it calculates from other input, <code>maxTsDelay</code>, <code>becomeAvailable</code>, <code>becomeUnavailable</code> and <code>lastStepNotAggregated</code> (the two availability limits are written as the set they are calculated from: <a href="investment.html#when-a-unit-exists">When a unit exists</a>). Every name in <a class="ref" href="../src/backbone_params.py"><code>src/backbone_params.py</code></a> is a member of the Backbone set it is written into.</p>
+<details class="fold" id="how-to-re-derive-it"><summary>How to re-derive it</summary>
+<p>Backbone's vocabulary moves, so re-derive the table rather than trust it; it was measured on 2026-11-27 against the <code>param_*</code> sets of <code>../inc/1a_definitions.gms</code>. The Backbone checkout's own parser does it, by hand, from the model folder. It must not become a dependency: nothing under <code>src/</code> or <code>tests/</code> imports it, which is why the build's warning cannot say which of its three reasons applies.</p>
+<pre><code>import sys; sys.path.insert(0, "../scripts/docs"); sys.path.insert(0, ".")
+import dictionary as d
+from src import backbone_params as bp
+
+flags = d.parse_member_flags()              # members Backbone calculates: not input
+members = [n for m in d.parse_param_sets()["param_unit"] if not m.commented_out
+           for n in (d.expand_range(m) if m.range_end else [m.name])]   # eff00 * eff12: thirteen names
+usable = [n for n in members if f"param_unit.{n}".lower() not in flags]
+missing = [n for n in usable if n.lower() not in {p.lower() for p in bp.PARAM_UNIT}]</code></pre>
+<p>Repeat for <code>param_gnn</code> against <code>PARAM_GNN</code>, <code>param_gnBoundaryTypes</code> against <code>PARAM_GN_BOUNDARY_TYPES</code>, <code>param_gnBoundaryProperties</code>, <code>param_gn</code> and <code>param_gnu</code>.</p>
+</details>
+</section>
+
+<section id="backbone-symbols-with-no-sheet-at-all" data-cited="docs/input-excel.html, docs/investment.html"><h2>Backbone symbols with no sheet at all</h2>
+<p>The <code>INDEX</code> sheet of <a class="ref" href="../src_files/indexSheet.xlsx"><code>src_files/indexSheet.xlsx</code></a>, this project's statement of what a Backbone workbook can carry, declares 63 symbols. The builder writes 22 as sheets (21 Backbone symbols and its own <code>add_scen_tags</code>); 15 are time series, of which the processors write four (<code>ts_cf</code>, <code>ts_influx</code>, <code>ts_node</code>, <code>ts_unit</code>); the other 26 have no sheet. Measured on 2026-11-27 against the builder's sheet list (<a class="ref" href="../src/bb_excel/bb_excel_pipeline.py#L2049"><code>bb_excel_pipeline.py:2049</code></a>) and the specs' <code>bb_parameter</code>.</p>
+<div class="tw"><table class="kv">
+<thead><tr><th>Family</th><th>Symbols with no sheet</th></tr></thead>
+<tbody>
+<tr><td>Reserves, entirely</td><td><code>p_gnuReserves</code>, <code>p_gnnReserves</code>, <code>p_gnuRes2Res</code>, <code>p_groupReserves</code>, <code>p_groupReserves3D</code>, <code>p_groupReserves4D</code>, <code>restypeDirection</code>, <code>restypeReleasedForRealization</code>, <code>restype_inertia</code>. The <code>restype</code> sheet is written empty on every build.</td></tr>
+<tr><td>Group policies</td><td><code>p_groupPolicy</code>, <code>p_groupPolicyUnit</code>, <code>p_groupPolicyEmission</code>, and the memberships <code>uGroup</code>, <code>gnuGroup</code>, <code>gn2nGroup</code>, <code>sGroup</code>. <code>gnGroup</code> is the one group sheet written.</td></tr>
+<tr><td>Unit constraints</td><td><code>p_unitConstraint</code>, <code>p_unitConstraintNode</code>; the written <code>p_userconstraint</code> can express some of the same.</td></tr>
+<tr><td>The rest</td><td><code>p_storageValue</code>, <code>p_uStartupfuel</code>, <code>p_gnuBoundaryProperties</code>, <code>unitUnitEffLevel</code>, <code>unit_fail</code>, <code>gnss_bound</code> (storage carried between samples, which an init file can set), <code>uss_bound</code>, <code>t_invest</code></td></tr>
+<tr><td>Time series no processor writes</td><td><code>ts_price</code>, <code>ts_priceNew</code>, <code>ts_priceChange</code>, <code>ts_priceChangeNew</code>, <code>ts_emissionPrice</code>, <code>ts_emissionPriceNew</code>, <code>ts_emissionPriceChangeNew</code>, <code>ts_gnn</code>, <code>ts_groupPolicy</code>, <code>ts_reserveDemand</code>, <code>ts_storageValue</code>. <code>ts_emissionPriceChange</code> is written as a sheet.</td></tr>
+</tbody></table></div>
+<p><code>p_gnuEmission</code> is in <code>../docs/dictionary.md</code> but not in the index sheet, so emission factors have no route per unit: emissions reach the model per node, through <code>p_nEmission</code>.</p>
+</section>
+
+<section id="keeping-this-page"><h2>Keeping this page</h2>
+<ul class="rules">
+<li><strong>An entry describes a state, in a few lines</strong><p>What a reader meets today and the one consequence that matters, where the code says so, what closing it would take. Never a plan, never what something did before.</p><p class="if"><b>If not</b> a reader cannot tell a fact from a wish.</p></li>
+<li><strong>Check it against the code first</strong><p>A report, a docstring or an older entry is a lead: read the lines it names before writing them down.</p><p class="if"><b>If not</b> someone designs around a gap that is closed.</p></li>
+<li><strong>A closed entry leaves the page, and nothing else removes one</strong><p>The changelog says what closed it, and the page that owns the behaviour describes it.</p><p class="by"><span class="badge warn">yours</span> nothing finds a stale entry but a reader.</p></li>
+<li><strong>An entry keeps its id</strong><p>Other pages and the code link entries by id: rewrite the words, keep the id, and a merged entry keeps the other id as an anchor.</p><p class="by"><span class="badge warn">yours</span> <code>grep -rho 'identified-gaps\.html#[a-z0-9-]*' docs src tests tools</code> lists the ids in use.</p></li>
+</ul>
+</section>
+
+<footer class="foot" id="see-also"><p>See also: <a href="input-excel.html">Input Excel</a>, what the builder does write; <a href="source-workbook-conventions.html">Workbook conventions</a>, the sheets and columns that exist today; <a href="source-data.html">Source data phase</a> and <a href="timeseries.html">Time series</a>, the phases most entries sit in; <code>../docs/dictionary.md</code> in the Backbone checkout, the authority for every parameter named here.</p></footer>
+</main></div>
+</body></html>

@@ -3,7 +3,8 @@ import sys
 import shutil
 import pathlib
 import spinedb_api as api
-import gams.transfer as gt
+from src.GDX_exchange import new_container
+from src.timeseries.timeseries_helpers import timeseries_folder
 
 def main(include_db= False):
     if include_db:
@@ -21,7 +22,9 @@ def main(include_db= False):
 
 def get_input_file_folder(gdx_file):
     #read timeseries folder
-    m = gt.Container(gdx_file)
+    # new_container, not gt.Container: binds to the GAMS matching the installed
+    # gamsapi instead of whatever the machine-global registry key names.
+    m = new_container(gdx_file)
     if "scenario_year" in m:
         folder_names = m.data['scenario_year'].records["scenario_year"].array
         m.removeSymbols(symbols = "scenario_year")
@@ -41,6 +44,12 @@ def copy_files(input_folder):
                 shutil.copy(file_path, output_folder)
             else:
                 print(f"Warning: {file_path} is not a file.")
+    # The timeseries GDX files have a folder of their own, which
+    # import_timeseries.inc loads them from.
+    if timeseries_folder(input_folder).is_dir():
+        print(f"Copying {timeseries_folder(input_folder)} to {timeseries_folder(output_folder)}")
+        shutil.copytree(timeseries_folder(input_folder), timeseries_folder(output_folder),
+                        dirs_exist_ok=True)
 
 
 if __name__ == "__main__":

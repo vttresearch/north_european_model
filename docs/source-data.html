@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The source data phase · North European model docs</title>
+<!-- Edited by hand: the phase page of SourceDataPipeline (src/source_data/), the first phase of a build:
+     how the workbooks a config lists become one merged table per data type, in what order, and why.
+     After the abstract: what the phase produces; what the reader decides (which rows a build reads,
+     what the exclusions remove, which row wins); how the phase works (the order and its reasons, when
+     it runs, what it says); and last what whoever changes its code needs. The lead figure's columns are
+     the steps 0 to 5 of SourceDataPipeline.run() and its lanes the data types; its badge numbers are the
+     key's items, in order: renumber both together, and redraw both when run() changes.
+     The page holds what a person reads; the code holds the rest, found from "Where the source data
+     phase is defined". No catalogue of messages or cases: a build message is quoted, in the code's own
+     words, only where its reader needs more than the line says. How a sheet is written, and the
+     few messages about one that need more than their own words, belong to source-workbook-conventions.html, and variants to variants.html: link, never
+     copy. This page owns a remove that matches nothing and what excluding a grid or a node removes.
+     Sections with data-cited are linked or quoted from the files named: keep the id, and keep the
+     title word for word. The examples are from src_files/config_NT2026.ini and its workbooks
+     TYNDP-2026_National_Trends.xlsx and unittypedata_compilation.xlsx; an example marked made up is
+     made up. Shared looks and behaviour, and the list of pages: assets/docs.css and assets/docs.js. -->
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-toc-depth="3">
+<header class="bar"><a class="brand" href="index.html">North European model <small>docs</small></a>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+<button class="theme" id="theme" type="button">Theme</button></header>
+<div class="layout">
+<aside class="side" id="side"><div class="search"><input id="q" type="search" placeholder="Search this page and the page list" aria-label="Search this page and the page list" autocomplete="off"><div class="qc" id="qc"></div></div>
+<nav class="nav" id="nav" aria-label="Pages"></nav></aside>
+<main id="main">
+<header class="page-head"><p class="crumb" id="crumb"><a href="index.html">Docs</a></p>
+<h1>The source data phase</h1>
+<p class="lede">The first phase of a build reads the Excel workbooks the config lists for each kind of data, unit types, units, nodes, demand, links, emissions and user constraints, and merges each kind into one table for one scenario, year and build. It checks every row as it reads it, keeps the rows this build is about, and merges them key by key in a fixed order. This page is that order and the reason for each step: read it to learn why a row won, why one is missing, or before you change the phase.</p></header>
+
+<section id="abstract" class="abstract">
+<div class="anatomy under" id="one-minute-summary">
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 876 356" style="--min:800px; --max:960px" role="img" aria-label="The steps of the phase as columns, left to right, and the data types as lanes. Step 0, declare: the variantdata sheet of every listed workbook, across all lanes. Step 1, merge first: emissiondata and unittypedata are each read and merged. Step 2, prepare: unitdata, nodedata, demanddata, transferdata and userconstraintdata are each read and prepared, not merged; an arrow from the merged unittypedata to unitdata gives the units their names and grids. Step 3, choose: each country's option, across the five country tables. Step 4, check: every option checked, across all seven. Step 5, merge: the five country tables are merged. What it leaves: df_emissiondata; unittypedata goes into df_unitdata; df_unitdata, df_nodedata, df_demanddata, df_transferdata, df_userconstraintdata, and df_boundarydata, derived from nodedata.">
+<defs><marker id="ah-sd-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head-hi" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+<text class="dg-h dg-mid" x="172" y="12">DECLARE</text><text class="dg-a dg-mid" x="172" y="27">step 0</text>
+<text class="dg-h dg-mid" x="275" y="12">MERGE FIRST</text><text class="dg-a dg-mid" x="275" y="27">step 1</text>
+<text class="dg-h dg-mid" x="397" y="12">PREPARE</text><text class="dg-a dg-mid" x="397" y="27">step 2</text>
+<text class="dg-h dg-mid" x="502" y="12">CHOOSE</text><text class="dg-a dg-mid" x="502" y="27">step 3</text>
+<text class="dg-h dg-mid" x="572" y="12">CHECK</text><text class="dg-a dg-mid" x="572" y="27">step 4</text>
+<text class="dg-h dg-mid" x="664" y="12">MERGE</text><text class="dg-a dg-mid" x="664" y="27">step 5</text>
+<text class="dg-h" x="726" y="12">WHAT IT LEAVES</text>
+<g class="dg-badge"><circle cx="852" cy="8" r="9"/><text x="852" y="11.5">6</text></g>
+<text class="dg-h" x="0" y="46">NO COUNTRY</text>
+<text class="dg-h" x="0" y="142">BY COUNTRY</text>
+<text class="dg-m" x="0" y="70">emissiondata</text>
+<text class="dg-m" x="0" y="104">unittypedata</text>
+<text class="dg-m" x="0" y="168">unitdata</text>
+<text class="dg-m" x="0" y="202">nodedata</text>
+<text class="dg-m" x="0" y="236">demanddata</text>
+<text class="dg-m" x="0" y="270">transferdata</text>
+<text class="dg-m" x="0" y="304">userconstraintdata</text>
+<text class="dg-m" x="0" y="340">boundarydata</text>
+<path class="dg-axis" d="M214 66 H722 M214 100 H722 M214 164 H722 M214 198 H722 M214 232 H722 M214 266 H722 M214 300 H722"/>
+<rect class="dg-box" x="130" y="52" width="84" height="262" rx="6"/>
+<text class="dg-m dg-mid" x="172" y="74">variantdata</text><text class="dg-a dg-mid" x="172" y="90">of every</text><text class="dg-a dg-mid" x="172" y="104">workbook</text>
+<rect class="dg-box" x="472" y="150" width="60" height="164" rx="6"/>
+<text class="dg-a dg-mid" x="502" y="178">each</text><text class="dg-a dg-mid" x="502" y="192">country's</text><text class="dg-a dg-mid" x="502" y="206">option</text>
+<rect class="dg-box" x="542" y="52" width="60" height="262" rx="6"/>
+<text class="dg-a dg-mid" x="572" y="74">every</text><text class="dg-a dg-mid" x="572" y="88">option</text><text class="dg-a dg-mid" x="572" y="102">checked</text>
+<rect class="dg-store" x="226" y="52" width="34" height="28" rx="4"/><text class="dg-a dg-mid" x="243" y="70">read</text>
+<rect class="dg-hi" x="264" y="52" width="60" height="28" rx="4"/><text class="dg-s dg-mid" x="294" y="70">merged</text>
+<rect class="dg-store" x="226" y="86" width="34" height="28" rx="4"/><text class="dg-a dg-mid" x="243" y="104">read</text>
+<rect class="dg-hi" x="264" y="86" width="60" height="28" rx="4"/><text class="dg-s dg-mid" x="294" y="104">merged</text>
+<rect class="dg-store" x="340" y="150" width="34" height="28" rx="4"/><text class="dg-a dg-mid" x="357" y="168">read</text>
+<rect class="dg-box" x="378" y="150" width="76" height="28" rx="4"/><text class="dg-s dg-mid" x="416" y="168">prepared</text>
+<rect class="dg-store" x="340" y="184" width="34" height="28" rx="4"/><text class="dg-a dg-mid" x="357" y="202">read</text>
+<rect class="dg-box" x="378" y="184" width="76" height="28" rx="4"/><text class="dg-s dg-mid" x="416" y="202">prepared</text>
+<rect class="dg-store" x="340" y="218" width="34" height="28" rx="4"/><text class="dg-a dg-mid" x="357" y="236">read</text>
+<rect class="dg-box" x="378" y="218" width="76" height="28" rx="4"/><text class="dg-s dg-mid" x="416" y="236">prepared</text>
+<rect class="dg-store" x="340" y="252" width="34" height="28" rx="4"/><text class="dg-a dg-mid" x="357" y="270">read</text>
+<rect class="dg-box" x="378" y="252" width="76" height="28" rx="4"/><text class="dg-s dg-mid" x="416" y="270">prepared</text>
+<rect class="dg-store" x="340" y="286" width="34" height="28" rx="4"/><text class="dg-a dg-mid" x="357" y="304">read</text>
+<rect class="dg-box" x="378" y="286" width="76" height="28" rx="4"/><text class="dg-s dg-mid" x="416" y="304">prepared</text>
+<rect class="dg-hi" x="616" y="150" width="96" height="28" rx="4"/><text class="dg-s dg-mid" x="664" y="168">merged</text>
+<rect class="dg-hi" x="616" y="184" width="96" height="28" rx="4"/><text class="dg-s dg-mid" x="664" y="202">merged</text>
+<rect class="dg-hi" x="616" y="218" width="96" height="28" rx="4"/><text class="dg-s dg-mid" x="664" y="236">merged</text>
+<rect class="dg-hi" x="616" y="252" width="96" height="28" rx="4"/><text class="dg-s dg-mid" x="664" y="270">merged</text>
+<rect class="dg-hi" x="616" y="286" width="96" height="28" rx="4"/><text class="dg-s dg-mid" x="664" y="304">merged</text>
+<rect class="dg-ext" x="616" y="324" width="96" height="24" rx="4"/><text class="dg-a dg-mid" x="664" y="340">from nodedata</text>
+<path class="dg-l-hi" d="M294 114 V164 H336" marker-end="url(#ah-sd-hi)"/>
+<text class="dg-a-hi" x="301" y="136">unit names and grids</text>
+<text class="dg-m" x="726" y="70">df_emissiondata</text>
+<text x="726" y="104"><tspan class="dg-a">into </tspan><tspan class="dg-m">df_unitdata</tspan></text>
+<text class="dg-m" x="726" y="168">df_unitdata</text>
+<text class="dg-m" x="726" y="202">df_nodedata</text>
+<text class="dg-m" x="726" y="236">df_demanddata</text>
+<text class="dg-m" x="726" y="270">df_transferdata</text>
+<text class="dg-m" x="726" y="304">df_userconstraintdata</text>
+<text class="dg-m" x="726" y="340">df_boundarydata</text>
+<g class="dg-badge"><circle cx="226" cy="52" r="9"/><text x="226" y="55.5">1</text></g>
+<g class="dg-badge"><circle cx="330" cy="100" r="9"/><text x="330" y="103.5">2</text></g>
+<g class="dg-badge"><circle cx="459" cy="164" r="9"/><text x="459" y="167.5">3</text></g>
+<g class="dg-badge"><circle cx="502" cy="150" r="9"/><text x="502" y="153.5">4</text></g>
+<g class="dg-badge"><circle cx="712" cy="150" r="9"/><text x="712" y="153.5">5</text></g>
+</svg></div>
+<figcaption>One build, in the order <code>SourceDataPipeline.run()</code> takes it: a column for each step, numbered as in the code, and a lane for each data type. A tall box looks across tables. Highlighted: where a table is merged; until then it is one table for each sheet. The two lanes at the top have no country, so they merge first and need no country's choice.</figcaption></figure>
+<ol class="key">
+<li><a href="#the-order-and-why-it-is-that-order">Every sheet is checked as it is read</a>, before anything asks whether this build wants its rows, so one build reports every mistake in a workbook.</li>
+<li><a href="#how-the-types-differ">The two tables without a country merge first</a>: a unit is named after its unit type, and its connections take their grids from it.</li>
+<li><a href="#what-the-blacklists-remove">Every table with a country is prepared, and none is merged</a>: <code>country = all</code> copied to each country, names built, excluded grids and nodes taken out, a unit whole, then the rows of other scenarios, years and countries.</li>
+<li><a href="variants.html#which-rows-a-build-reads">A country's option is chosen from its rows in every table</a>, and every option of every variant is checked, whatever this build took.</li>
+<li><a href="#precedence-file-order-then-tab-order">Each table merges key by key</a>: the base, then the chosen options, each in file, tab and row order, with every row's <code>method</code> acting on what came before it.</li>
+<li><a href="#what-the-phase-produces">Seven tables leave the phase</a>, the unit types folded into the units and the boundaries derived from the nodes, and in them an empty cell and a <code>0</code> are still two things.</li>
+</ol>
+<div class="after"><p>Why a row is not in its table, step by step: <a href="#where-a-row-can-leave">Where a row can leave</a>. What the phase prints about its own decisions: <a href="#what-a-build-says">What a build says</a>.</p></div>
+</div>
+</section>
+
+<section id="what-the-phase-produces"><h2>What the phase produces</h2>
+<p>Seven tables, one row a key, held in memory for the phases after it and not written to a file:</p>
+<div class="tw"><table class="kv"><thead><tr><th>Table</th><th>One row a</th><th>Note</th></tr></thead><tbody>
+<tr><td><code>df_unitdata</code></td><td><code>country</code>, <code>unittype</code>, <code>unit_name_prefix</code></td><td>with each unit type's values in the cells its units left empty: <code>unittypedata</code> is not kept apart</td></tr>
+<tr><td><code>df_nodedata</code></td><td><code>country</code>, <code>grid</code>, <code>node</code></td><td></td></tr>
+<tr><td><code>df_demanddata</code></td><td><code>country</code>, <code>grid</code>, <code>node</code></td><td></td></tr>
+<tr><td><code>df_transferdata</code></td><td><code>from_country</code>, <code>from_suffix</code>, <code>to_country</code>, <code>to_suffix</code>, <code>grid</code></td><td>one direction of a link</td></tr>
+<tr><td><code>df_emissiondata</code></td><td><code>emission</code>, <code>group</code></td><td>both, because a group carries a price: two groups pricing one emission are two rows</td></tr>
+<tr><td><code>df_userconstraintdata</code></td><td><code>group</code>, the four dimensions, <code>parameter</code></td><td>without <code>scenario</code>, <code>year</code> and <code>country</code></td></tr>
+<tr><td><code>df_boundarydata</code></td><td><code>grid</code>, <code>node</code>, boundary type</td><td>derived, the one table with no sheet: each filled boundary cell of <code>nodedata</code>, <code>upwardLimit</code> or <code>maxSpill</code> say, becomes a row stating its constant</td></tr>
+</tbody></table></div>
+<p>The time series processors read their nodes from these tables, never from the config, so a variant's nodes reach the time series with nothing to configure. Beside the tables the phase keeps what each country chose and what the build fell back on, which opens <code>summary.log</code> as a banner: <a href="variants.html#a-partial-build">A PARTIAL build</a>.</p>
+
+<section id="an-empty-cell-and-a-zero"><h3>An empty cell and a zero</h3>
+<p><strong>In these tables an empty cell and a <code>0</code> are two things.</strong> An empty cell is <code>pd.NA</code>: nothing was written. A <code>0</code> is a value someone wrote. The merge keeps them apart: a <code>replace-partial</code> row writes its <code>0</code> and leaves alone what its empty cells would have covered, and <code>add</code> and <code>multiply</code> change only the columns a row fills. Filled early, a value set to zero on purpose could not be told from a cell nobody filled, and an empty cell in a later row would wipe an earlier value. The two become one, <em>not set</em>, in the last phase: <a href="input-excel.html#zero-is-not-a-number-here">Zero is not a number here</a>.</p>
+</section>
+
+<section id="what-the-time-series-phase-adds" data-cited="docs/timeseries.html, docs/identified-gaps.html"><h3>What the time series phase adds</h3>
+<p>When the time series phase is over, what its processors contributed is merged into these tables, and the input Excel builder reads the result. It is merged then, and not inside this phase, because these tables are what the processors read: folding their own output in first would hand them their answers. What a processor may contribute, and why, with the three the shipped config makes: <a href="timeseries.html#what-a-processor-contributes-besides-the-series">Time series</a>.</p>
+<ul>
+<li><strong>The workbook wins.</strong> A contribution fills a cell only where the table holds nothing; a row the table lacks is added.</li>
+<li><strong>A row is matched by its name in the model</strong>, not by the workbook's key: <code>grid</code> and <code>node</code> for <code>nodedata</code> and <code>demanddata</code>, the boundary type besides for <code>boundarydata</code>, <code>unit</code> for <code>unitdata</code>. A processor has no country to give.</li>
+<li><strong>The first answer wins</strong> where two contributions describe one row, and the build says so.</li>
+<li><strong>Nothing merged is cached.</strong> The merge is made again whenever the workbook is rebuilt, from what each processor last returned, so a build in which most processors were spared reads the same as one in which all ran.</li>
+</ul>
+</section>
+</section>
+
+<p class="group-h" data-toc="Which rows, which wins"><b>Which rows, and which one wins</b> · what the config and the workbooks decide</p>
+
+<section id="where-a-row-can-leave" data-cited="docs/identified-gaps.html"><h2>Where a row can leave</h2>
+<p>A build reads the rows of its scenario, its year, its countries and the options it chose. Three settings decide which; the exclusions are under <a href="#what-the-blacklists-remove">What the blacklists remove</a>.</p>
+<div class="settings">
+<div class="setting" id="set-scenarios"><div class="sk"><code class="sn">scenarios</code>, <code class="sn">scenario_years</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p>The scenarios and years built, each pair its own build. A row is kept when its <code>scenario</code> is the build's or <code>all</code>, and its <code>year</code> the build's or <code>1</code>.</p>
+<p class="sd">Required. <code>config_NT2026.ini</code>: <code>['NationalTrends2026']</code> and <code>[2030]</code></p></div>
+<div class="setting" id="set-country-codes"><div class="sk"><code class="sn">country_codes</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p>The countries and zones the model has. A row is kept when its country is one of them; <code>country = all</code> is copied to each.</p>
+<p class="sd">Required. <code>config_NT2026.ini</code>: 30 zones</p></div>
+<div class="setting" id="set-variants"><div class="sk"><code class="sn">variants</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p>The builds, each choosing an option of each variant for each country: <a href="variants.html#choosing-in-the-config">Choosing in the config</a>.</p>
+<p class="sd">Default <code>{'': {}}</code>, every default. <code>config_NT2026.ini</code>: the builds <code>''</code> and <code>ev-timeseries</code></p></div>
+</div>
+<p>A row you expected and do not find left at one of these points, in the order the phase meets them:</p>
+<div class="tw"><table>
+<thead><tr><th>A row</th><th>What happens to it</th><th>Build says</th></tr></thead><tbody>
+<tr><td>on a sheet whose name does not start with its data type, or in a workbook that type's list in the config does not name</td><td>never read: <a href="source-workbook-conventions.html#which-sheets-are-read">Which sheets are read</a></td><td><span class="lv" data-level="none">—</span></td></tr>
+<tr><td>with <code>##</code> opening any of its cells</td><td>dropped before any check: <a href="source-workbook-conventions.html#marking-what-is-not-input-">Marking what is not input</a></td><td><span class="lv" data-level="none">—</span></td></tr>
+<tr><td>below the first empty row of its sheet</td><td>not read: <a href="source-workbook-conventions.html#where-a-sheet-ends">Where a sheet ends</a></td><td><span class="lv" data-level="warn">warn</span></td></tr>
+<tr><td>with a malformed variant tag, or one its workbook does not declare</td><td>dropped: <a href="variants.html#tagging-a-row">Tagging a row</a></td><td><span class="lv" data-level="warn">warn</span></td></tr>
+<tr><td>with <code>_</code> in a text cell, on any table but <code>userconstraintdata</code></td><td>dropped: <a href="source-workbook-conventions.html#underscore-is-the-node-name-separator">Underscore is the node-name separator</a></td><td><span class="lv" data-level="warn">warn</span></td></tr>
+<tr><td>on an excluded grid or node</td><td>dropped, and a unit with any connection on one goes whole: <a href="#what-the-blacklists-remove">What the blacklists remove</a></td><td><span class="lv" data-level="line">count</span></td></tr>
+<tr><td>for another scenario, year or country, or a link with an end outside <code>country_codes</code></td><td>dropped, which is what such rows are for; a misspelled scenario or country leaves the same way: <a href="#how-the-types-differ">How the types differ</a></td><td><span class="lv" data-level="silent">silent</span></td></tr>
+<tr><td>tagged with an option its country did not take</td><td>not read: <a href="variants.html#which-rows-a-build-reads">Which rows a build reads</a></td><td><span class="lv" data-level="info">info</span></td></tr>
+<tr><td>followed by a later row for its key</td><td>changed as that row's <code>method</code> says, or deleted by a <code>remove</code>: <a href="#precedence-file-order-then-tab-order">Which row wins</a></td><td><span class="lv" data-level="none">—</span></td></tr>
+<tr><td>a unit whose unit type no <code>unittypedata</code> declares</td><td>kept, with no connections, so it reaches nothing in the model: <a href="source-workbook-conventions.html#a-unittype-nothing-declares">A unittype nothing declares</a></td><td><span class="lv" data-level="warn">warn</span></td></tr>
+<tr><td>a unit with no capacity and no investment parameters</td><td>kept here, and dropped by the Excel builder, the last phase: <a href="input-excel.html#units-it-drops">Units it drops</a></td><td><span class="lv">skip</span></td></tr>
+</tbody></table></div>
+
+<section id="how-the-types-differ"><h3>How the types differ</h3>
+<p>A row is kept when every column under "kept for" matches this build, where <code>scenario = all</code> and <code>year = 1</code> match every build and text matches in any case.</p>
+<div class="tw"><table class="kv"><thead><tr><th>Data type</th><th>Kept for</th><th><code>country = all</code></th><th>Rows with <code>_</code></th></tr></thead><tbody>
+<tr><td><code>unittypedata</code>, <code>emissiondata</code></td><td>scenario, year</td><td>no country</td><td>dropped</td></tr>
+<tr><td><code>nodedata</code>, <code>demanddata</code>, <code>unitdata</code></td><td>scenario, year, country</td><td>copied to each country</td><td>dropped</td></tr>
+<tr><td><code>transferdata</code></td><td>scenario, year, both countries</td><td>no such column</td><td>dropped</td></tr>
+<tr><td><code>userconstraintdata</code></td><td>scenario, year, country</td><td>matches nothing</td><td>kept</td></tr>
+</tbody></table></div>
+<p><code>userconstraintdata</code> keeps rows with <code>_</code> because its dimension columns hold node and unit names, which contain underscores by construction. How <code>country</code> is read on it, and on the three tables that have none: <a href="source-workbook-conventions.html#country-and-the-three-tables-that-ignore-it"><code>country</code>, and the three tables that ignore it</a>.</p>
+</section>
+</section>
+
+<section id="what-the-blacklists-remove" data-cited="docs/source-workbook-conventions.html, docs/identified-gaps.html, src/source_data/source_data_pipeline.py"><h2>What the blacklists remove</h2>
+<div class="settings">
+<div class="setting" id="set-exclude"><div class="sk"><code class="sn">exclude_grids</code>, <code class="sn">exclude_nodes</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p>Grids, and nodes by name such as <code>EE00_dheat</code>, that the model leaves out. Matched in any case.</p>
+<p class="sd">Default <code>[]</code>, which is what <code>config_NT2026.ini</code> has: it excludes nothing</p></div>
+</div>
+<p>The exclusions run after <code>country = all</code> is copied and the names are built, and before the scenario, year and country filter. What each table loses:</p>
+<div class="tw"><table class="kv"><thead><tr><th>Data type</th><th>An excluded grid or node takes out</th></tr></thead><tbody>
+<tr><td><code>nodedata</code>, <code>demanddata</code></td><td>the node's row, and nothing else</td></tr>
+<tr><td><code>unitdata</code></td><td>the whole unit, when the grid or the node of any of its connections is excluded</td></tr>
+<tr><td><code>transferdata</code></td><td>the link, when its grid or either end is excluded</td></tr>
+<tr><td><code>unittypedata</code>, <code>emissiondata</code>, <code>userconstraintdata</code></td><td>nothing: they are not matched against grids or nodes</td></tr>
+</tbody></table></div>
+<ul class="rules">
+<li><strong>A unit goes whole</strong><p>A unit whose heat output has no node cannot be represented as it stands, and quietly turning it into another unit, one without that output, would be a worse answer than removing it.</p><p class="if"><b>So</b> excluding a district heating node in a country with CHP takes the plant's electricity capacity with it.</p><p class="by"><span class="badge ok">the build</span> counts the units that went, once: <a href="#msg-excluded">the message</a>.</p></li>
+</ul>
+<ul class="rules trap">
+<li><strong>A user constraint naming an excluded node or unit stays</strong><p class="looks"><b>Looks like</b> a row of <code>p_userconstraint</code> in <code>inputData.xlsx</code> on a node or unit the model does not have.</p><p><code>userconstraintdata</code> holds its names in free dimension columns, and the exclusions do not read them. Taking a country out of <code>country_codes</code> does take out its constraints, through their <code>country</code> column; excluding its nodes does not.</p><p class="by"><span class="badge warn">yours</span> take the constraints out with the node, or tag them into a variant.</p></li>
+</ul>
+<p><strong>The count is of units, and exact.</strong> The phase filters and merges the unit rows a second time as if nothing were excluded, with the same choice of options, and subtracts the units the real merge holds. So it leaves out what this build would never have had anyway: a unit of another scenario or year, the same unit described on several sheets, a unit a <code>remove</code> row deleted, a unit of an option the build did not take. The rows the exclusions take from <code>nodedata</code>, <code>demanddata</code> and <code>transferdata</code> are not counted: <a href="identified-gaps.html#excluding-a-node-is-counted-for-units-only">Identified gaps</a>.</p>
+</section>
+
+<section id="precedence-file-order-then-tab-order"><h2>Which row wins</h2>
+<p id="precedence">When several rows describe one key, they are applied in order, and each row's <code>method</code> says what it does to what came before. "Later" means later in the config's list of files, then in a workbook's tab order, then in a sheet's row order. That order and the six methods are the conventions' to define: <a href="source-workbook-conventions.html#which-order-is-later">Which order is "later"</a> and <a href="source-workbook-conventions.html#the-methods">The methods</a>. This phase merges in two passes, the base and then the chosen options, each in that order, so an option overrides the base whatever file it sits in (<a href="variants.html#base-first-options-after">Base first, options after</a>). Keys match in any case, and the first spelling stays.</p>
+<p>From the shipped config, which lists <code>unittypedata_compilation.xlsx</code> before <code>TYNDP-2026_National_Trends.xlsx</code> under <code>unittypedata_files</code>. Both have a row for <code>gasCCGTOld1</code> that a 2030 build reads, and the later one is <code>replace-partial</code>, so it changes only the cells it fills:</p>
+<div class="tw"><table><thead><tr><th>Column</th><th><code>unittypedata_compilation.xlsx</code>, first</th><th><code>TYNDP-2026_National_Trends.xlsx</code>, later</th><th>Merged</th></tr></thead><tbody>
+<tr><td><code>eff00</code></td><td>0.37</td><td></td><td>0.37</td></tr>
+<tr><td><code>vomCosts</code></td><td>2.6</td><td>1.6</td><td>1.6</td></tr>
+<tr><td><code>availability</code></td><td></td><td>0.852</td><td>0.852</td></tr>
+</tbody></table></div>
+<p>Had the later row's <code>method</code> been empty, which is <code>replace</code>, it would have taken the earlier row's place whole, empty cells included, and <code>eff00</code> would be empty.</p>
+<ul class="rules trap">
+<li id="all-rows-merge-last"><strong>A <code>country = all</code> row beats its own sheet's country rows</strong><p class="looks"><b>Looks like</b> a country's own row that has no effect, and a warning that its key is written twice in the same sheet.</p><p>The copies of an <code>all</code> row go after the sheet's other rows, wherever the <code>all</code> row sat, so within one sheet a country's own row is always the earlier of the two, and the copy replaces it.</p><p class="by"><span class="badge warn">yours</span> write a country's own value in a later sheet or a later file than its <code>all</code> row.</p></li>
+<li id="order-alone-does-not-rebuild"><strong>A new order alone does not rebuild</strong><p class="looks"><b>Looks like</b> a build that skips this phase, or every phase, after you moved a tab or reordered a <code>*_files</code> list, and tables that keep the old winner.</p><p>The cache compares each listed workbook's sheets by name and content, and the set of files in each list. The order of files in a list, and of tabs in a workbook, is not part of it.</p><p class="by"><span class="badge warn">yours</span> set <code>force_full_rerun = True</code> in the config for the next build, and back to <code>False</code> after it.</p></li>
+</ul>
+
+<section id="a-key-written-twice-in-one-sheet" data-cited="CHANGELOG.md"><h3>A key written twice in one sheet</h3>
+<p>Two <code>replace</code> or <code>replace-partial</code> rows for one key in one sheet make the first one dead text, and the build names the key and the sheet. The rule, and what does not count, are on <a href="source-workbook-conventions.html#a-key-written-twice-in-one-sheet">Workbook conventions</a>. The check runs inside the merge, after the filters, so it sees only the rows this build reads: a sheet with one block of <code>replace</code> rows for each year stays quiet. And it knows the two passes: a row is reported only when the record it replaces came from the same sheet in the same pass.</p>
+</section>
+
+<section id="removing-something-that-is-not-there" data-cited="docs/source-workbook-conventions.html, docs/identified-gaps.html"><h3>Removing something that is not there</h3>
+<p>A row whose <code>method</code> is <code>remove</code> deletes the record its key has at that point of the merge. A <code>remove</code> whose key matches nothing does nothing, and the build says nothing about it.</p>
+<ul class="rules">
+<li><strong>A <code>remove</code> that matches nothing is silent</strong><p>Because a sheet may take something out of every country at once, with one <code>country = all</code> row that misses wherever no earlier row wrote the record. That is a reasonable way to write a sheet, and a warning would fire on it in every build.</p><p class="if"><b>If misspelled</b> the record it was meant for stays in the model, and nothing can tell that row from a deliberate one that missed.</p><p class="by"><span class="badge warn">yours</span> the unit and node sheets of <code>inputData.xlsx</code> list every name a build made: check that the one you removed is gone.</p></li>
+<li><strong>A <code>remove</code> takes out what came before it, not what comes after</strong><p>The merge walks the rows in order, so a later row for the same key makes the record again. To take something out whatever else writes it, put the <code>remove</code> in the last file, or in a variant's option, whose rows merge after the base.</p></li>
+</ul>
+<p>An example with made-up rows: an earlier unit sheet gives <code>DE00</code> and <code>NL00</code> an offshore wind unit, and a later file holds one row for that unit type with <code>country = all</code> and <code>method = remove</code>. The build copies the row to each of its countries, deletes the two units, and passes over every other country without a word.</p>
+<p><code>add</code> and <code>multiply</code> are the opposite case: they change a value that exists, so one whose key matches nothing is most likely misspelled, and is reported (<a href="source-workbook-conventions.html#add-and-multiply-need-something-to-change"><code>add</code> and <code>multiply</code> need something to change</a>). A <code>remove</code> cannot say that it meant to match something, which is why it cannot be checked: <a href="identified-gaps.html#a-remove-that-removes-nothing-cannot-be-verified">Identified gaps</a>.</p>
+</section>
+</section>
+
+<p class="group-h" data-toc="Inside the phase"><b>Inside the phase</b> · the order and its reasons, when it runs, what it says</p>
+
+<section id="the-order-and-why-it-is-that-order" data-cited="docs/source-workbook-conventions.html"><h2>The order, and why it is that order</h2>
+<p>The six steps drawn at the top are not a matter of taste: each needs an answer an earlier one gives.</p>
+<ul class="rules">
+<li><strong>Form is judged before relevance</strong><p>Everything that decides whether a row is <em>well written</em> happens as its sheet is read: the <code>##</code> marker, an empty row, a missing or repeated header, a cell that should be a number, a blank cell in a column that names the thing, a column nothing reads, a variant tag. Only after that do the exclusions, the scenario, year and country filter and the variant choice ask whether this build <em>wants</em> the row. Tags are checked even before the underscore rule, so <code>bio_price:high</code> is reported as a malformed tag rather than dropped with every row that holds a <code>_</code>.</p><p class="if"><b>If not</b> a bad cell in a row of another scenario would leave with its row as merely irrelevant, and its author would meet it only when building that scenario.</p><p class="by"><span class="badge ok">test</span> <code>TestFormalityIsJudgedBeforeRelevance</code> in <a class="ref" href="../tests/route/test_route_reader_rules.py"><code>tests/route/test_route_reader_rules.py</code></a> pins the order.</p></li>
+<li><strong>The two tables without a country merge first</strong><p>A unit takes the spelling of its unit type from <code>unittypedata</code>, so <code>chpbio</code> on a unit sheet becomes <code>CHPbio</code>, and the grids and nodes of its connections come from the unit type's row. A unit's name and connections must exist before it can be excluded, so <code>unittypedata</code> is read, filtered and merged in step 1, and <code>emissiondata</code> with it. A tagged row of either takes the build's <code>all</code> choice of its variant, or the variant's default.</p></li>
+<li><strong><code>country = all</code> is copied, and names are built, before anything is excluded</strong><p>A copied row is excluded like a row written out by hand, and an option written once for <code>all</code> has rows in every country. <code>exclude_nodes</code> matches node names, which this phase builds from the country, the grid and the suffix. So a node table drops excluded grids, builds its node names, then drops excluded nodes; the unit table builds each unit's name and connections, then drops both; a link drops excluded grids, builds both ends, then drops an excluded end.</p></li>
+<li><strong>Every country table is prepared before any is merged</strong><p>A country's option holds in every table, and the rows that decide it may sit in any of them. The shipped variant <code>ev</code> has rows in <code>demanddata</code>, <code>nodedata_demand</code> and <code>unitdata_EV</code>: a country takes the option <code>timeseries</code> only where it has rows of that option, and then every table follows that one choice.</p></li>
+<li><strong>Every option is checked, whatever this build took</strong><p>So a broken option shows in every build, not only in the build that chooses it: <a href="variants.html#the-checks">The checks</a>.</p></li>
+<li><strong>Two checks wait for the merge</strong><p>A unit type no <code>unittypedata</code> declares, and a node that only one of <code>nodedata</code> and <code>demanddata</code> has, are questions between tables rather than about one row. They are asked of the merged tables, so they speak only about rows this build uses.</p></li>
+</ul>
+</section>
+
+<section id="when-the-phase-runs"><h2>When the phase runs</h2>
+<p>The phase runs when the build will write a new <code>inputData.xlsx</code> (<a href="input-excel.html#when-the-workbook-is-rebuilt">When the workbook is rebuilt</a>), and when a time series processor that reads these tables has to run again. Otherwise it is skipped: its tables stay empty for that build, because nothing after it needs them, and the PARTIAL banner of the build that last ran it is kept.</p>
+<p>Some changes make every phase run again from an empty cache, this one included: among them a module of <code>src/source_data/</code> changed, an error this phase logged in the last build, and <code>country_codes</code>, <code>exclude_grids</code> or <code>exclude_nodes</code> changed. The whole list: <a href="timeseries.html#what-is-cached-and-what-forces-a-rebuild">What is cached, and what forces a rebuild</a>. The cache never compares the order of files or tabs: <a href="#order-alone-does-not-rebuild">a new order alone does not rebuild</a>.</p>
+<div class="settings">
+<div class="setting" id="set-force-full-rerun"><div class="sk"><code class="sn">force_full_rerun</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p><code>True</code> runs every phase again from an empty cache, this one included.</p>
+<p class="sd">Default <code>False</code></p></div>
+</div>
+</section>
+
+<section id="what-a-build-says" data-cited="docs/index.html, docs/identified-gaps.html, docs/source-workbook-conventions.html"><h2>What a build says</h2>
+<p>A build in good order prints <code>Processing source Excel files.</code> as the phase starts, or <code>Skipping source excel processing.</code> when it is not needed; then <code>Reading Excel files for 'unitdata': 1 file(s) ...</code> for each data type and for the <code>variantdata</code> declarations, and what each country chose (<a href="variants.html#what-a-build-says">Variants</a>). What a build says about how a sheet is written is on <a href="source-workbook-conventions.html#when-a-build-complains">Workbook conventions</a>, and the rule every message follows on <a href="timeseries.html#what-a-build-says">Time series</a>. Three lines need more than their own words:</p>
+<div class="says">
+<div class="msg" id="msg-excluded"><span class="lvl">line</span><code>Excluded grids and nodes removed 3 unit(s).</code><p>Units, not rows, and only those this build would otherwise have had: <a href="#what-the-blacklists-remove">What the blacklists remove</a>. <strong>Asks:</strong> nothing, unless the number surprises you: then look for a unit with a connection on a node you excluded, a CHP plant on a district heating node say.</p></div>
+<div class="msg" id="msg-key-missing" data-level="warn"><span class="lvl">warn</span><code>[merge_row_by_row] Some key_columns not found and will be created as &lt;NA&gt;: ['unit_name_prefix']</code><p>No sheet of the table has that column of its key, so every row is keyed with that part empty. <strong>Asks:</strong> nothing, when the column is one a table may leave out, such as <code>unit_name_prefix</code> or an unused dimension of <code>userconstraintdata</code>; otherwise add it.</p></div>
+<div class="msg" id="msg-contrib-dup" data-level="warn"><span class="lvl">warn</span><code>df_&lt;name&gt; has more than one row for the same (&lt;keys&gt;), so a contribution cannot be matched to it unambiguously. Leaving the table as the source data left it.</code><p>A processor's contribution is matched by the name in the model, which is narrower than the table's own key: two countries writing one node, say (<a href="#what-the-time-series-phase-adds">What the time series phase adds</a>). <strong>Asks:</strong> find the two rows in the workbooks.</p></div>
+</div>
+<p><strong>What prints nothing</strong>: a <code>remove</code> that matches nothing, a new order of files or tabs, a user constraint naming an excluded node, and a row whose scenario or country is misspelled. Each is above, where it bites.</p>
+</section>
+
+<p class="group-h" data-toc="Changing the phase"><b>Changing the phase</b> · for whoever edits its code</p>
+
+<section id="changing-the-phase"><h2>Changing the phase</h2>
+<ul class="rules">
+<li><strong>Report, and carry on</strong><p>Once the build's log exists, the phase never raises. A problem in a sheet is a message naming the workbook and sheet, and the phase goes on with a safe default: a row dropped, a column ignored, a sheet skipped. Before the log exists, while the config is read, a problem stops the build.</p><p class="if"><b>If not</b> one bad sheet costs the whole build instead of its own rows.</p></li>
+<li><strong>Keep an empty cell and a zero apart</strong><p>No <code>fillna</code> in this phase: the methods need the difference (<a href="#an-empty-cell-and-a-zero">An empty cell and a zero</a>). The crossing is the Excel builder's, <code>fill_numeric_na</code> and <code>fill_all_na</code> in <code>src/utils.py</code>.</p><p class="by"><span class="badge ok">test</span> the merge's truth table, boundary 2 of the map in <a class="ref" href="../tests/README.md"><code>tests/README.md</code></a>.</p></li>
+<li><strong>Three column types, and an empty column is <code>object</code></strong><p>Every table leaves the phase with columns of <code>Float64</code>, <code>object</code> or <code>string</code> only. A column with no value at all is <code>object</code>, never <code>Float64</code>: no assumption has been made about it. An <code>object</code> column holds <code>pd.NA</code> for missing, never <code>None</code> or <code>NaN</code>. Where you expect <code>Float64</code>, handle an empty <code>object</code> column or report it; never crash and never coerce. State a rule about types as a property, never as a <code>{column: dtype}</code> map.</p><p class="if"><b>If not</b> an empty text column and an empty number column would look alike, and code expecting one would fail on a build where the other arrives.</p><p class="by"><span class="badge ok">test</span> the contract sweep, <a class="ref" href="../tests/unit/source_data/test_contract_sweep.py"><code>test_contract_sweep.py</code></a>, holds every loader function to it.</p></li>
+<li><strong>Put a check where its question can be answered</strong><p>A check on how a row is written belongs where its sheet is still known: in <code>read_input_excels</code>, or in the step that builds a name, while each per-sheet table carries its workbook and sheet in <code>_source_file</code> and <code>_source_sheet</code>. A check between tables belongs after the merge, so that it speaks only of rows the build uses. The merge drops the sheet, so such a check names it from <code>origins</code>: each node, grid and unit type with the workbook and sheet of every spelling of it, collected while the per-sheet tables exist.</p><p class="if"><b>And</b> a check that fires on correct data is broken: run it against the shipped workbooks before it goes in.</p><p class="by"><span class="badge ok">test</span> <code>test_no_unused_column_reports_across_the_shipped_configs</code> is the pattern.</p></li>
+<li><strong>An edit here reruns everything</strong><p>The cache hashes the five modules of <code>src/source_data/</code>, and <code>src/source_workbook_shape.py</code>, <code>src/backbone_params.py</code> and <code>src/utils.py</code> with the build's own code, so the next build after an edit to any of them is a full rerun.</p></li>
+</ul>
+
+<section id="columns-nothing-reads" data-cited="docs/source-workbook-conventions.html, docs/identified-gaps.html"><h3>Columns nothing reads</h3>
+<p>Every sheet is checked against the column names its data type can carry, the last check on a sheet, and anything else is reported by workbook and sheet. The rule and the message are on <a href="source-workbook-conventions.html#a-column-nothing-reads">Workbook conventions</a>. The names are declared in <a class="ref" href="../src/source_workbook_shape.py"><code>src/source_workbook_shape.py</code></a>, for each data type apart, so a new column a sheet may carry is declared there:</p>
+<div class="tw"><table class="kv"><thead><tr><th>Part</th><th>Declared in</th><th>For example</th></tr></thead><tbody>
+<tr><td>columns every sheet may carry</td><td><code>COMMON_COLUMNS</code></td><td><code>scenario</code>, <code>year</code>, <code>method</code>, <code>variant</code>, <code>note</code></td></tr>
+<tr><td>dimension columns</td><td><code>STRUCTURAL_COLUMNS</code></td><td><code>country</code>, <code>grid</code>, <code>node_suffix</code> on <code>nodedata</code>; <code>unittype</code>, <code>unit_name_prefix</code> on <code>unitdata</code></td></tr>
+<tr><td>Backbone parameters</td><td><code>PARAMETER_COLUMNS</code>, from <code>src/backbone_params.py</code>, so they cannot drift from what the builder writes</td><td><code>vomCosts</code> on unit sheets, <code>price</code> on <code>nodedata</code></td></tr>
+<tr><td>columns a later phase reads by name</td><td><code>DERIVATION_INPUTS</code>, by hand; a test searches <code>src/</code> for each, so a declaration cannot outlive its reader</td><td><code>LP/MIP</code> on unit types and units; <code>TWh/year</code>, <code>constant_share</code> on <code>demanddata</code></td></tr>
+<tr><td>families, whose suffix names a value</td><td><code>COLUMN_FAMILIES</code>, a prefix for each data type</td><td><code>emission_&lt;name&gt;</code> on <code>nodedata</code> and <code>demanddata</code>; <code>emission_group&lt;n&gt;</code> on unit types and units</td></tr>
+</tbody></table></div>
+<p>A connection suffix is understood wherever the bare name is: <code>capacity_input3</code> because <code>capacity</code>. Keeping the names apart for each data type is what catches an emission factor written on a unit sheet, or a <code>country</code> column on one of the three tables that never filter by it. A workbook no config lists is not read, and nothing is said about it.</p>
+</section>
+</section>
+
+<section id="where-the-source-data-phase-is-defined"><h2 data-toc="Where it is defined">Where the source data phase is defined</h2>
+<p>Every message of the phase, every check and the exact order of the steps are in the code: the file, what it decides, and the names to search for.</p>
+<dl class="glance files">
+<div><dt><a class="ref" href="../src/source_data/source_data_pipeline.py"><code>src/source_data/source_data_pipeline.py</code></a></dt><dd><code>SourceDataPipeline</code>: <code>run()</code> holds the six steps, one block a data type, in order; <code>KEY_COLUMNS</code>, the keys; the count of excluded units</dd></div>
+<div><dt><a class="ref" href="../src/source_data/source_data_loader.py"><code>src/source_data/source_data_loader.py</code></a></dt><dd>each step of a sheet's way: reading and its checks (<code>read_input_excels</code>, <code>report_unusable_keys</code>, <code>report_unused_columns</code>), <code>normalize_dataframe</code>, <code>drop_underscore_values</code>, <code>expand_all_country</code>; the names (<code>build_node_column</code>, <code>canonicalize_unittype_and_build_unit</code>, <code>build_unit_grid_and_node_columns</code>, <code>build_from_to_columns</code>); the filters (<code>apply_blacklist</code>, <code>apply_unit_grids_blacklist</code>, <code>apply_unit_nodes_blacklist</code>, <code>apply_whitelist</code>); the merge, its methods and the key written twice (<code>merge_row_by_row</code>); <code>count_units_without_exclusions</code>; the checks between tables (<code>merge_unittypedata_into_unitdata</code>, <code>report_node_disagreements</code>); <code>collect_origins</code></dd></div>
+<div><dt><a class="ref" href="../src/source_data/source_data_variants.py"><code>src/source_data/source_data_variants.py</code></a></dt><dd><code>Variants</code>: the declarations (<code>from_workbooks</code>), tags (<code>check_tags</code>), each country's choice (<code>resolve_countryless</code>, <code>resolve_countries</code>), the checks (<code>check</code>) and this build's rows (<code>select</code>)</dd></div>
+<div><dt><a class="ref" href="../src/source_data/source_data_contributions.py"><code>src/source_data/source_data_contributions.py</code></a></dt><dd><code>build_boundarydata</code>; a processor's contributions, how a row is matched and every refusal of one (<code>CONTRIBUTION_KEYS</code>, <code>validate_contribution</code>, <code>combine_contributions</code>, <code>merge_contribution</code>, <code>apply_contributions</code>)</dd></div>
+<div><dt><a class="ref" href="../src/source_data/source_data_inputs.py"><code>src/source_data/source_data_inputs.py</code></a></dt><dd>what the phase is handed: the config, the scenario, year and build</dd></div>
+<div><dt><a class="ref" href="../src/source_workbook_shape.py"><code>src/source_workbook_shape.py</code></a></dt><dd>which columns a data type may carry (<code>recognised_columns</code>, <code>unrecognised_columns</code>), and which must be filled (<code>REQUIRED_COLUMNS</code>)</dd></div>
+<div><dt><a class="ref" href="../src/backbone_params.py"><code>src/backbone_params.py</code></a></dt><dd>the parameter vocabulary, shared with the other two phases</dd></div>
+<div><dt><a class="ref" href="../src/utils.py"><code>src/utils.py</code></a></dt><dd><code>standardize_df_dtypes</code>, the cell check <code>gate_xlsx_frame</code>, and <code>summarise</code></dd></div>
+<div><dt><a class="ref" href="../build_input_data.py"><code>build_input_data.py</code></a></dt><dd>the phase run or skipped, and the contributions merged before the workbook is built (<code>apply_contributions</code>)</dd></div>
+<div><dt><a class="ref" href="../src/infrastructure/cache_manager.py"><code>src/infrastructure/cache_manager.py</code></a></dt><dd>when the phase runs (<code>reimport_source_excels</code>); what the cache compares in a workbook (<code>_detect_input_file_changes</code>); the files whose change is a full rerun (<code>_SOURCE_PIPELINE_FILES</code>, <code>_OVERALL_CODE_FILES</code>)</dd></div>
+<div><dt><a class="ref" href="../tests/README.md"><code>tests/README.md</code></a></dt><dd>"The NA / zero boundary map", and the tests that hold the phase to it</dd></div>
+<div><dt><code>tests/</code></dt><dd>the order of the reading rules (<code>TestFormalityIsJudgedBeforeRelevance</code> in <code>tests/route/test_route_reader_rules.py</code>); the dtype contract (<code>tests/unit/source_data/test_contract_sweep.py</code>); the shipped workbooks against the column check (<code>test_no_unused_column_reports_across_the_shipped_configs</code> in <code>tests/unit/source_data/test_unused_columns.py</code>)</dd></div>
+</dl>
+</section>
+
+<footer class="foot" id="see-also">
+<p>See also <a href="source-workbook-conventions.html">Source workbook conventions</a>, the same sheets from their author's side: what to write, and what a build says about it; <a href="variants.html">Variants</a>, how a build chooses between versions of the data, and what it checks; <a href="timeseries.html">Time series</a>, the next phase, which reads these tables and may add to them; <a href="input-excel.html">Input Excel</a>, the last phase, which turns them into <code>inputData.xlsx</code>; <a href="identified-gaps.html">Identified gaps</a>, what the workbooks cannot say yet, and the questions this phase leaves open.</p>
+</footer>
+</main></div>
+</body></html>

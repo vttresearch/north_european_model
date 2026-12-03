@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Input Excel · North European model docs</title>
+<!-- Edited by hand: the phase page of the input Excel builder (BBExcelPipeline), the last phase of a
+     build, which writes inputData.xlsx. It says what the workbook holds; then what the builder
+     decides rather than copies, in the order the data moves (zero, units, nodes); then when the
+     workbook is rebuilt, what a build says and how Backbone reads the file; last, what whoever
+     changes the builder needs. The lead figure's badge numbers are the key's items, in order:
+     renumber both together. The page holds what a person reads; the code holds the rest, found
+     from "Where the input Excel builder is defined". "What a build says" keeps a healthy build's
+     lines and a row for each warning that does not say what it asks; quote the code's own words.
+     src/bb_excel/bb_excel_pipeline.py quotes the titles "How a node is classified" and "Storage
+     start levels": keep their words. Sections with data-cited are linked or quoted from
+     the files named: keep the id, and keep the title word for word. The examples are rows of
+     src_files/data_files/TYNDP-2026_National_Trends.xlsx for 2030, the workbook of
+     src_files/config_NT2026.ini; made-up values say so. Shared looks and behaviour, and the list
+     of pages: assets/docs.css and assets/docs.js. -->
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-toc-depth="3">
+<header class="bar"><a class="brand" href="index.html">North European model <small>docs</small></a>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+<button class="theme" id="theme" type="button">Theme</button></header>
+<div class="layout">
+<aside class="side" id="side"><div class="search"><input id="q" type="search" placeholder="Search this page and the page list" aria-label="Search this page and the page list" autocomplete="off"><div class="qc" id="qc"></div></div>
+<nav class="nav" id="nav" aria-label="Pages"></nav></aside>
+<main id="main">
+<header class="page-head"><p class="crumb" id="crumb"><a href="index.html">Docs</a></p>
+<h1>Input Excel</h1>
+<p class="lede">The last phase of a build writes <code>inputData.xlsx</code>, the workbook a Backbone run reads: a sheet for each Backbone symbol, made from the merged source data. Most of it is copied. Drawn below is what the builder decides for itself: what a zero means, which kind each node is, where each storage starts, which units leave, and which capacities it derives. Every warning it prints says what to change.</p></header>
+
+<section id="abstract" class="abstract">
+<div class="anatomy" id="one-minute-summary">
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 620 380" style="--min:540px; --max:720px" role="img" aria-label="Seven merged source tables, nodedata, demanddata, boundarydata, unitdata, transferdata, emissiondata and userconstraintdata, cross a line below which a zero and an empty cell mean the same: not set. Below it is inputData.xlsx. Its first two tabs, index and add_scen_tags, say how to read it and which build it is. Its sheets are grouped as nodes (grid and node, p_gn, p_gnBoundaryPropertiesForStates), transfers (p_gnn), units (unit and unittype, unitUnittype and flowUnit, effLevelGroupUnit, p_gnu_io, p_unit, utAvailabilityLimits), emissions (p_nEmission, ts_emissionPriceChange, gnGroup), constraints (p_userconstraint) and sets (group, flow, emission, restype). Highlighted, where the builder decides: p_gn gets each node's kind, p_gnBoundaryPropertiesForStates each storage's start, p_gnu_io the capacities derived, p_unit only the units left after the drop.">
+<defs><marker id="ah-ix-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head-hi" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+<text class="dg-h" x="0" y="12">THE MERGED SOURCE DATA</text>
+<rect class="dg-store" x="0" y="20" width="69" height="22" rx="4"/><text class="dg-m" x="8" y="35">nodedata</text>
+<rect class="dg-store" x="75" y="20" width="82" height="22" rx="4"/><text class="dg-m" x="83" y="35">demanddata</text>
+<rect class="dg-store" x="163" y="20" width="95" height="22" rx="4"/><text class="dg-m" x="171" y="35">boundarydata</text>
+<rect class="dg-store" x="264" y="20" width="69" height="22" rx="4"/><text class="dg-m" x="272" y="35">unitdata</text>
+<rect class="dg-store" x="0" y="48" width="95" height="22" rx="4"/><text class="dg-m" x="8" y="63">transferdata</text>
+<rect class="dg-store" x="101" y="48" width="95" height="22" rx="4"/><text class="dg-m" x="109" y="63">emissiondata</text>
+<rect class="dg-store" x="202" y="48" width="131" height="22" rx="4"/><text class="dg-m" x="210" y="63">userconstraintdata</text>
+<text class="dg-s" x="352" y="34">One table a kind of data: every workbook</text>
+<text class="dg-s" x="352" y="50">the config lists, merged, with the rows</text>
+<text class="dg-s" x="352" y="66">the time series processors contributed</text>
+<path class="dg-l" d="M1 74 V80 H332 V74"/>
+<path class="dg-l-hi" d="M166 80 V117" marker-end="url(#ah-ix-hi)"/>
+<line class="dg-floor" x1="0" y1="98" x2="597" y2="98"/>
+<g class="dg-badge"><circle cx="609" cy="98" r="9"/><text x="609" y="101.5">1</text></g>
+<text class="dg-a dg-end" x="594" y="91">a 0 is a value, an empty cell is nothing</text>
+<text class="dg-a-hi dg-end" x="594" y="113">from here both mean the same: not set</text>
+<rect class="dg-frame" x="1" y="122" width="618" height="252" rx="10"/>
+<text class="dg-mb" x="12" y="145">inputData.xlsx</text>
+<rect class="dg-cell-hi" x="124" y="131" width="50" height="20" rx="4"/><text class="dg-m" x="132" y="145">index</text>
+<g class="dg-badge"><circle cx="187" cy="141" r="9"/><text x="187" y="144.5">6</text></g>
+<rect class="dg-cell" x="200" y="131" width="100" height="20" rx="4"/><text class="dg-m" x="207" y="145">add_scen_tags</text>
+<text class="dg-a" x="312" y="145">how to read it, and which build it is</text>
+<text class="dg-h" x="12" y="172">NODES</text>
+<text class="dg-h" x="215" y="172">UNITS</text>
+<text class="dg-h" x="418" y="172">EMISSIONS</text>
+<rect class="dg-cell" x="12" y="180" width="190" height="20" rx="4"/><text class="dg-m" x="20" y="194">grid · node</text>
+<rect class="dg-cell-hi" x="12" y="206" width="190" height="37" rx="4"/><text class="dg-mb" x="20" y="221">p_gn</text><text class="dg-s" x="20" y="236">price, balance or storage</text>
+<g class="dg-badge"><circle cx="189" cy="217" r="9"/><text x="189" y="220.5">2</text></g>
+<rect class="dg-cell-hi" x="12" y="249" width="190" height="51" rx="4"/><text class="dg-mb" x="20" y="264">p_gnBoundary</text><text class="dg-mb" x="20" y="278">PropertiesForStates</text><text class="dg-s" x="20" y="293">limits, and the start level</text>
+<g class="dg-badge"><circle cx="189" cy="260" r="9"/><text x="189" y="263.5">3</text></g>
+<text class="dg-h" x="12" y="322">TRANSFERS</text>
+<rect class="dg-cell" x="12" y="330" width="190" height="20" rx="4"/><text class="dg-m" x="20" y="344">p_gnn</text>
+<rect class="dg-cell" x="215" y="180" width="190" height="20" rx="4"/><text class="dg-m" x="223" y="194">unit · unittype</text>
+<rect class="dg-cell" x="215" y="204" width="190" height="20" rx="4"/><text class="dg-m" x="223" y="218">unitUnittype · flowUnit</text>
+<rect class="dg-cell" x="215" y="228" width="190" height="20" rx="4"/><text class="dg-m" x="223" y="242">effLevelGroupUnit</text>
+<rect class="dg-cell-hi" x="215" y="252" width="190" height="37" rx="4"/><text class="dg-mb" x="223" y="267">p_gnu_io</text><text class="dg-s" x="223" y="282">a blank side derived</text>
+<g class="dg-badge"><circle cx="392" cy="263" r="9"/><text x="392" y="266.5">5</text></g>
+<rect class="dg-cell-hi" x="215" y="295" width="190" height="37" rx="4"/><text class="dg-mb" x="223" y="310">p_unit</text><text class="dg-s" x="223" y="325">units left after the drop</text>
+<g class="dg-badge"><circle cx="392" cy="306" r="9"/><text x="392" y="309.5">4</text></g>
+<rect class="dg-cell" x="215" y="338" width="190" height="20" rx="4"/><text class="dg-m" x="223" y="352">utAvailabilityLimits</text>
+<rect class="dg-cell" x="418" y="180" width="190" height="20" rx="4"/><text class="dg-m" x="426" y="194">p_nEmission</text>
+<rect class="dg-cell" x="418" y="204" width="190" height="20" rx="4"/><text class="dg-m" x="426" y="218">ts_emissionPriceChange</text>
+<rect class="dg-cell" x="418" y="228" width="190" height="20" rx="4"/><text class="dg-m" x="426" y="242">gnGroup</text>
+<text class="dg-h" x="418" y="270">CONSTRAINTS</text>
+<rect class="dg-cell" x="418" y="278" width="190" height="20" rx="4"/><text class="dg-m" x="426" y="292">p_userconstraint</text>
+<text class="dg-h" x="418" y="316">SETS</text>
+<rect class="dg-cell" x="418" y="324" width="190" height="20" rx="4"/><text class="dg-m" x="426" y="338">group · flow · emission</text>
+<rect class="dg-cell" x="418" y="348" width="190" height="20" rx="4"/><text class="dg-m" x="426" y="362">restype</text>
+</svg></div>
+<figcaption>The workbook a build writes, with its tabs grouped by what they describe; the group names are this page's. Highlighted: where the builder decides rather than copies. Every other sheet is copied from one table, or is a set collected from the sheets beside it.</figcaption></figure>
+<ol class="key">
+<li><a href="#zero-is-not-a-number-here">A zero and an empty cell become one</a>: not set, as Backbone reads them. A parameter column nobody set is left out of its sheet.</li>
+<li><a href="#how-a-node-is-classified">Every node gets its kind</a>: a price node, a balance node or a storage. The workbook may say; otherwise the builder deduces it.</li>
+<li><a href="#storage-start-levels">Every storage gets a start</a>: a share of its band where the data gives one, otherwise 70% of its maximum.</li>
+<li><a href="#units-it-drops">A unit that can neither run nor be built leaves</a> every sheet. That is how a unit is switched off.</li>
+<li><a href="#capacities-it-fills-in">A capacity left blank on one side of a unit</a> is derived from the other side and the unit's efficiency.</li>
+<li><a href="#the-second-header-row">The workbook says how to read it</a>: an index sheet first, and a second header row on five sheets.</li>
+</ol>
+<div class="after"><p>Where every other value comes from: <a href="#what-each-sheet-holds">What each sheet holds</a>, next. What a warning asks you to change: <a href="#what-a-build-says">What a build says</a>.</p></div>
+</div>
+</section>
+
+<section id="what-each-sheet-holds" data-cited="docs/identified-gaps.html"><h2>What each sheet holds</h2>
+<p>The builder reads the seven merged tables of the <a href="source-data.html">source data phase</a> and nothing else: what a time series processor had to say about a node is already in them (<a href="timeseries.html#what-a-processor-contributes-besides-the-series">What a processor contributes</a>). What a parameter means is Backbone's, in <code>../docs/dictionary.md</code>. The tabs, in the workbook's order:</p>
+<div class="tw"><table class="kv"><thead><tr><th>Sheet</th><th>Holds</th><th>From</th></tr></thead><tbody>
+<tr><th colspan="3">The file</th></tr>
+<tr><td><code>index</code></td><td>how each sheet is read</td><td><code>src_files/indexSheet.xlsx</code>, cut to the sheets present: <a href="#the-index-sheet">The index sheet</a></td></tr>
+<tr><td><code>add_scen_tags</code></td><td>one row naming the build</td><td>the config: <a href="#the-builds-own-row">The build's own row</a></td></tr>
+<tr><th colspan="3">Nodes</th></tr>
+<tr><td><code>grid</code>, <code>node</code></td><td>every grid and node the model has</td><td><code>nodedata</code> and <code>demanddata</code>, the nodes units connect to, both ends of every transfer link</td></tr>
+<tr><td><code>p_gn</code></td><td>a node's kind, price and start flags</td><td><code>nodedata</code>; the kind as in <a href="#how-a-node-is-classified">How a node is classified</a>. A demand grid no processor covers gets its yearly energy as a constant influx (<a href="timeseries.html#what-a-build-produces">What a build produces</a>)</td></tr>
+<tr><td><code>p_gnBoundaryPropertiesForStates</code></td><td>a node's limits, spill, penalty and start</td><td><code>boundarydata</code>: a constant, written only above 0, or a flag saying a time series holds it, which wins</td></tr>
+<tr><th colspan="3">Transfers</th></tr>
+<tr><td><code>p_gnn</code></td><td>one row a direction of a link</td><td><code>transferdata</code></td></tr>
+<tr><th colspan="3">Units</th></tr>
+<tr><td><code>unit</code>, <code>unittype</code>, <code>unitUnittype</code></td><td>the units left after the drop, and their types</td><td><code>unitdata</code>, after <a href="#units-it-drops">Units it drops</a></td></tr>
+<tr><td><code>flowUnit</code></td><td>the capacity factor series a unit follows</td><td><code>unitdata</code> <code>flow</code></td></tr>
+<tr><td><code>effLevelGroupUnit</code></td><td>how a unit's efficiency is modelled at three levels</td><td><code>unitdata</code> <code>LP/MIP</code> for the first level, <code>LP</code> for the other two; no rows without it</td></tr>
+<tr><td><code>p_gnu_io</code></td><td>one row a connection of a unit to a node</td><td><code>unitdata</code>, its unit type's values merged in. A column with no suffix is the first output's (<a href="source-workbook-conventions.html#connection-suffixes">Connection suffixes</a>); a blank capacity may be derived (<a href="#capacities-it-fills-in">Capacities it fills in</a>)</td></tr>
+<tr><td><code>p_unit</code></td><td>one row a unit</td><td><code>unitdata</code>; <code>startColdAfterXhours</code> raised to <code>minShutdownHours</code> where lower, as Backbone requires</td></tr>
+<tr><td><code>utAvailabilityLimits</code></td><td>when a unit becomes available or unavailable</td><td><code>unitdata</code>: <a href="#when-a-unit-is-available">When a unit is available</a></td></tr>
+<tr><th colspan="3">Constraints</th></tr>
+<tr><td><code>p_userconstraint</code></td><td>the user constraints</td><td><code>userconstraintdata</code>; a dimension slot a constraint does not use is written <code>-</code>, as Backbone requires</td></tr>
+<tr><th colspan="3">Emissions</th></tr>
+<tr><td><code>p_nEmission</code></td><td>the emission of each node's fuel, per MWh</td><td><code>nodedata</code> <code>emission_&lt;name&gt;</code> columns, above 0</td></tr>
+<tr><td><code>ts_emissionPriceChange</code></td><td>each emission group's price, from <code>t000001</code></td><td><code>emissiondata</code>: the first price of each emission and group</td></tr>
+<tr><td><code>gnGroup</code></td><td>the nodes whose emission a group prices</td><td>the two above, kept where a unit on the node names the group in an <code>emission_group</code> column</td></tr>
+<tr><th colspan="3">Sets</th></tr>
+<tr><td><code>group</code>, <code>flow</code>, <code>emission</code></td><td>every name of the three the sheets above use</td><td>collected from them</td></tr>
+<tr><td><code>restype</code></td><td>nothing: reserves are not written</td><td><a href="identified-gaps.html#backbone-symbols-with-no-sheet-at-all">Identified gaps</a></td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Names that differ only in case are one name.</strong> GAMS reads them as one, so each set keeps the first spelling it meets.</li>
+<li><strong>A sheet with nothing to say is written empty</strong>, without a header row: <code>utAvailabilityLimits</code> when no unit has a limit, and <code>restype</code> always.</li>
+</ul>
+</section>
+
+<p class="group-h" data-toc="What it decides"><b>What the builder decides</b> · rather than copies, in the order the data moves</p>
+
+<section id="zero-is-not-a-number-here" data-cited="docs/timeseries.html, docs/source-data.html, docs/unit-limits-timeseries.html, docs/identified-gaps.html"><h2>Zero is not a number here</h2>
+<p>Up to this phase a <code>0</code> and an empty cell are two things: a value someone wrote, and nothing written. That is what lets a later row set a value to zero while its empty cells leave earlier values alone (<a href="source-workbook-conventions.html#the-methods">The methods</a>). In <code>inputData.xlsx</code> they are one thing, <em>not set</em>, because that is how Backbone reads them: an absent parameter is 0 wherever Backbone's default is 0, and GAMS keeps no zero in a parameter at all.</p>
+<ol class="flow">
+<li><span class="fk">Source data phase</span><b>Two things</b><p>An empty cell is <code>pd.NA</code>, a written zero is <code>0</code>, and the merge keeps them apart.</p><code class="out">src/source_data/</code></li>
+<li class="hi"><span class="fk">The crossing</span><a class="ft" href="../src/utils.py">fill_numeric_na, fill_all_na</a><p>As each sheet is finished, an empty number becomes <code>0</code> and an empty text an empty cell.</p><code class="out">src/utils.py</code></li>
+<li class="ext"><span class="fk">Backbone</span><b>One thing: not set</b><p>An absent parameter and a <code>0</code> are read alike, wherever the default is 0.</p></li>
+</ol>
+<ul>
+<li><strong>A parameter column exists only if some row set it.</strong> A column of zeros says nothing its absence does not. Each parameter sheet keeps one column even so, because GDXXRW cannot read a parameter sheet without one.</li>
+<li><strong>A <code>0</code> does not switch a deduction off.</strong> In <code>usePrice</code>, <code>nodeBalance</code> and <code>energyStoredPerUnitOfState</code> it is not set, and the flag is deduced as for an empty cell: <a href="#how-a-node-is-classified">How a node is classified</a>.</li>
+<li><strong>A boundary writes a row only when its constant is above 0</strong>, since a limit of 0 would read as absent.</li>
+<li><strong>Where Backbone needs a real zero, the builder writes one it cannot miss</strong>: <code>Eps</code>, GAMS's zero that counts as written, for a storage's floor, and a <code>relative</code> start share of 0 with its <code>useConstant</code> flag (<a href="#storage-start-levels">Storage start levels</a>).</li>
+</ul>
+<p><strong>A few parameters have a Backbone default other than 0.</strong> There an empty cell gets the default, and a written <code>0</code> stays <code>0</code>:</p>
+<div class="tw"><table class="kv"><thead><tr><th>Sheet</th><th>An empty cell becomes</th></tr></thead><tbody>
+<tr><td><code>p_gnu_io</code></td><td><code>isActive</code> 1, <code>conversionCoeff</code> 1</td></tr>
+<tr><td><code>p_unit</code></td><td><code>isActive</code> 1, <code>availability</code> 1, <code>eff00</code> 1, <code>op00</code> 1</td></tr>
+<tr><td><code>p_gnn</code></td><td><code>isActive</code> 1, <code>availability</code> 1</td></tr>
+<tr><td><code>p_gn</code></td><td><code>isActive</code> 1</td></tr>
+</tbody></table></div>
+<p><code>p_gn</code> is the exception to the second half: it takes no <code>0</code> from <code>nodedata</code>, so <code>isActive = 0</code> on a node's row is written as 1 and the node stays in the model. <code>exclude_nodes</code> in the config is what takes a node out (<a href="source-workbook-conventions.html#excluding-a-grid-or-a-node">Excluding a grid or a node</a>).</p>
+<p class="note">Whether any zero this build writes is one Backbone ignores has not been checked parameter by parameter: <a href="identified-gaps.html#a-zero-written-where-backbone-reads-it-as-not-set">Identified gaps</a>.</p>
+</section>
+
+<section id="units-it-drops" data-cited="docs/investment.html, docs/source-data.html, docs/source-workbook-conventions.html"><h2>Units it drops</h2>
+<p>A unit leaves the model when it can neither run nor be built: its <code>capacity</code> and its <code>invCosts</code> are 0 or empty on every connection, and so is its <code>maxUnitCount</code>. It leaves every sheet, <code>p_gnu_io</code>, <code>p_unit</code> and the sets made from them, before capacities are filled in.</p>
+<ul class="rules">
+<li><strong>Switch a unit off with zero capacity</strong><p>Give it no capacity and no investment path for the scenario and year, and it leaves the model rather than sitting in it doing nothing.</p><p class="by"><span class="badge ok">builder</span> counts the units it dropped, and names the first three.</p></li>
+<li><strong>An investment candidate stays at zero</strong><p>A unit with <code>invCosts</code> or <code>maxUnitCount</code> is one an investment run may build, so zero capacity today is meaningful: <a href="investment.html#when-a-unit-exists">Investment and lifetimes</a>.</p><p class="by"><span class="badge ok">builder</span> keeps it, whatever its capacity.</p></li>
+</ul>
+</section>
+
+<section id="capacities-it-fills-in" data-cited="docs/identified-gaps.html, CHANGELOG.md"><h2>Capacities it fills in</h2>
+<p>Where one side of a unit has a capacity and the other has none, the builder derives the missing side from the unit's best efficiency: the larger of its <code>eff00</code> and <code>eff01</code>, where an empty <code>eff00</code> is Backbone's default, 1. Three shapes of unit qualify, and nothing else:</p>
+<div class="tw"><table><thead><tr><th>The unit</th><th>Given</th><th>The builder writes</th></tr></thead><tbody>
+<tr><td>one input, one output</td><td>the output</td><td>the input: output ÷ efficiency</td></tr>
+<tr><td>one input, one output</td><td>the input</td><td>the output: input × efficiency</td></tr>
+<tr><td>one input, several outputs</td><td>every output</td><td>the input: their sum ÷ efficiency</td></tr>
+<tr><td>two inputs, <code>cb</code> on one</td><td>every output</td><td>both inputs: what one input would get, split so that the input carrying <code>cb</code> is <code>cb</code> times the other</td></tr>
+<tr><td>two inputs, <code>cb</code> on one</td><td>one input</td><td>the other: given × <code>cb</code>, or given ÷ <code>cb</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Rounded up, to one decimal</strong>, <code>ceil(x × 10) / 10</code>, so that a derived capacity never understates what the unit needs. In the split the fuel is rounded up once and its two parts to three decimals, so that they add up to exactly that: Backbone sizes a <code>cv</code> unit's conversion on the sum of its input capacities.</li>
+<li><strong>Nothing is derived where the data does not hold the answer</strong>: both sides given, neither given, a best efficiency of 0, an output without a capacity among several, or two inputs with no <code>cb</code> or with <code>cb</code> on both, free to mix their fuels.</li>
+<li><strong>The several-outputs rule skips a unit only when an output carries a <code>cv</code> above 0.</strong> Backbone's <code>cv</code> is below 0 (<code>../docs/dictionary.md</code>), so an extraction plant with a valid <code>cv</code> gets its input derived as the sum of its outputs over its efficiency. Whether it should is open: <a href="identified-gaps.html#the-cv-test-in-the-capacity-rule-never-fires">Identified gaps</a>.</li>
+</ul>
+<p>An example from the shipped workbook, 2030. <code>DKE1_gasOCGTnewCofire</code> burns gas and biomass. It has 17.991 MW of electricity, <code>cb_input2</code> 0.65044 on its biomass input and a best efficiency of 0.42. One fuel would need 17.991 ÷ 0.42 = 42.84 MW, rounded up to 42.9; split in the ratio, that is 16.907 MW of biomass and 25.993 MW of gas.</p>
+</section>
+
+<section id="when-a-unit-is-available" data-cited="docs/investment.html"><h2>When a unit is available</h2>
+<div class="settings">
+<div class="setting" id="set-become-available"><div class="sk"><code class="sn">becomeAvailable</code><span class="scope item">per unit or unit type</span><span class="sf">a column of <code>unitdata</code> or <code>unittypedata</code></span></div>
+<p>A time step: the unit is offline before it.</p>
+<p class="sd">Default: not set. A 0 and an empty cell are not set.</p></div>
+<div class="setting" id="set-become-unavailable"><div class="sk"><code class="sn">becomeUnavailable</code><span class="scope item">per unit or unit type</span><span class="sf">a column of <code>unitdata</code> or <code>unittypedata</code></span></div>
+<p>A time step: the unit is offline from it on.</p>
+<p class="sd">Default: not set.</p></div>
+</div>
+<p>Each becomes a row of <code>utAvailabilityLimits</code>, labelled with its step: <code>13</code> is <code>t000013</code>, counted the way <code>t_start</code> is, so <code>1</code> is the first hour of the climate window. Neither reaches <code>p_unit</code>: Backbone calculates the <code>p_unit</code> values of the same names from this set.</p>
+<ul>
+<li><strong>A step is a whole number from 1 to the window's hours</strong>, <code>bb_timeseries_length</code> in the config × 24: 8,760 at the default of 365 days, which the shipped config keeps. Any other value is left out and named, since past the window it would mean never available, or always.</li>
+<li><strong>Only units left after the drop get a row</strong>, because Backbone stops a run on a row whose unit is not in its <code>unit</code> set.</li>
+</ul>
+<p>An example, with made-up values, since the shipped workbooks use neither column: <code>becomeAvailable</code> 2161 makes a unit available from <code>t002161</code>, the first hour of 1 April in a 365-day window from 1 January. The uses, commissioning, decommissioning, a maintenance break and vintages, are on <a href="investment.html#when-a-unit-exists">Investment and lifetimes</a>.</p>
+</section>
+
+<section id="how-a-node-is-classified" data-cited="src/bb_excel/bb_excel_pipeline.py, docs/source-data.html, docs/source-workbook-conventions.html, docs/investment.html, docs/identified-gaps.html"><h2>How a node is classified</h2>
+<p>Every node the model has gets a row of <code>p_gn</code>, and is of one of three kinds. The workbook may say which; where it does not, the builder deduces it.</p>
+<dl class="glance">
+<div><dt>price node</dt><dd><code>usePrice = 1</code>. Buys and sells what it carries at its price, with no balance to keep: a fuel.</dd></div>
+<div><dt>balance node</dt><dd><code>nodeBalance = 1</code>. What enters it in an hour equals what leaves it: electricity, hydrogen.</dd></div>
+<div><dt>storage</dt><dd><code>energyStoredPerUnitOfState</code> above 0, on a balance node. It has a state, which carries energy from one hour to the next: a reservoir, a battery, a hydrogen store.</dd></div>
+</dl>
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 620 330" style="--min:540px; --max:680px" role="img" aria-label="The tests a node meets, in order. First, what nodedata wrote is taken: usePrice 1, nodeBalance 1, a state above 0; a 0 is not set, and usePrice with either other flag is warned about. Then, if usePrice is not set, a price above 0 in nodedata gives usePrice 1, a price node. If nodeBalance is not set, a row in demanddata gives nodeBalance 1, a balance node. If the node is not a price node and no state is set, a limit on the node (upwardLimit, downwardLimit or reference) or a unit with upperLimitCapacityRatio gives energyStoredPerUnitOfState 1 and, unless set, nodeBalance 1: a storage. A node still neither a price nor a balance node is named in a warning.">
+<defs>
+<marker id="ah-cls" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="ah-cls-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head-hi" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="ah-cls-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head-bad" d="M0 0 L10 5 L0 10 z"/></marker>
+</defs>
+<rect class="dg-box" x="1" y="1" width="299" height="45" rx="7"/>
+<text class="dg-a" x="12" y="18">first, what nodedata wrote</text>
+<text class="dg-m" x="12" y="36">usePrice 1 · nodeBalance 1 · state &gt; 0</text>
+<path class="dg-l" d="M300 23 H352" marker-end="url(#ah-cls)"/>
+<text class="dg-s" x="360" y="19">kept as written; a 0 is not set</text>
+<text class="dg-w" x="360" y="37">usePrice with either other: warned</text>
+<path class="dg-l" d="M150 46 V64" marker-end="url(#ah-cls)"/>
+<rect class="dg-box" x="1" y="66" width="299" height="46" rx="7"/>
+<text class="dg-a" x="12" y="83">if usePrice is not set</text>
+<text class="dg-t" x="12" y="102">a price above 0 in nodedata</text>
+<path class="dg-l-hi" d="M300 89 H352" marker-end="url(#ah-cls-hi)"/>
+<text class="dg-a-hi dg-mid" x="320" y="81">yes</text>
+<rect class="dg-cell-hi" x="360" y="76" width="112" height="26" rx="5"/><text class="dg-m" x="370" y="93">usePrice = 1</text>
+<text class="dg-s" x="484" y="93">a price node</text>
+<path class="dg-l" d="M150 112 V130" marker-end="url(#ah-cls)"/>
+<rect class="dg-box" x="1" y="132" width="299" height="46" rx="7"/>
+<text class="dg-a" x="12" y="149">if nodeBalance is not set</text>
+<text class="dg-t" x="12" y="168">the node is in demanddata</text>
+<path class="dg-l-hi" d="M300 155 H352" marker-end="url(#ah-cls-hi)"/>
+<text class="dg-a-hi dg-mid" x="320" y="147">yes</text>
+<rect class="dg-cell-hi" x="360" y="142" width="130" height="26" rx="5"/><text class="dg-m" x="370" y="159">nodeBalance = 1</text>
+<text class="dg-s" x="502" y="159">a balance node</text>
+<path class="dg-l" d="M150 178 V196" marker-end="url(#ah-cls)"/>
+<rect class="dg-box" x="1" y="198" width="299" height="72" rx="7"/>
+<text class="dg-a" x="12" y="215">if not a price node, and no state is set</text>
+<text class="dg-t" x="12" y="234">a limit on the node, or a unit's ratio</text>
+<text class="dg-s" x="12" y="251">upwardLimit, downwardLimit or reference,</text>
+<text class="dg-s" x="12" y="265">or upperLimitCapacityRatio on a unit</text>
+<path class="dg-l-hi" d="M300 227 H352" marker-end="url(#ah-cls-hi)"/>
+<text class="dg-a-hi dg-mid" x="320" y="219">yes</text>
+<rect class="dg-cell-hi" x="360" y="214" width="216" height="26" rx="5"/><text class="dg-m" x="370" y="231">energyStoredPerUnitOfState = 1</text>
+<rect class="dg-cell-hi" x="360" y="246" width="130" height="24" rx="5"/><text class="dg-m" x="370" y="262">nodeBalance = 1</text>
+<text class="dg-s" x="502" y="262">a storage</text>
+<path class="dg-l" d="M150 270 V288" marker-end="url(#ah-cls)"/>
+<rect class="dg-ext" x="1" y="290" width="299" height="34" rx="7"/>
+<text class="dg-s" x="12" y="311">still neither a price nor a balance node</text>
+<path class="dg-l-bad" d="M300 307 H352" marker-end="url(#ah-cls-bad)"/>
+<text class="dg-bad" x="360" y="311">named in a warning, with its sheet</text>
+</svg></div>
+<figcaption>Every node meets the tests in this order, and each sets a flag only where nothing has set it yet. A yes does not end the tests: a node with a price that is also in <code>demanddata</code> leaves with both flags. A limit counts whether it is a constant above 0 or a time series.</figcaption></figure>
+<p>In the shipped workbook, <code>TYNDP-2026_National_Trends.xlsx</code>, for 2030:</p>
+<div class="tw"><table><thead><tr><th>Node</th><th>What the workbook says</th><th>Kind</th></tr></thead><tbody>
+<tr><td><code>FI00_gas</code></td><td>a price, 34.72, on a <code>nodedata</code> row for every country</td><td>price node, from the price</td></tr>
+<tr><td><code>AT00_elec</code></td><td><code>nodeBalance</code> 1 on <code>nodedata_demand</code>, and a demand row</td><td>balance node, as written</td></tr>
+<tr><td><code>AT00_EV_fleet</code></td><td><code>nodeBalance</code> 1, <code>upwardLimit</code> and <code>downwardLimit</code> on <code>nodedata_demand</code></td><td>storage, its state from the limits</td></tr>
+<tr><td><code>AT00_battery</code></td><td>no <code>nodedata</code> row; its discharger has <code>upperLimitCapacityRatio_input1</code> 2</td><td>storage, from the unit</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>A deduced storage gets <code>energyStoredPerUnitOfState = 1</code></strong>, a state counted in the node's own energy unit. Price nodes and the other balance nodes get 0.</li>
+<li><strong><code>maxSpill</code>, <code>balancePenalty</code> and <code>relative</code> do not make a storage.</strong> The first two say what may leave a node and what an imbalance costs, not how much it holds; a start share needs a band to be a share of, not the other way round.</li>
+<li><strong>Two contradictions in what <code>nodedata</code> wrote are reported, and written as they stand</strong>: <code>usePrice</code> with <code>nodeBalance</code>, and <code>usePrice</code> with a state. A node left as neither a price nor a balance node is reported too: the model has the node, and nothing says what it is. The three warnings, and how to read them: <a href="#what-a-build-says">What a build says</a>.</li>
+</ul>
+<ul class="rules trap">
+<li><strong>A price node that also has demand</strong><p class="looks"><b>Looks like</b> a build that said nothing, then <code>!!! Warning: p_gn(&lt;grid&gt;, &lt;node&gt;) has both nodeBalance and usePrice activated in p_gn</code> in a run's <code>warnings.log</code>.</p><p>The builder checks only the flags <code>nodedata</code> wrote, and the demand test runs whatever the price test found, so a node with a price and a <code>demanddata</code> row gets both flags.</p><p class="by"><span class="badge warn">yours</span> give such a node a price or a demand, not both. <a href="identified-gaps.html#a-price-node-with-demand-gets-both-flags">Identified gaps</a></p></li>
+</ul>
+</section>
+
+<section id="storage-start-levels" data-cited="src/bb_excel/bb_excel_pipeline.py, docs/ev-fleets.html, docs/hydro-pecd42.html, docs/investment.html, docs/identified-gaps.html, docs/source-workbook-conventions.html, docs/tyndp2026-scenario.html"><h2>Storage start levels</h2>
+<p>A node with a state needs a level to start from. Left free, the solver may start it full and spend energy the run never paid for. So the builder gives every storage node one of two starts, and never both, because Backbone stops a run on a node with both. The hydro storages' own shares, and how they are chosen, are on <a href="hydro-pecd42.html#start-levels">Hydro</a>.</p>
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 620 224" style="--min:520px; --max:720px" role="img" aria-label="Left, a share of the band: a band between upwardLimit and downwardLimit that dips in summer. A run from 1 January starts at half the January band; a run from 1 June starts at half the June band, lower down. Right, a level: a band from a floor of Eps to a maximum that is the same all year, and a start at 0.7 times the maximum.">
+<text class="dg-h" x="20" y="12">A SHARE OF THE BAND</text>
+<path class="dg-soft" d="M20 40 C80 40 110 100 170 100 C230 100 260 40 320 40 L320 120 C260 120 230 150 170 150 C110 150 80 120 20 120 Z"/>
+<path class="dg-l" d="M20 40 C80 40 110 100 170 100 C230 100 260 40 320 40"/>
+<path class="dg-l" d="M20 120 C80 120 110 150 170 150 C230 150 260 120 320 120"/>
+<text class="dg-a" x="262" y="30">upwardLimit</text>
+<text class="dg-a" x="236" y="164">downwardLimit</text>
+<line class="dg-axis" x1="20" y1="170" x2="320" y2="170"/>
+<g class="dg-tick"><line x1="20" y1="170" x2="20" y2="175"/><line x1="170" y1="170" x2="170" y2="175"/><line x1="320" y1="170" x2="320" y2="175"/></g>
+<text class="dg-a dg-mid" x="20" y="187">1 Jan</text><text class="dg-a dg-mid" x="170" y="187">1 Jun</text><text class="dg-a dg-mid" x="320" y="187">31 Dec</text>
+<circle class="dg-hi" cx="20" cy="80" r="5"/>
+<text class="dg-a-hi" x="30" y="96">half its band</text>
+<circle class="dg-hi" cx="170" cy="125" r="5"/>
+<text class="dg-a-hi" x="180" y="129">half its band</text>
+<text class="dg-s" x="20" y="205">A run from 1 January or from 1 June starts</text>
+<text class="dg-s" x="20" y="219">at the same share of that day's band.</text>
+<text class="dg-h" x="396" y="12">A LEVEL</text>
+<rect class="dg-soft" x="396" y="40" width="204" height="130"/>
+<line class="dg-l" x1="396" y1="40" x2="600" y2="40"/>
+<line class="dg-l-off" x1="396" y1="79" x2="600" y2="79"/>
+<line class="dg-axis" x1="396" y1="170" x2="600" y2="170"/>
+<g class="dg-tick"><line x1="396" y1="170" x2="396" y2="175"/><line x1="600" y1="170" x2="600" y2="175"/></g>
+<text class="dg-a dg-mid" x="396" y="187">1 Jan</text><text class="dg-a dg-mid" x="600" y="187">31 Dec</text>
+<text class="dg-a" x="402" y="32">the maximum</text>
+<text class="dg-a-hi" x="408" y="73">0.7 × the maximum</text>
+<text class="dg-a dg-end" x="594" y="163">floor: Eps</text>
+<circle class="dg-hi" cx="396" cy="79" r="5"/>
+<text class="dg-s" x="396" y="205">A band the same all year: the</text>
+<text class="dg-s" x="396" y="219">start a share of 0.7 would give.</text>
+</svg></div>
+<figcaption>The two starts. Left, a band that follows the season, read on the date the run starts; right, 70% of a maximum that does not move. The curves are made up.</figcaption></figure>
+<div class="pair choice">
+<div class="hi"><span class="fk">Tried first · where the node's data gives <code>relative</code></span><strong>A share of its band</strong>
+<p>Backbone starts the state at <code>downwardLimit + relative × (upwardLimit − downwardLimit)</code>, read in the hour before the run's first, so a band that follows the season is read on the date the run starts.</p>
+<div class="cmd"><code>boundStartRelative = 1, relative = &lt;share&gt;</code></div>
+<ul>
+<li>A share of 0 is written: it is the floor.</li>
+<li>In the shipped workbook: every reservoir, open pumped storage and EV fleet, among others.</li>
+</ul></div>
+<div><span class="fk">Every other storage node</span><strong>70% of its maximum</strong>
+<p>The maximum is the node's <code>upwardLimit</code>, a constant above 0; or else the storage of the first unit on the node with an <code>upperLimitCapacityRatio</code>: its capacity times the ratio.</p>
+<div class="cmd"><code>boundStart = 1, reference = 0.7 × &lt;maximum&gt;</code></div>
+<ul>
+<li>Rounded to a whole number of the state's unit.</li>
+<li>In the shipped workbook: batteries, closed pumped storage, run-of-river and hydrogen stores.</li>
+</ul></div>
+</div>
+<p>Two from the shipped workbook, 2030:</p>
+<ul>
+<li><strong><code>AT00_EV_fleet</code> starts at a share.</strong> Its row gives <code>relative</code> 0.285 on a band from 4,212 to 14,009 MWh, so Backbone starts it at 4,212 + 0.285 × 9,797 = 7,004 MWh.</li>
+<li><strong><code>AT00_battery</code> starts at a level.</strong> It has no limit of its own. Its discharger has 1,300 MW of output, the same derived for its input at an efficiency of 1 (<a href="#capacities-it-fills-in">Capacities it fills in</a>), and <code>upperLimitCapacityRatio_input1</code> 2: a maximum of 2,600 MWh and a <code>reference</code> of 1,820 MWh.</li>
+</ul>
+<p id="when-a-share-is-not-used"><strong>A share is used only where Backbone can use it</strong>, since Backbone stops a run on any other. Otherwise the node falls back to the level, and every case below but the first is named in a warning (<a href="#what-a-build-says">What a build says</a>):</p>
+<div class="tw"><table><thead><tr><th>The node's data</th><th>The builder</th></tr></thead><tbody>
+<tr><td>a share from 0 to 1, a ceiling, and no <code>boundStartToEnd</code></td><td>starts it at the share</td></tr>
+<tr><td>a share outside 0 to 1, such as 70 for 0.7</td><td>starts it at 70% of its maximum</td></tr>
+<tr><td>a share beside <code>boundStartToEnd</code>, whose first solve ends at <code>reference</code>, read only under <code>boundStart</code></td><td>starts it at 70% of its maximum</td></tr>
+<tr><td>a share, and no ceiling: no <code>upwardLimit</code> and no unit with a ratio</td><td>tries the level, which then finds no maximum either</td></tr>
+<tr><td>a share on a node with no state</td><td>writes nothing: nothing would read it</td></tr>
+<tr><td>no share, and no maximum</td><td>writes nothing: the node keeps its state and starts free</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Nothing, rather than a <code>reference</code> of 0.</strong> Backbone binds a flagged <code>reference</code> of 0, so the storage would start empty on a claim nobody made. The fix is in the data: an <code>upwardLimit</code> on the node, or an <code>upperLimitCapacityRatio</code> on one of its units.</li>
+<li><strong>The start flags are the builder's.</strong> A <code>boundStart</code> or <code>boundStartRelative</code> written on a <code>nodedata</code> row is replaced by the builder's own.</li>
+<li><strong>Every storage node gets a floor</strong>: a <code>downwardLimit</code> of <code>Eps</code> where its data gives none above 0. A share needs one, and Backbone stops a run on a share without a floor.</li>
+</ul>
+</section>
+
+<p class="group-h" data-toc="The build and the file"><b>The build and the file</b> · when the workbook is rebuilt, what a build says, how Backbone reads it</p>
+
+<section id="when-the-workbook-is-rebuilt" data-cited="docs/source-data.html"><h2>When the workbook is rebuilt</h2>
+<p>The phase runs when something it reads may have changed, and is skipped otherwise. It runs when:</p>
+<ul>
+<li>a source workbook the config lists has changed, any of them;</li>
+<li>a time series processor ran, because what a processor contributes reaches the workbook;</li>
+<li>the builder's own code changed: the four files of <code>src/bb_excel/</code>;</li>
+<li>the last build did not finish the workbook, or there is none yet;</li>
+<li>the build is a full rerun, whose reason the run plan states as the build starts.</li>
+</ul>
+<p>A rebuild is whole: it reads the merged tables in full and writes the file anew, every sheet. A change made by hand to <code>inputData.xlsx</code> lasts until the next rebuild.</p>
+</section>
+
+<section id="what-a-build-says" data-cited="docs/index.html, docs/identified-gaps.html"><h2>What a build says</h2>
+<p>A build in good order prints <code>Building Backbone input Excel</code> as the phase starts and <code>Input excel for Backbone written to '&lt;output folder&gt;/inputData.xlsx'</code> as it ends. Between them, if the workbooks switch units off, it counts them, <code>Dropped &lt;N&gt; unit(s) with zero capacity and no investment parameters: …</code>, naming the first three: check that they are the ones you meant (<a href="#units-it-drops">Units it drops</a>). When nothing the phase reads has changed it prints <code>Backbone input excel is up-to-date. Skipping build phase.</code> instead. The rule every phase follows is on <a href="timeseries.html#what-a-build-says">Time series</a>.</p>
+<p>Anything more asks you to change something. A warning names the first three nodes or units it is about and counts the rest, except the three about a node's kind: those list every node, one a line, with the workbook and sheet that name it, because each needs fixing. The same sheet down the list is usually the culprit. Most warnings say what to change in their own words; six need more:</p>
+<div class="tw"><table><thead><tr><th>The build says</th><th>It asks you to</th></tr></thead><tbody>
+<tr><td><code>&lt;N&gt; node(s) are neither price nor balance nodes</code></td><td>give the node a <code>nodedata</code> row with a price or a <code>nodeBalance</code>. A node no <code>nodedata</code> sheet names was made by a unit connection, as <code>&lt;country&gt;_&lt;grid&gt;</code>: then the grid's spelling, in the sheet the line names, is usually what moved</td></tr>
+<tr><td><code>No storage start level could be determined for &lt;N&gt; node(s)</code></td><td>give the node an <code>upwardLimit</code>, or one of its units an <code>upperLimitCapacityRatio</code>; until then it starts free</td></tr>
+<tr><td><code>&lt;N&gt; unit availability limit(s) are not a time step of the &lt;H&gt; h window</code></td><td>write a whole hour from 1 to the window's length (<a href="#when-a-unit-is-available">When a unit is available</a>)</td></tr>
+<tr><td><code>df_unitdata has no emission_group* columns</code></td><td>give the unit types an <code>emission_group</code> column naming a group <code>emissiondata</code> prices (<code>ETS</code> in the shipped workbook): without it no emission price reaches a node</td></tr>
+<tr><td><code>uc_data missing required columns</code></td><td>nothing, when only dimension columns no constraint uses are missing: their slots are written <code>-</code>. A missing <code>group</code>, <code>parameter</code> or <code>value</code>: add the column</td></tr>
+<tr><td><code>'&lt;input folder&gt;/indexSheet.xlsx' not found, index sheet was not added to the BB input Excel.</code></td><td>restore <code>src_files/indexSheet.xlsx</code>, which is in git: without its index the workbook cannot be converted, and a run of the folder stops there</td></tr>
+</tbody></table></div>
+<p><strong>What no build says.</strong> A <code>0</code> in a flag a node's kind is deduced from, and <code>isActive = 0</code> on a <code>nodedata</code> row, pass in silence (<a href="#zero-is-not-a-number-here">Zero is not a number here</a>); so does a price node that also has demand (<a href="#how-a-node-is-classified">How a node is classified</a>).</p>
+</section>
+
+<section id="the-second-header-row"><h2 data-toc="How it is read">How Backbone reads the workbook</h2>
+<p>A run converts <code>inputData.xlsx</code> into a GDX before it reads anything: with GDXXRW on Windows, and elsewhere with the Backbone checkout's own Python reader. Both follow the workbook's <code>index</code> sheet.</p>
+
+<section id="the-index-sheet"><h3>The index sheet</h3>
+<p>The first tab. It is <a class="ref" href="../src_files/indexSheet.xlsx"><code>src_files/indexSheet.xlsx</code></a>, this project's list of what a Backbone workbook can carry, cut to the sheets this workbook has. For each sheet it gives the range to read, how many columns are row dimensions (<code>Rdim</code>) and how many rows are column dimensions (<code>Cdim</code>). The <code>unit</code> set is read from the first column of <code>unitUnittype</code>.</p>
+</section>
+
+<section id="two-header-rows-on-five-sheets"><h3>Two header rows on five sheets</h3>
+<p><code>p_gn</code>, <code>p_gnBoundaryPropertiesForStates</code>, <code>p_gnn</code>, <code>p_gnu_io</code> and <code>p_unit</code> hold one parameter a column, so their column headers are data too: the index gives each <code>Cdim</code> 1. Their row 1 is Excel's table header. Row 2 is the one GDXXRW reads: blank over the row dimensions, and over each value the name of its parameter.</p>
+<figure class="fig"><div class="tw"><table><thead><tr><th>Excel row</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr></thead><tbody>
+<tr><td>1</td><td><code>grid</code></td><td><code>node</code></td><td><code>isActive</code></td><td><code>nodeBalance</code></td><td><code>usePrice</code></td><td><code>price</code></td></tr>
+<tr><td>2</td><td></td><td></td><td><code>isActive</code></td><td><code>nodeBalance</code></td><td><code>usePrice</code></td><td><code>price</code></td></tr>
+<tr><td>below</td><td>gas</td><td>FI00_gas</td><td>1</td><td>0</td><td>1</td><td>34.72</td></tr>
+</tbody></table></div>
+<figcaption>The top of <code>p_gn</code>, a few of its columns, and one node of the shipped workbook. With <code>Rdim</code> 2, the node reads as <code>p_gn('gas', 'FI00_gas', 'price') = 34.72</code>.</figcaption></figure>
+</section>
+
+<section id="the-builds-own-row"><h3>The build's own row: <code>add_scen_tags</code></h3>
+<p>One row: <code>scenario</code>, <code>year</code>, <code>variant</code>, which is the build's name in the config's <a href="variants.html">variants</a> and empty for the build <code>''</code>, and <code>name</code>, unique to the build. The two builds of <code>src_files/config_NT2026.ini</code> write:</p>
+<div class="tw"><table><thead><tr><th>scenario</th><th>year</th><th>variant</th><th>name</th></tr></thead><tbody>
+<tr><td>NationalTrends2026</td><td>2030</td><td></td><td>NationalTrends2026_2030</td></tr>
+<tr><td>NationalTrends2026</td><td>2030</td><td>ev-timeseries</td><td>NationalTrends2026_2030_ev-timeseries</td></tr>
+</tbody></table></div>
+<p>Backbone does not use it. Spine Toolbox workflows do, by position: <a class="ref" href="../.spinetoolbox/specifications/Importer/import_from_gdx_ne.json"><code>.spinetoolbox/specifications/Importer/import_from_gdx_ne.json</code></a> takes its alternative from the first cell. So a new cell goes on the end of the row.</p>
+</section>
+</section>
+
+<p class="group-h" data-toc="Changing the builder"><b>Changing the builder</b> · for whoever edits its code</p>
+
+<section id="changing-the-builder"><h2>Changing the builder</h2>
+<ul class="rules">
+<li><strong>Guard every parameter column</strong><p>A finished frame has a <code>PARAM_*</code> column only if some row of the whole model set it. Test for it, <code>if 'upperLimitCapacityRatio' in p_gnu_io.columns:</code>, or read a row with <code>.get(name, default)</code>. Dimension columns are never dropped.</p><p class="if"><b>If not</b> the build stops on the one model that sets nothing in that column, which a populated test fixture never is.</p></li>
+<li><strong>Hold frames flat</strong><p>Every <code>create_*</code> returns an ordinary frame. <code>write_workbook</code> adds the second header row once per sheet, from <code>SHEET_DIMENSIONS</code>; a sheet that needs one gets a line there and a <code>Cdim</code> in <code>src_files/indexSheet.xlsx</code>. Row 2 holds names, so every parameter column of a written sheet is <code>object</code>: the one place where <code>object</code> does not mean that no assumption has been made.</p></li>
+<li><strong>Fill non-zero defaults on the finished sheet</strong><p><code>build_parameter_sheet</code> fills Backbone's non-zero defaults, <code>PARAM_*_DEFAULTS</code> in <code>src/backbone_params.py</code>, into every row of a sheet, whichever table the row came from.</p><p class="if"><b>If filled while reading</b> a default misses the rows that come from elsewhere, such as a node only a unit names.</p></li>
+<li><strong>Report, and carry on</strong><p>A problem in the data is a warning that names what to change, and the builder goes on with a safe default: a start left free, a column ignored, a unit left out. One bad cell costs its own node or unit, not the workbook.</p></li>
+</ul>
+<p>The NA and zero boundary map of the whole pipeline, and the tests that hold each phase to it, are in <a class="ref" href="../tests/README.md"><code>tests/README.md</code></a>.</p>
+</section>
+
+<section id="where-the-input-excel-builder-is-defined"><h2 data-toc="Where it is defined">Where the input Excel builder is defined</h2>
+<p>Every message of the phase and the exact rule of each decision are in the code: the file, what it decides, and the names to search for.</p>
+<dl class="glance files">
+<div><dt><a class="ref" href="../src/bb_excel/bb_excel_pipeline.py"><code>src/bb_excel/bb_excel_pipeline.py</code></a></dt><dd><code>BBExcelPipeline</code>, its conventions in the class docstring; <code>run()</code>, which reads as the recipe; a <code>create_*</code> for each sheet. The decisions: <code>drop_redundant_units</code>, <code>fill_capacities</code>, <code>create_utAvailabilityLimits</code>, a node's kind and its three warnings in <code>create_p_gn</code>, the starts in <code>add_storage_starts</code> (<code>_start_share</code>, <code>_has_state_ceiling</code>, <code>_start_level</code>). The suffix warning in <code>_coerce_numeric_dtypes</code>; emission groups in <code>create_gnGroup</code>; <code>create_p_userconstraint</code></dd></div>
+<div><dt><a class="ref" href="../src/bb_excel/bb_excel_writer.py"><code>src/bb_excel/bb_excel_writer.py</code></a></dt><dd>the file: <code>write_workbook</code> and the second header row, <code>SHEET_DIMENSIONS</code>, <code>add_index_sheet</code>, <code>adjust_excel</code></dd></div>
+<div><dt><a class="ref" href="../src/bb_excel/bb_excel_tables.py"><code>src/bb_excel/bb_excel_tables.py</code></a></dt><dd>what the builders share: closing a parameter sheet (<code>build_parameter_sheet</code>), making a set, one name whatever its case (<code>compile_domain_df</code>), <code>is_positive</code></dd></div>
+<div><dt><a class="ref" href="../src/bb_excel/bb_excel_inputs.py"><code>src/bb_excel/bb_excel_inputs.py</code></a></dt><dd><code>BBExcelInputs</code>: what the phase is handed, the merged tables, the config, the build's tags</dd></div>
+<div><dt><a class="ref" href="../src/backbone_params.py"><code>src/backbone_params.py</code></a></dt><dd>the parameters each sheet may have, the <code>PARAM_*</code> lists, and their non-zero defaults, <code>PARAM_*_DEFAULTS</code>; <code>UC_UNUSED_DIMENSION</code>. The other phases read it too</dd></div>
+<div><dt><a class="ref" href="../src/utils.py"><code>src/utils.py</code></a></dt><dd>the crossing from NA to zero: <code>fill_numeric_na</code>, <code>fill_all_na</code>, <code>drop_empty_parameter_columns</code>, <code>standardize_df_dtypes</code>; <code>summarise</code>, the first three names</dd></div>
+<div><dt><a class="ref" href="../src/infrastructure/config_reader.py"><code>src/infrastructure/config_reader.py</code></a></dt><dd>the build's own row: <code>scenario_tags</code></dd></div>
+<div><dt><a class="ref" href="../src_files/indexSheet.xlsx"><code>src_files/indexSheet.xlsx</code></a></dt><dd>how each sheet is read</dd></div>
+<div><dt><a class="ref" href="../src/infrastructure/cache_manager.py"><code>src/infrastructure/cache_manager.py</code></a></dt><dd>when the workbook is rebuilt: <code>rebuild_bb_excel</code>, the builder's files in <code>_BB_PIPELINE_FILES</code></dd></div>
+<div><dt><a class="ref" href="../build_input_data.py"><code>build_input_data.py</code></a></dt><dd>the phase's first line, its skip, and the line for a build whose workbook was not finished</dd></div>
+<div><dt><code>tests/unit/bb_excel/</code></dt><dd>a file a decision: <code>test_storage_starts.py</code>, <code>test_capacities_and_redundant_units.py</code>, <code>test_unit_availability_limits.py</code>, <code>test_empty_parameter_columns.py</code>, <code>test_domains_and_multiindex.py</code>, <code>test_no_na_in_output.py</code></dd></div>
+</dl>
+</section>
+
+<footer class="foot" id="see-also">
+<p id="known-open-items">Open questions about this phase are kept with the others on <a href="identified-gaps.html">Identified gaps</a>: <a href="identified-gaps.html#nothing-checks-the-size-of-a-value">nothing checks the size of a value</a>, and <a href="identified-gaps.html#backbone-symbols-with-no-sheet-at-all">reserves are not written</a>, so <code>restype</code> is empty.</p>
+<p>See also <a href="source-data.html">The source data phase</a>, where the seven tables come from; <a href="source-workbook-conventions.html">Source workbook conventions</a>, what a row of them may say; <a href="timeseries.html">Time series</a>, the phase before this one; <a href="hydro-pecd42.html">Hydro</a>, where the storages' bands and start shares come from; <a href="variants.html">Variants</a>, the builds <code>add_scen_tags</code> names; <a href="investment.html">Investment and lifetimes</a>; and <code>../docs/dictionary.md</code> in the Backbone checkout, what each parameter means.</p>
+</footer>
+</main></div>
+</body></html>

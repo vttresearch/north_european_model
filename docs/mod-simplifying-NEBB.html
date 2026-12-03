@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simplifying for speed · North European model docs</title>
+<!-- Edited by hand: the mod page of mod-simplify-NEBB/, a Backbone mod that writes each solve of a
+     schedule run with fewer equations and variables. It holds what a person reads; the mod's code
+     and its own README.md hold the rest, every check and its wording included, and "Maintaining it"
+     is the index into them. It opens with what the mod works with and stops on (the strip), then
+     the four parts drawn and keyed, then the one command. The body follows a user: when to use it
+     (the shipped config's folders first, then the rules a folder meets), loading it, what each part
+     does and what it moves in the results, whether a run used it, then maintenance.
+     README.md, mod-simplify-NEBB/README.md and CHANGELOG.md cite the page as a whole; no section
+     title is quoted in code. mod-simplify-NEBB/README.md says this page says where and why the mod
+     stops on the folders config_NT2026.ini builds: #shipped-config, in "When to use it", does, and
+     identified-gaps.html links to it. Ids kept from the old mod-simplifying-NEBB.md: every heading's,
+     and #one-minute-summary on the strip; #every-check is on the rule cards.
+     Keep in step:
+     - The lead figure's badge numbers are the key's items, in order, and each key item links to
+       the h3 of its part: renumber all three together.
+     - Part 2 of the lead figure draws a solve's first three days as src_files/GAMS_files/
+       scheduleInit.gms lays them out at t_jump = 24 (an hour to 27, three hours to 54, six hours
+       to 168), at 100 px a day from x = 180 (x = 180 + hour x 100 / 24); the text under
+       "Large hydro storages balanced day by day" quotes the same hours. Redraw both if it changes.
+     - The day-block figure is made up: x = 80 + hour x 13.75, two days.
+     - The three stops under #shipped-config quote mod-simplify-NEBB/changes.inc, modInit.inc and
+       changes_loop.inc word for word; the three log lines under "Seeing that it ran" quote their
+       put log statements. Change a quote when its code changes. Every other stop states its own
+       cause: the page keeps the kinds, as rule cards, and leaves the wording to the code.
+     - The three stops of config_NT2026.ini's folders were read from the mod's code against the
+       config (bb_t_jump, userconstraintdata_files) and the scenario's workbook (PL00_ror has no
+       start level). Recheck them when either changes.
+     Shared looks and behaviour, and the list of pages: assets/docs.css and assets/docs.js. -->
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-toc-depth="3">
+<header class="bar"><a class="brand" href="index.html">North European model <small>docs</small></a>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+<button class="theme" id="theme" type="button">Theme</button></header>
+<div class="layout">
+<aside class="side" id="side"><div class="search"><input id="q" type="search" placeholder="Search this page and the page list" aria-label="Search this page and the page list" autocomplete="off"><div class="qc" id="qc"></div></div>
+<nav class="nav" id="nav" aria-label="Pages"></nav></aside>
+<main id="main">
+<header class="page-head"><p class="crumb" id="crumb"><a href="index.html">Docs</a></p>
+<h1>Simplifying the model for speed</h1>
+<p class="lede">A Backbone mod for schedule runs at a day a solve, on data that already runs cleanly. It makes each solve cheaper by writing the same model with fewer equations and variables, in the four ways drawn below, and it stops before the first solve on anything it does not handle. <strong>It stops on every folder <code>src_files/config_NT2026.ini</code> builds</strong>: they solve a week at a time, carry user constraints, and their Polish hydro does not meet the merge's checks.</p>
+<dl class="strip" id="one-minute-summary">
+<div><dt>Works with</dt><dd>schedule runs at a day a solve: <code>bb_t_jump = 24</code>, the default, on hourly steps</dd></div>
+<div><dt>Stops on</dt><dd>user constraints, reserves, capacity margins, emission caps and the other group policies, nonanticipativity, a branch that ends <code>'bound'</code>: <a href="#every-check">the rules</a></dd></div>
+<div><dt>Shipped config</dt><dd><span class="badge warn">stops</span> on the folders of <code>config_NT2026.ini</code>, before the first solve: <a href="#shipped-config">why</a></dd></div>
+<div><dt>Data</dt><dd>one that already runs without it: most balance dummies are gone, so a fault in the data makes a solve fail instead of showing</dd></div>
+<div><dt>Loads with</dt><dd>its folder as <code>--mod1_dir</code>, after the bare <code>--</code> of a <code>run_model.py</code> command: <a href="#loading-it">the command</a></dd></div>
+<div><dt>One switch</dt><dd><code>--msn_keepDummies=yes</code> keeps every balance dummy; the other parts are always on</dd></div>
+</dl>
+</header>
+
+<section id="abstract" class="abstract">
+<div class="anatomy under">
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 860 462" style="--min:720px; --max:960px" role="img" aria-label="The four parts of the mod, each as what Backbone writes and what the mod writes in its place. One: a simple unit, whose fuel input and its power and heat outputs are three variables tied by an efficiency row and a ratio row in every step, becomes one variable, v_act_msn, with each flow a fixed multiple of it. Two: a large storage, balanced at the end of every step of a solve's first three days, 24 hourly steps, then three-hour and six-hour steps, is balanced once at the end of each day; its flows keep every step. Three: Poland's four hydro storages, reservoir, run-of-river, closed and open pumped storage, with four turbines and two pumps, become one storage, PL00_psOpen, with one turbine and one pump. Four: a pair of balance dummies on every balance node, electricity, hydrogen, closed pumped storage, reservoir and open pumped storage, is kept on the reservoir and the open pumped storage only, the hydro storages with inflow.">
+<defs><marker id="ah-msn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="ah-msn-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head-hi" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+<text class="dg-h" x="180" y="13">BACKBONE WRITES</text>
+<text class="dg-h" x="545" y="13">THE MOD WRITES INSTEAD</text>
+<line class="dg-tick" x1="0" y1="128" x2="860" y2="128"/><line class="dg-tick" x1="0" y1="238" x2="860" y2="238"/><line class="dg-tick" x1="0" y1="348" x2="860" y2="348"/>
+
+<a href="#one-variable-per-simple-unit"><g class="dg-badge"><circle cx="10" cy="42" r="9"/><text x="10" y="45.5">1</text></g>
+<text class="dg-t" x="26" y="46">A simple unit</text></a>
+<text class="dg-s" x="26" y="62">one input, one or two</text><text class="dg-s" x="26" y="76">outputs, fixed ratios</text>
+<rect class="dg-box" x="180" y="58" width="56" height="26" rx="13"/><text class="dg-s dg-mid" x="208" y="75">fuel</text>
+<path class="dg-l" d="M236 71 H286" marker-end="url(#ah-msn)"/><text class="dg-m dg-mid" x="261" y="65">v_gen</text>
+<rect class="dg-box" x="290" y="46" width="80" height="50" rx="6"/><text class="dg-t dg-mid" x="330" y="75">unit</text>
+<path class="dg-l" d="M370 55 H426" marker-end="url(#ah-msn)"/><text class="dg-m dg-mid" x="398" y="49">v_gen</text>
+<path class="dg-l" d="M370 89 H426" marker-end="url(#ah-msn)"/><text class="dg-m dg-mid" x="398" y="83">v_gen</text>
+<rect class="dg-box" x="430" y="42" width="56" height="26" rx="13"/><text class="dg-s dg-mid" x="458" y="59">power</text>
+<rect class="dg-box" x="430" y="76" width="56" height="26" rx="13"/><text class="dg-s dg-mid" x="458" y="93">heat</text>
+<text class="dg-s" x="180" y="118">+ an efficiency row and a ratio row, every step</text>
+<path class="dg-l-hi" d="M500 71 H536" marker-end="url(#ah-msn-hi)"/>
+<rect class="dg-box" x="545" y="58" width="56" height="26" rx="13"/><text class="dg-s dg-mid" x="573" y="75">fuel</text>
+<path class="dg-l" d="M601 71 H651" marker-end="url(#ah-msn)"/><text class="dg-m dg-mid" x="626" y="65">× a</text>
+<rect class="dg-hi" x="655" y="46" width="80" height="50" rx="6"/><text class="dg-mb dg-mid" x="695" y="75">v_act_msn</text>
+<path class="dg-l" d="M735 55 H791" marker-end="url(#ah-msn)"/><text class="dg-m dg-mid" x="763" y="49">× 1</text>
+<path class="dg-l" d="M735 89 H791" marker-end="url(#ah-msn)"/><text class="dg-m dg-mid" x="763" y="83">× b</text>
+<rect class="dg-box" x="795" y="42" width="56" height="26" rx="13"/><text class="dg-s dg-mid" x="823" y="59">power</text>
+<rect class="dg-box" x="795" y="76" width="56" height="26" rx="13"/><text class="dg-s dg-mid" x="823" y="93">heat</text>
+<text class="dg-s" x="545" y="118">one variable, each flow a fixed multiple of it</text>
+
+<a href="#large-hydro-storages-balanced-day-by-day"><g class="dg-badge"><circle cx="10" cy="154" r="9"/><text x="10" y="157.5">2</text></g>
+<text class="dg-t" x="26" y="158">A large storage</text></a>
+<text class="dg-s" x="26" y="174">ten days of its turbines'</text><text class="dg-s" x="26" y="188">full use, or more</text>
+<rect class="dg-cell" x="180" y="166" width="300" height="16"/>
+<path class="dg-tick" d="M184.2 166V182M188.3 166V182M192.5 166V182M196.7 166V182M200.8 166V182M205 166V182M209.2 166V182M213.3 166V182M217.5 166V182M221.7 166V182M225.8 166V182M230 166V182M234.2 166V182M238.3 166V182M242.5 166V182M246.7 166V182M250.8 166V182M255 166V182M259.2 166V182M263.3 166V182M267.5 166V182M271.7 166V182M275.8 166V182M284.2 166V182M288.3 166V182M292.5 166V182M305 166V182M317.5 166V182M330 166V182M342.5 166V182M355 166V182M367.5 166V182M392.5 166V182M405 166V182M430 166V182M455 166V182"/>
+<path class="dg-l" d="M280 162V186M380 162V186"/>
+<g class="dg-head"><circle cx="184.2" cy="158" r="1.4"/><circle cx="188.3" cy="158" r="1.4"/><circle cx="192.5" cy="158" r="1.4"/><circle cx="196.7" cy="158" r="1.4"/><circle cx="200.8" cy="158" r="1.4"/><circle cx="205" cy="158" r="1.4"/><circle cx="209.2" cy="158" r="1.4"/><circle cx="213.3" cy="158" r="1.4"/><circle cx="217.5" cy="158" r="1.4"/><circle cx="221.7" cy="158" r="1.4"/><circle cx="225.8" cy="158" r="1.4"/><circle cx="230" cy="158" r="1.4"/><circle cx="234.2" cy="158" r="1.4"/><circle cx="238.3" cy="158" r="1.4"/><circle cx="242.5" cy="158" r="1.4"/><circle cx="246.7" cy="158" r="1.4"/><circle cx="250.8" cy="158" r="1.4"/><circle cx="255" cy="158" r="1.4"/><circle cx="259.2" cy="158" r="1.4"/><circle cx="263.3" cy="158" r="1.4"/><circle cx="267.5" cy="158" r="1.4"/><circle cx="271.7" cy="158" r="1.4"/><circle cx="275.8" cy="158" r="1.4"/><circle cx="280" cy="158" r="1.4"/><circle cx="284.2" cy="158" r="1.4"/><circle cx="288.3" cy="158" r="1.4"/><circle cx="292.5" cy="158" r="1.4"/><circle cx="305" cy="158" r="1.4"/><circle cx="317.5" cy="158" r="1.4"/><circle cx="330" cy="158" r="1.4"/><circle cx="342.5" cy="158" r="1.4"/><circle cx="355" cy="158" r="1.4"/><circle cx="367.5" cy="158" r="1.4"/><circle cx="380" cy="158" r="1.4"/><circle cx="392.5" cy="158" r="1.4"/><circle cx="405" cy="158" r="1.4"/><circle cx="430" cy="158" r="1.4"/><circle cx="455" cy="158" r="1.4"/><circle cx="480" cy="158" r="1.4"/></g>
+<text class="dg-a dg-mid" x="230" y="198">day 1</text><text class="dg-a dg-mid" x="330" y="198">day 2</text><text class="dg-a dg-mid" x="430" y="198">day 3</text>
+<text class="dg-s" x="180" y="226">a balance row at the end of every step</text>
+<path class="dg-l-hi" d="M500 174 H536" marker-end="url(#ah-msn-hi)"/>
+<rect class="dg-cell" x="545" y="166" width="300" height="16"/>
+<path class="dg-tick" d="M549.2 166V182M553.3 166V182M557.5 166V182M561.7 166V182M565.8 166V182M570 166V182M574.2 166V182M578.3 166V182M582.5 166V182M586.7 166V182M590.8 166V182M595 166V182M599.2 166V182M603.3 166V182M607.5 166V182M611.7 166V182M615.8 166V182M620 166V182M624.2 166V182M628.3 166V182M632.5 166V182M636.7 166V182M640.8 166V182M649.2 166V182M653.3 166V182M657.5 166V182M670 166V182M682.5 166V182M695 166V182M707.5 166V182M720 166V182M732.5 166V182M757.5 166V182M770 166V182M795 166V182M820 166V182"/>
+<path class="dg-l" d="M645 162V186M745 162V186"/>
+<path class="dg-leader" d="M547 158 H640M650 158 H740M750 158 H840"/>
+<circle class="dg-hi" cx="645" cy="158" r="4"/><circle class="dg-hi" cx="745" cy="158" r="4"/><circle class="dg-hi" cx="845" cy="158" r="4"/>
+<text class="dg-a dg-mid" x="595" y="198">day 1</text><text class="dg-a dg-mid" x="695" y="198">day 2</text><text class="dg-a dg-mid" x="795" y="198">day 3</text>
+<text class="dg-s" x="545" y="226">one balance row a day; the flows keep every step</text>
+
+<a href="#polands-hydro-storages-as-one"><g class="dg-badge"><circle cx="10" cy="264" r="9"/><text x="10" y="267.5">3</text></g>
+<text class="dg-t" x="26" y="268">Poland's hydro</text></a>
+<text class="dg-s" x="26" y="284">four storages</text><text class="dg-s" x="26" y="298">and their units</text>
+<rect class="dg-store" x="180" y="258" width="72" height="30" rx="5"/><text class="dg-m dg-mid" x="216" y="277">reservoir</text>
+<rect class="dg-store" x="256" y="258" width="72" height="30" rx="5"/><text class="dg-m dg-mid" x="292" y="277">ror</text>
+<rect class="dg-store" x="332" y="258" width="72" height="30" rx="5"/><text class="dg-m dg-mid" x="368" y="277">psClosed</text>
+<rect class="dg-store" x="408" y="258" width="72" height="30" rx="5"/><text class="dg-m dg-mid" x="444" y="277">psOpen</text>
+<text class="dg-s dg-mid" x="216" y="304">turbine</text><text class="dg-s dg-mid" x="292" y="304">turbine</text><text class="dg-s dg-mid" x="368" y="304">turbine</text><text class="dg-s dg-mid" x="444" y="304">turbine</text>
+<text class="dg-s dg-mid" x="368" y="318">pump</text><text class="dg-s dg-mid" x="444" y="318">pump</text>
+<text class="dg-s" x="180" y="338">PL00_…: four storages, four turbines, two pumps</text>
+<path class="dg-l-hi" d="M500 273 H536" marker-end="url(#ah-msn-hi)"/>
+<rect class="dg-hi" x="600" y="258" width="190" height="30" rx="5"/><text class="dg-mb dg-mid" x="695" y="278">PL00_psOpen</text>
+<text class="dg-s dg-mid" x="695" y="304">one turbine, one pump</text><text class="dg-s dg-mid" x="695" y="318">capacities and inflow added up</text>
+<text class="dg-s" x="545" y="338">the other three and their units switched off</text>
+
+<a href="#balance-dummies-on-hydro-inflow-nodes-only"><g class="dg-badge"><circle cx="10" cy="374" r="9"/><text x="10" y="377.5">4</text></g>
+<text class="dg-t" x="26" y="378">Balance dummies</text></a>
+<text class="dg-s" x="26" y="394">a pair on every</text><text class="dg-s" x="26" y="408">balance node</text>
+<circle class="dg-box" cx="200" cy="388" r="13"/><text class="dg-t dg-mid" x="200" y="392.5">±</text>
+<circle class="dg-box" cx="264" cy="388" r="13"/><text class="dg-t dg-mid" x="264" y="392.5">±</text>
+<circle class="dg-box" cx="328" cy="388" r="13"/><text class="dg-t dg-mid" x="328" y="392.5">±</text>
+<circle class="dg-box" cx="392" cy="388" r="13"/><text class="dg-t dg-mid" x="392" y="392.5">±</text>
+<circle class="dg-box" cx="456" cy="388" r="13"/><text class="dg-t dg-mid" x="456" y="392.5">±</text>
+<text class="dg-m dg-mid" x="200" y="418">elec</text><text class="dg-m dg-mid" x="264" y="418">H2</text><text class="dg-m dg-mid" x="328" y="418">psClosed</text><text class="dg-m dg-mid" x="392" y="418">reservoir</text><text class="dg-m dg-mid" x="456" y="418">psOpen</text>
+<text class="dg-s" x="180" y="446">two dummies on every balance node, every step</text>
+<path class="dg-l-hi" d="M500 388 H536" marker-end="url(#ah-msn-hi)"/>
+<circle class="dg-box" cx="565" cy="388" r="13"/>
+<circle class="dg-box" cx="629" cy="388" r="13"/>
+<circle class="dg-box" cx="693" cy="388" r="13"/>
+<circle class="dg-hi" cx="757" cy="388" r="13"/><text class="dg-t dg-mid" x="757" y="392.5">±</text>
+<circle class="dg-hi" cx="821" cy="388" r="13"/><text class="dg-t dg-mid" x="821" y="392.5">±</text>
+<text class="dg-m dg-mid" x="565" y="418">elec</text><text class="dg-m dg-mid" x="629" y="418">H2</text><text class="dg-m dg-mid" x="693" y="418">psClosed</text><text class="dg-m dg-mid" x="757" y="418">reservoir</text><text class="dg-m dg-mid" x="821" y="418">psOpen</text>
+<text class="dg-s" x="545" y="446">kept on the hydro storages with inflow only</text>
+</svg></div>
+<figcaption>The four parts on a small made-up model: what Backbone writes, and what the mod writes in its place. Part 2 draws a solve's first three days as this project's <code>scheduleInit.gms</code> lays them out at a day a solve. Each number leads to its part.</figcaption></figure>
+<ol class="key">
+<li><a href="#one-variable-per-simple-unit">One variable per simple unit.</a> A unit whose flows are fixed multiples of one another, such as a boiler, or a CHP plant whose power-to-heat ratio is fixed, gets one variable, <code>v_act_msn</code>, in place of one a flow, and loses the rows that tied them in every step. The same problem in fewer rows.</li>
+<li><a href="#large-hydro-storages-balanced-day-by-day">Large hydro storages balanced day by day.</a> A storage that holds ten days or more of its turbines' full use is balanced once a day where a solve's steps are shorter than a day. Its inflow, turbines and pumps keep every step; its level is held within its limits at the end of each day only.</li>
+<li><a href="#polands-hydro-storages-as-one">Poland's hydro storages as one.</a> Poland's reservoir, run-of-river and closed pumped storage join its open pumped storage, and their turbines and pump join that storage's.</li>
+<li><a href="#balance-dummies-on-hydro-inflow-nodes-only">Balance dummies on hydro inflow nodes only.</a> Every other balance node loses the two variables that let a solve break its balance at a penalty. <code>--msn_keepDummies=yes</code> keeps them all.</li>
+</ol>
+<div class="after">
+<p><strong>The one command</strong>: the mod goes after the bare <code>--</code>, as a path from the Backbone checkout above this project (<a href="#loading-it">Loading it</a>).</p>
+<div class="cmd"><code>python run_model.py &lt;input folder&gt; --year &lt;climate year&gt; --days 7 -- --mod1_dir=north_european_model/mod-simplify-NEBB</code></div>
+<p>Three lines that start <code>mod-simplify-NEBB:</code> in the run's <code>backbone.log</code> say that it ran and what it did (<a href="#seeing-that-it-ran">Seeing that it ran</a>).</p>
+</div>
+</div>
+</section>
+
+<p class="group-h" data-toc="Using it"><b>Using it</b> · the folders it runs on, and the command</p>
+
+<section id="when-to-use-it"><h2>When to use it</h2>
+<p>For production runs on input data that already runs without it: long runs, sweeps, many climate years. Every part is on whenever the mod is loaded.</p>
+<p id="shipped-config"><strong>It does not run on the folders <code>src_files/config_NT2026.ini</code> builds</strong>, and no config in git builds one it runs on. Three of its checks stop them before the first solve. A run prints the first it meets; here they are in that order:</p>
+<div class="says">
+<div class="msg" data-level="error"><span class="lvl">stops · as the input is read</span><code>mod-simplify-NEBB: every storage of the Polish merge needs a constant start level or share</code><p>The scenario's run-of-river node in Poland, <code>PL00_ror</code>, has no storage and so no start level, and the merge starts the storage it joins from the sum of all four.</p></div>
+<div class="msg" data-level="error"><span class="lvl">stops · before the first solve</span><code>mod-simplify-NEBB: 24 h blocks need t_jump = 24</code><p>The config sets <code>bb_t_jump = 168</code>, and the scenario's seasonal reservoirs qualify for day blocks.</p></div>
+<div class="msg" data-level="error"><span class="lvl">stops · at the first solve</span><code>mod-simplify-NEBB: user constraints are not handled</code><p>The config reads the workbook's <code>userconstraintdata</code> through <code>userconstraintdata_files</code>: the storages' year-end level, and the synthetic fuels' CO2 cap.</p></div>
+</div>
+<p>Two of the three are what the scenario is built on: it holds its storages at their start level at the year's last hour with user constraints, at an hour that is a step edge in every solve only when a solve is a week (<a href="running-the-model.html#a-day-or-a-week-a-solve">A day or a week a solve</a>). So the mod wants a config of your own: a day a solve, none of the features below, and Polish hydro that meets the merge's checks, or none.</p>
+<p><strong>A folder it runs on meets the first four rules below.</strong> The mod checks each, and stops the run rather than simplify what it does not handle, with a line that starts <code>mod-simplify-NEBB:</code> and says what it found, in the run's <code>backbone.log</code> and <code>Backbone.lst</code>. It stops early, so a run of <code>--days 1</code> is enough to find out. The last two rules are yours to judge.</p>
+<ul class="rules" id="every-check">
+<li><strong>A schedule run, a day a solve</strong><p>The day blocks of <a href="#large-hydro-storages-balanced-day-by-day">part 2</a> are built for a solve that realizes one day in steps of an hour: <code>bb_t_jump = 24</code> in <code>src_files/config_*.ini</code>, the default, when the folder is built. A storage on day blocks may have nothing in its balance beyond its units, inflow, spill and dummies: no self-discharge or transfer link, say.</p><p class="if"><b>If not</b> the run stops before its first solve: an investment run at once, the others as soon as one storage qualifies for day blocks.</p></li>
+<li><strong>None of the features whose equations it does not rewrite</strong><p>User constraints (caps and relations written as input data), reserves, capacity margins, emission caps, energy and share limits, inertia rules and nonanticipativity have equations that read each unit's own flow variables, which <a href="#one-variable-per-simple-unit">part 1</a> replaces.</p><p class="if"><b>If not</b> the run stops at its first solve, naming the feature. Build a folder without it, or run without the mod.</p></li>
+<li><strong>No forecast branch bound to the central one</strong><p>A branch whose <code>'end'</code> is <code>'bound'</code> in the config's <code>forecast_branches</code> ends at the central branch's storage levels, which the day blocks do not handle. <code>'cut'</code> and <code>'continue'</code> do.</p><p class="if"><b>If not</b> the run stops at its first solve, once a storage is on day blocks.</p></li>
+<li><strong>Poland's four storages add up, where the folder has them</strong><p><code>PL00_psOpen</code> and the three storages that join it each need constant storage limits, any inflow as a series, a floor at zero and a constant start level or share. The units that join need the same best efficiency as the unit they join, and each ramp limit, ramp cost and variable cost set on both or on neither.</p><p class="if"><b>If not</b> the run stops as its input is read, naming what does not add up.</p></li>
+<li><strong>Data that already runs without it</strong><p>A balance dummy is how a fault in the data shows in the results. <a href="#balance-dummies-on-hydro-inflow-nodes-only">Part 4</a> takes most of them away, and then the fault makes a solve fail.</p><p class="if"><b>If not</b> the run stops at the solve that needed a dummy, and nothing names the node.</p><p class="by"><span class="badge warn">yours</span> while the data is new or changing, add <code>--msn_keepDummies=yes</code> or leave the mod out: <a href="#if-a-run-turns-infeasible">If a run turns infeasible</a>.</p></li>
+<li><strong>Not for a study of what it simplifies</strong><p>Poland's hydro, and the hour-by-hour level and spill of a large reservoir, are what <a href="#polands-hydro-storages-as-one">part 3</a> and <a href="#large-hydro-storages-balanced-day-by-day">part 2</a> give up.</p><p class="by"><span class="badge warn">yours</span> leave the mod out of such a study.</p></li>
+</ul>
+</section>
+
+<section id="loading-it"><h2>Loading it</h2>
+<p>A mod is loaded by naming its folder in one of Backbone's five slots, <code>--mod1_dir</code> to <code>--mod5_dir</code>, after the bare <code>--</code> of a <code>run_model.py</code> command, which passes it to Backbone as written. The path is from the Backbone checkout above this project, where Backbone runs: <code>north_european_model/mod-simplify-NEBB</code> when this project sits in it under that name. Loading one from a <code>gams</code> line by hand: <code>../docs/modding.md</code>, <em>How to load a mod</em>.</p>
+<div class="cmd"><code>python run_model.py &lt;input folder&gt; --year &lt;climate year&gt; --days 7 -- --mod1_dir=north_european_model/mod-simplify-NEBB</code></div>
+<div class="settings">
+<div class="setting" id="set-mod-dir"><div class="sk"><code class="sn">--mod1_dir=&lt;mod&gt;</code><span class="scope item">per run</span><span class="sf">after the bare <code>--</code>; the path is from the Backbone checkout</span></div>
+<p>Loads the mod, and every part of it with it. Any free slot will do: the order of the slots does not matter to it, and <code>--threads</code> writes its own mod into the highest slot left free.</p>
+<p class="sd">Default: not loaded</p></div>
+<div class="setting" id="set-keepdummies"><div class="sk"><code class="sn">--msn_keepDummies=yes</code><span class="scope item">per run</span><span class="sf">after the bare <code>--</code>, with the mod</span></div>
+<p>Keeps every balance dummy: <a href="#balance-dummies-on-hydro-inflow-nodes-only">part 4</a> off, the other three on. For a run on new or changed input data, where a node may need its dummies to show what is wrong, and for a run that turned infeasible. It takes <code>yes</code> and nothing else; another value stops the run before anything runs.</p>
+<p class="sd">Default: balance dummies on the hydro storages with inflow only</p></div>
+</div>
+</section>
+
+<p class="group-h" data-toc="What it changes"><b>What it changes</b> · the four parts, and what they move in the results</p>
+
+<section id="what-each-part-does"><h2>What each part does</h2>
+<p>The mod changes the model after Backbone has read the input folder, and leaves the folder's files as they are.</p>
+
+<section id="one-variable-per-simple-unit"><h3>One variable per simple unit</h3>
+<p><strong>Backbone gives each flow of a unit a variable of its own</strong>, <code>v_gen</code>: the fuel in, the power out, and for a combined heat and power (CHP) plant the heat out. Rows tie them together in every step of every solve: the conversion row, input = output ÷ efficiency, and for a CHP plant with a fixed ratio the row that holds power to heat.</p>
+<p><strong>Where every flow is a fixed multiple of one other, the mod writes the unit with one variable, <code>v_act_msn</code></strong>, the MW of its main output, and the rows go. The input follows from the unit's best efficiency, as Backbone's constant-efficiency approximation, <code>directOff</code>, takes it (<code>../docs/features/unit-efficiency-approximations.md</code>), and a CHP plant's heat from its power-to-heat ratio, <code>cb</code> (<code>../docs/features/chp-modeling.md</code>). The unit's capacity limits, costs, ramps and minimum generation all apply to <code>v_act_msn</code>.</p>
+<div class="pair">
+<div><strong>One variable</strong>A unit with one input and one or two outputs, no online variable, its best efficiency for every load and costs that are constants: condensing and nuclear plants, boilers, heat pumps, the units that charge and discharge batteries and heat storages, hydro turbines and pumps, and CHP plants with a fixed ratio (<code>cb</code> set, no <code>cv</code>).</div>
+<div><strong>Keeps a variable per flow</strong>A unit with an online variable, a CHP plant whose ratio can vary (<code>cv</code>), a unit the run may invest in or that provides reserves, wind, solar and other flow units, a unit with a time series of its own (a <code>ts_unit</code> availability, say) or a cost given as a series, and a unit with a unit constraint other than its ratio row.</div>
+</div>
+<p><strong>How much it saves depends on how many units qualify</strong>: the mod's third line in <code>backbone.log</code> counts them (<a href="#seeing-that-it-ran">Seeing that it ran</a>). The saving is mostly GAMS's, which writes every solve's problem: a solver that presolves the problem can find much of the same reduction on its own.</p>
+<p><strong>It moves nothing in the results.</strong> The problem is the same, written in fewer rows, so each solve has the same optimum. Where two dispatches cost exactly the same, the solver may return the other.</p>
+</section>
+
+<section id="large-hydro-storages-balanced-day-by-day"><h3>Large hydro storages balanced day by day</h3>
+<p><strong>Backbone balances a storage in every step</strong>: its level at the end of a step is its level at the start plus what flowed in, less what flowed out. The mod writes the balance of a large hydro storage once a day of each solve instead, from the end of one day to the end of the next, as the sum of that day's steps. The inflow, the turbines and the pumps keep every step; spill is one rate over the day; the level is held within the storage's limits at each day's end and is not modelled between them.</p>
+<ul>
+<li><strong>Which storages:</strong> a hydro storage, on the grid <code>reservoir</code>, <code>psOpen</code>, <code>psClosed</code> or <code>ror</code>, whose ceiling (its highest, where the ceiling is a series) holds at least ten days of its turbines' full use. Mostly the seasonal reservoirs. Ponds and pumped storage that a day could fill or empty keep their hourly balance, and so does a storage whose spill limits are a series.</li>
+<li><strong>Where in a solve:</strong> only where the steps are shorter than a day; a step of a day or longer is balanced as it is. At a day a solve, this project's <code>scheduleInit.gms</code> lays out steps of an hour to hour 27, of three hours to 54 and of six hours to 168, then of a day and of a week (<a href="running-the-model.html#a-day-or-a-week-a-solve">A day or a week a solve</a>), so the balance becomes daily in the first week of every solve.</li>
+<li><strong>Why a day a solve:</strong> a solve hands its level to the next at the end of the day it realizes, which is the end of a block, so the level handed over is always within limits, and no block reaches from the realized day into a forecast branch.</li>
+</ul>
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 760 248" style="--min:600px; --max:820px" role="img" aria-label="A made-up full reservoir over two wet days. Backbone, balanced every step: the level rises to the ceiling in the morning of day 1, stays at it while the reservoir spills, and falls in the evening; on day 2 it rises and falls below the ceiling. With the mod, balanced at each day's end: the same flows without the spill, so the path they imply rises above the ceiling in the middle of day 1 and slightly on day 2, and comes back under it by each day's end, where the level is held; nothing spills, and each day ends with more water than in Backbone's run.">
+<text class="dg-h" x="80" y="13">BACKBONE · A BALANCE EVERY STEP</text>
+<path class="dg-l" d="M80 40 H740"/><text class="dg-a dg-end" x="74" y="44">ceiling</text>
+<path class="dg-l-hi" d="M80 80 L217.5 40 L313.75 40 L410 66 L575 52 L740 74"/>
+<text class="dg-a-hi" x="420" y="82">the level, every step</text>
+<rect class="dg-band" x="217.5" y="90" width="96.25" height="8" rx="2"/><text class="dg-a" x="322" y="98">spill</text>
+<line class="dg-axis" x1="80" y1="104" x2="740" y2="104"/>
+<text class="dg-h" x="80" y="121">THE MOD · A BALANCE AT EACH DAY'S END</text>
+<path class="dg-l" d="M80 160 H740"/><text class="dg-a dg-end" x="74" y="164">ceiling</text>
+<path class="dg-leader" d="M80 200 L217.5 160 L313.75 144 L410 170 L575 156 L740 178"/>
+<circle class="dg-hi" cx="80" cy="200" r="4"/><circle class="dg-hi" cx="410" cy="170" r="4"/><circle class="dg-hi" cx="740" cy="178" r="4"/>
+<text class="dg-a-hi" x="420" y="190">day end: the level, within its limits</text>
+<text class="dg-a dg-mid" x="313.75" y="138">between day ends, the flows may pass the ceiling</text>
+<text class="dg-a" x="222" y="218">no spill</text>
+<line class="dg-axis" x1="80" y1="224" x2="740" y2="224"/>
+<line class="dg-tick" x1="80" y1="224" x2="80" y2="229"/><line class="dg-tick" x1="410" y1="224" x2="410" y2="229"/><line class="dg-tick" x1="740" y1="224" x2="740" y2="229"/>
+<text class="dg-a dg-mid" x="245" y="242">day 1</text><text class="dg-a dg-mid" x="575" y="242">day 2</text>
+</svg></div>
+<figcaption>A made-up full reservoir over two wet days, with the same inflow and turbines in both runs. Balanced every step, it spills when it reaches its ceiling. Balanced at each day's end, the level its flows imply may pass the ceiling between day ends, as long as the day ends under it: nothing spills, and the water stays.</figcaption></figure>
+<p><strong>What it moves in the results:</strong> each solve is a little looser, and such a storage spills less: a full reservoir in a wet hour need not spill if the evening's turbines take its level back under the ceiling by the day's end. The storage's level, spill and value can move, and so can the price where its turbines set it.</p>
+</section>
+
+<section id="polands-hydro-storages-as-one"><h3>Poland's hydro storages as one</h3>
+<p><strong>Poland's reservoir, run-of-river and closed pumped storage join its open pumped storage, <code>PL00_psOpen</code></strong>, and their turbines and pump join its turbine and pump, <code>PL00_psOpenTurbine</code> and <code>PL00_psOpenPump</code>. Each of the three is a small part of Poland's supply, so its own path matters little to the system; in a smaller system, such as Lithuania's, the same size would, so nothing else is merged. The merge goes by node and unit name, so a folder without these names merges nothing.</p>
+<p>The storage that is kept takes the four's ceilings, inflow series and start levels, added up; the turbine and pump take the capacities of the units that join them, added up, with their ramp limits, costs and availability averaged by capacity. The three storages and four units that join are switched off, and Backbone drops them with their data. Where the four do not add up, the run stops before it merges (<a href="#every-check">the rules</a>).</p>
+<p><strong>What it moves in the results:</strong> Poland's hydro becomes one storage that can do what the four could and more, since water can move between what were separate storages and a turbine can run on any of it. Poland's prices can move, and its neighbours' through the links.</p>
+</section>
+
+<section id="balance-dummies-on-hydro-inflow-nodes-only"><h3>Balance dummies on hydro inflow nodes only</h3>
+<p><strong>Every node balance in Backbone has two dummy variables</strong>: energy added and energy taken away, at a penalty far above any real cost, so that a solve always has an answer and a fault in the data shows in the results instead of stopping the run (<code>../docs/features/dummy-variables.md</code>; this project's penalty: <a href="running-the-model.html#the-penalty-of-a-dummy">The penalty of a dummy</a>). In a model that runs cleanly almost none is ever used, but the solver carries each in every step of every solve.</p>
+<p><strong>The mod keeps them on the hydro storages with inflow</strong>, on the grid <code>reservoir</code>, <code>psOpen</code> or <code>ror</code>: a dry forecast branch can hold a reservoir to a level its inflow cannot reach, and the dummy keeps that solve feasible. Every other balance node loses both at the first solve, closed pumped storage (<code>psClosed</code>) included. The dummies of a unit's ramps and minimum generation, and of a storage's start, stay. <a href="#set-keepdummies"><code>--msn_keepDummies=yes</code></a> keeps every balance dummy.</p>
+<p><strong>What it moves in the results:</strong> nothing while no dropped dummy would have been used, since a dummy that is not used is zero. A solve that needed one stops the run: <a href="#if-a-run-turns-infeasible">If a run turns infeasible</a>.</p>
+</section>
+</section>
+
+<section id="what-it-changes-in-the-results-tables"><h2>What it moves in the results</h2>
+<p>Parts 1 and 4 change no solve's optimum in a run that completes; parts 2 and 3 move the large hydro storages and Poland, as their parts say. To see how much on your own folder, run the same week with and without the mod and compare the two runs: <code>../scripts/compare_gdx.py</code> gives one verdict per symbol (<a href="running-the-model.html#did-it-work">Did it work?</a>).</p>
+<p><strong>The result tables are the ones a run without the mod writes</strong>, with the same names and shapes, apart from these:</p>
+<ul>
+<li><strong>Unit flows are written for every unit and every flow</strong>, the units on <code>v_act_msn</code> included.</li>
+<li><strong>A storage balanced by day</strong> reports, for every hour of a day, that day's end level (<code>r_state_gnft</code>), its one marginal value (<code>r_balance_marginalValue_gnft</code>) and its one spill rate (<code>r_spill_gnft</code>). In <code>debug.gdx</code> its level between day ends belongs to no equation and means nothing.</li>
+<li><strong>Poland's merged storages and units are absent</strong>; their energy is in <code>PL00_psOpen</code> and its turbine and pump.</li>
+<li><strong>The balance dummies of the nodes that lost them</strong> are empty by construction, in <code>r_qGen_gnft</code> and in the <code>d_q*</code> tables of <code>--diag=yes</code> alike.</li>
+</ul>
+</section>
+
+<p class="group-h" data-toc="After a run"><b>After a run</b> · whether it ran, and a run that turns infeasible</p>
+
+<section id="seeing-that-it-ran"><h2>Seeing that it ran</h2>
+<p>The result tables do not say so, since they have the same shapes with and without it. Three lines in the run's <code>results/&lt;tag&gt;/backbone.log</code> do, in this order:</p>
+<div class="says">
+<div class="msg" data-level="info"><span class="lvl">as the input is read</span><code>mod-simplify-NEBB: merged &lt;n&gt; Polish hydro storages and &lt;n&gt; units into others; &lt;n&gt; hydro storages balanced over 24 h blocks</code><p><a href="#polands-hydro-storages-as-one">Part 3</a> and <a href="#large-hydro-storages-balanced-day-by-day">part 2</a>. A folder with Poland's four storages and their units merges 3 storages and 4 units; one without them, 0 and 0.</p></div>
+<div class="msg" data-level="info"><span class="lvl">after the init file</span><code>mod-simplify-NEBB: balance dummies on &lt;n&gt; of &lt;n&gt; balance nodes</code><p><a href="#balance-dummies-on-hydro-inflow-nodes-only">Part 4</a>: the nodes that keep their dummies, of all the balance nodes. With <code>--msn_keepDummies=yes</code> the two numbers are the same.</p></div>
+<div class="msg" data-level="info"><span class="lvl">at the first solve</span><code>mod-simplify-NEBB: &lt;n&gt; units on v_act_msn, &lt;n&gt; units with a conversion row stay on v_gen</code><p><a href="#one-variable-per-simple-unit">Part 1</a>: how many units it reached, and how many it left. The more stay, the less it saves.</p></div>
+</div>
+<p>A run that solves without printing them did not load the mod. One that stops on another line that starts <code>mod-simplify-NEBB:</code> stopped at one of its checks (<a href="#every-check">the rules</a>). Once the log is gone, <code>results.gdx</code> still says so: <code>r_info_removedEquations</code> lists <code>q_balance</code>, <code>q_genRamp</code> and <code>q_minGen</code> under the mod's slot, <code>mod1</code> when it was loaded as <code>--mod1_dir</code>.</p>
+<pre><code>python ../scripts/print_results.py results/&lt;tag&gt; -s r_info_removedEquations</code></pre>
+
+<section id="if-a-run-turns-infeasible"><h3>If a run turns infeasible</h3>
+<p>A solve that needed a dummy the mod dropped has no answer. The run stops there, its <code>r_info_solveStatus</code> shows a model status other than optimal, and nothing names the node (<a href="running-the-model.html#did-it-work">Did it work?</a>).</p>
+<ol class="steps">
+<li><strong>Run the same period again with every dummy</strong><p><code>-- --mod1_dir=north_european_model/mod-simplify-NEBB --msn_keepDummies=yes</code>. The dummies take up the shortfall, and the run goes on.</p></li>
+<li><strong>Find the node</strong><p><code>r_qGen_gn</code> names a node that needed a dummy in the hours the run realized. One used only further out in a solve's horizon, or only in a forecast branch, is in the <code>d_q*</code> tables of <code>-- --diag=yes</code>, and per solve with <code>--debug=2</code>.</p></li>
+<li><strong>Fix the data, and run without the switch again</strong></li>
+</ol>
+</section>
+</section>
+
+<p class="group-h" data-toc="Reference"><b>Reference</b> · keeping it in step with Backbone, and where each part is written</p>
+
+<section id="maintaining-it"><h2>Maintaining it</h2>
+<p><strong>The mod replaces three of Backbone's equations and one of its cost terms with copies</strong>, and reads and rewrites some of Backbone's internal sets. Backbone supports a mod's hook files and the order it reads them in, not what its internals mean (<code>../docs/modding.md</code>, <em>What a mod can rely on across versions</em>), so an update of Backbone can change any of them without an error. A run on an updated Backbone proves nothing until the copies are checked: run the same period with and without the mod and compare (<code>../docs/modding/verifying.md</code>, <em>After a Backbone upgrade</em>).</p>
+<p>Every stop is an <code>abort</code> whose text starts <code>mod-simplify-NEBB:</code>, and the three log lines are <code>put log</code> statements, in <code>changes.inc</code>, <code>modInit.inc</code> and <code>changes_loop.inc</code>.</p>
+<dl class="glance files">
+<div><dt><a class="ref" href="../mod-simplify-NEBB/README.md"><code>README.md</code></a></dt><dd><em>Copies of core</em>, each with the Backbone version it was taken from; <em>Core symbols it reads or rewrites</em>; <em>What it refuses</em>, every check in words</dd></div>
+<div><dt><a class="ref" href="../mod-simplify-NEBB/changes.inc"><code>changes.inc</code></a></dt><dd>as the input is read: the Polish merge and its checks, <code>msn_gnMerge</code>, <code>msn_uMerge</code>, <code>msn_weighted</code>; the storages for day blocks, <code>msn_gnAgg</code>, from <code>msn_ceiling</code> and <code>msn_draw</code></dd></div>
+<div><dt><a class="ref" href="../mod-simplify-NEBB/modInit.inc"><code>modInit.inc</code></a></dt><dd>after the init file: the nodes that keep their dummies, <code>msn_gnDummy</code>, <code>msn_keepDummies</code>; the checks of the run type, <code>t_jump</code>, <code>stepLengthInHours</code> and each storage on day blocks</dd></div>
+<div><dt><a class="ref" href="../mod-simplify-NEBB/changes_loop.inc"><code>changes_loop.inc</code></a></dt><dd>at the first solve: the feature checks, <code>groupUc1234</code> to <code>boundForecastEnds</code>; the dummy drops, <code>dropVqGenInc_gn</code>; the exact rule for a unit on <code>v_act_msn</code>, <code>msn_unit</code>, and its multiples and bound, <code>msn_coef</code>, <code>msn_actCap</code>. On every solve, the day blocks, <code>msn_blockEnd</code></dd></div>
+<div><dt><a class="ref" href="../mod-simplify-NEBB/add_constraints.inc"><code>add_constraints.inc</code></a></dt><dd>the copies of <code>q_balance</code>, <code>q_genRamp</code> and <code>q_minGen</code>, and the day balance <code>q_balanceAgg_msn</code>; <code>remove_constraints.inc</code> takes Backbone's out</dd></div>
+<div><dt><a class="ref" href="../mod-simplify-NEBB/add_objective_terms.inc"><code>add_objective_terms.inc</code></a></dt><dd>the costs of the units on <code>v_act_msn</code>, <code>msn_gnuCost</code></dd></div>
+<div><dt><a class="ref" href="../mod-simplify-NEBB/add_new_components.inc"><code>add_new_components.inc</code></a></dt><dd><code>v_act_msn</code> and every <code>msn_</code> set and parameter, each with a line on what it holds</dd></div>
+<div><dt><a class="ref" href="../mod-simplify-NEBB/scaling_changes.inc"><code>scaling_changes.inc</code></a></dt><dd>the scaling of <code>v_act_msn</code> and the two balances</dd></div>
+<div><dt><a class="ref" href="../mod-simplify-NEBB/add_outputVariants.inc"><code>add_outputVariants.inc</code></a></dt><dd>the result rows the replaced equations would have filled, <code>r_gen_gnuft</code>, and a day-blocked storage's <code>r_state_gnft</code>, through <code>msn_endLag</code></dd></div>
+</dl>
+</section>
+
+<footer class="foot"><p>See also <a href="running-the-model.html#simplifying-for-speed">Running the model</a>, which keeps one paragraph and the flag for this mod, and <a href="mod-storage-tracker.html">A planned year</a>, the other mod this project ships. Backbone's own pages on mods are <code>../docs/modding.md</code> and the pages under <code>../docs/modding/</code>, in the Backbone checkout above.</p></footer>
+</main></div>
+</body></html>

@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TYNDP 2026 weather · North European model docs</title>
+<!-- Edited by hand: the source page of VRE_TYNDP2026 and elec_demand_TYNDP2026, the processors that
+     read TYNDP 2026's own weather scenarios, on base_TYNDP2026.py (shared with EV_charging_TYNDP2026).
+     The page holds what a person reads: what a weather scenario is, the label a run takes, how to set a
+     run beside TYNDP, the files, what a zone's series is made of, the two settings a person chooses,
+     and what the log leaves out. The code holds the rest, every message and check included; "Where it
+     is defined" is the index into it.
+     The processor files name this page as their documentation; no section title is quoted in code.
+     #water-of-the-same-year owns the rule of a weather scenario's label; the pages in its data-cited
+     keep one line and link here. Each data-cited names the pages that link that section.
+     Ids kept from the old .md: every heading's, #one-minute-summary on the strip, #see-also on the footer.
+     Keep in step:
+     - The figure's numbered circles are the key's items, in order: renumber both together. Its grid
+       and the three weights are TYNDP 2026's methodology tables 32, 33 and 35; its blocks are the
+       blocks of the five files in src_files/timeseries/; the small charts are the daily mean of the
+       30 zones' demand in WS003 of 2030, from elec_demand_TYNDP2026.csv: redraw them if it changes.
+     - #which-weather: weights from TYNDP's table 35 (also in PECD42-hydro-projection/weather_scenarios.csv);
+       the demand column is the file's yearly sum over the 30 zones against demanddata's elec rows of
+       src_files/data_files/TYNDP-2026_National_Trends.xlsx.
+     - #what-a-build-says quotes base_TYNDP2026.py, VRE_TYNDP2026.py and elec_demand_TYNDP2026.py word for
+       word: change the quote when the code changes. The healthy lines are the shipped config's, for 2030.
+     Shared looks and behaviour, and the list of pages: assets/docs.css and assets/docs.js. -->
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-toc-depth="2">
+<header class="bar"><a class="brand" href="index.html">North European model <small>docs</small></a>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+<button class="theme" id="theme" type="button">Theme</button></header>
+<div class="layout">
+<aside class="side" id="side"><div class="search"><input id="q" type="search" placeholder="Search this page and the page list" aria-label="Search this page and the page list" autocomplete="off"><div class="qc" id="qc"></div></div>
+<nav class="nav" id="nav" aria-label="Pages"></nav></aside>
+<main id="main">
+<header class="page-head"><p class="crumb" id="crumb"><a href="index.html">Docs</a></p>
+<h1>TYNDP 2026 weather</h1>
+<p class="lede">Wind, solar and electricity demand from the weather TYNDP 2026 ran on, so that a run of the TYNDP 2026 scenario sees the hours TYNDP's own run saw and can be set beside its results. That weather is projected, not history: <strong>one year of one climate model</strong>, known by a code such as <code>WS003</code>. A build writes it under every climate year it names, so <strong>the year a run is started with is a label</strong>, not the weather's year.</p>
+<dl class="strip" id="one-minute-summary">
+<div><dt>Processors</dt><dd><code>VRE_TYNDP2026</code> <span class="badge param">ts_cf</span><br><code>elec_demand_TYNDP2026</code> <span class="badge param">ts_influx</span></dd></div>
+<div><dt>Reads</dt><dd>one file a technology and one of demand, hour by hour and zone by zone; the units of <code>unitdata</code> and the rows of <code>demanddata</code></dd></div>
+<div><dt>Data in git</dt><dd>the workbook rows <span class="badge ok">in git</span><br>the five files <span class="badge warn">not yet</span> <a href="#getting-the-files">where they come from</a></dd></div>
+<div><dt>Weather years</dt><dd>one weather scenario of the scenario year, the same 8760 hours under every label. The files hold three for each of 2030, 2035, 2040 and 2050</dd></div>
+<div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026.ini</code>: five specs on <code>WS003</code> of 2030, under the labels 1982 and 1983</dd></div>
+<div><dt>A zero means</dt><dd>no output from the flow's units that hour; the shipped specs write a capacity factor below 0.01 as zero. <a href="#zeros">What a zero means here</a></dd></div>
+</dl>
+</header>
+
+<section id="abstract" class="abstract">
+<div class="anatomy under">
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 1000 228" style="--min:760px" role="img" aria-label="TYNDP 2026's weather, and how a build carries it. Left: the thirty candidate years for the target year 2030, three climate models, CMR5, ECE3 and MEHR, times the ten years 2025 to 2034. Three are marked, the ones TYNDP runs: WS003, CMR5's 2027, standing for 19 of the 30, weight 0.63; WS029, MEHR's 2033, 9 of 30, weight 0.30; WS021, MEHR's 2025, 2 of 30, weight 0.07. Middle: the files in src_files/timeseries hold the three of each target year, 2030, 2035, 2040 and 2050, 8760 hours a block, the largest weight of each row at the right; the config's scenario_years 2030 and weather_scenario WS003 pick one block. Right: the build writes that block under each climate year of climate_data, 1982 and 1983, as ts_influx_elec_1982.gdx and ts_influx_elec_1983.gdx, each holding the same year of demand. A run started with --year 1982 reads the 1982 files and no others, and after 31 December its look-ahead continues from the same files' 1 January. The weather is CMR5's 2027, whatever the label.">
+<defs>
+<marker id="ah-tw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="ah-tw-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="dg-head-hi" d="M0 0 L10 5 L0 10 z"/></marker>
+</defs>
+
+<text class="dg-h" x="0" y="14">TYNDP 2026 · CANDIDATES FOR 2030</text>
+<a href="#what-a-weather-scenario-is"><g class="dg-badge"><circle cx="226" cy="10" r="9"/><text x="226" y="13.5">1</text></g></a>
+<text class="dg-s" x="0" y="32">three climate models × ten years around it, SSP2-4.5</text>
+<text class="dg-m" x="0" y="57">CMR5</text>
+<text class="dg-m" x="0" y="83">ECE3</text>
+<text class="dg-m" x="0" y="109">MEHR</text>
+<rect class="dg-cell" x="44" y="42" width="23" height="22" rx="2"/><rect class="dg-cell" x="71" y="42" width="23" height="22" rx="2"/><rect class="dg-cell-hi" x="98" y="42" width="23" height="22" rx="2"/><rect class="dg-cell" x="125" y="42" width="23" height="22" rx="2"/><rect class="dg-cell" x="152" y="42" width="23" height="22" rx="2"/><rect class="dg-cell" x="179" y="42" width="23" height="22" rx="2"/><rect class="dg-cell" x="206" y="42" width="23" height="22" rx="2"/><rect class="dg-cell" x="233" y="42" width="23" height="22" rx="2"/><rect class="dg-cell" x="260" y="42" width="23" height="22" rx="2"/><rect class="dg-cell" x="287" y="42" width="23" height="22" rx="2"/>
+<rect class="dg-cell" x="44" y="68" width="23" height="22" rx="2"/><rect class="dg-cell" x="71" y="68" width="23" height="22" rx="2"/><rect class="dg-cell" x="98" y="68" width="23" height="22" rx="2"/><rect class="dg-cell" x="125" y="68" width="23" height="22" rx="2"/><rect class="dg-cell" x="152" y="68" width="23" height="22" rx="2"/><rect class="dg-cell" x="179" y="68" width="23" height="22" rx="2"/><rect class="dg-cell" x="206" y="68" width="23" height="22" rx="2"/><rect class="dg-cell" x="233" y="68" width="23" height="22" rx="2"/><rect class="dg-cell" x="260" y="68" width="23" height="22" rx="2"/><rect class="dg-cell" x="287" y="68" width="23" height="22" rx="2"/>
+<rect class="dg-cell-hi" x="44" y="94" width="23" height="22" rx="2"/><rect class="dg-cell" x="71" y="94" width="23" height="22" rx="2"/><rect class="dg-cell" x="98" y="94" width="23" height="22" rx="2"/><rect class="dg-cell" x="125" y="94" width="23" height="22" rx="2"/><rect class="dg-cell" x="152" y="94" width="23" height="22" rx="2"/><rect class="dg-cell" x="179" y="94" width="23" height="22" rx="2"/><rect class="dg-cell" x="206" y="94" width="23" height="22" rx="2"/><rect class="dg-cell" x="233" y="94" width="23" height="22" rx="2"/><rect class="dg-cell-hi" x="260" y="94" width="23" height="22" rx="2"/><rect class="dg-cell" x="287" y="94" width="23" height="22" rx="2"/>
+<text class="dg-a dg-mid" x="55.5" y="132">2025</text><text class="dg-a dg-mid" x="190.5" y="132">2030</text><text class="dg-a dg-mid" x="298.5" y="132">2034</text>
+<text class="dg-h" x="0" y="158">THE THREE IT RUNS</text>
+<a href="#what-a-weather-scenario-is"><g class="dg-badge"><circle cx="132" cy="154" r="9"/><text x="132" y="157.5">2</text></g></a>
+<text class="dg-mb" x="0" y="178">WS003</text><text class="dg-s" x="52" y="178">CMR5, 2027</text><text class="dg-s" x="134" y="178">stands for 19 of 30</text><text class="dg-mb dg-end" x="310" y="178">0.63</text>
+<text class="dg-mb" x="0" y="198">WS029</text><text class="dg-s" x="52" y="198">MEHR, 2033</text><text class="dg-s" x="134" y="198">stands for 9 of 30</text><text class="dg-mb dg-end" x="310" y="198">0.30</text>
+<text class="dg-mb" x="0" y="218">WS021</text><text class="dg-s" x="52" y="218">MEHR, 2025</text><text class="dg-s" x="134" y="218">stands for 2 of 30</text><text class="dg-mb dg-end" x="310" y="218">0.07</text>
+<path class="dg-l" d="M318 79 H344 V53 H370" marker-end="url(#ah-tw)"/>
+
+<text class="dg-h" x="380" y="14">THE FILES</text>
+<a href="#getting-the-files"><g class="dg-badge"><circle cx="456" cy="10" r="9"/><text x="456" y="13.5">3</text></g></a>
+<text class="dg-m" x="380" y="32">src_files/timeseries/</text>
+<text class="dg-t" x="380" y="58">2030</text>
+<rect class="dg-cell" x="420" y="42" width="54" height="22" rx="3"/><text class="dg-m dg-mid" x="447" y="57">WS021</text>
+<rect class="dg-cell" x="478" y="42" width="54" height="22" rx="3"/><text class="dg-m dg-mid" x="505" y="57">WS029</text>
+<rect class="dg-hi" x="536" y="42" width="54" height="22" rx="3"/><text class="dg-mb dg-mid" x="563" y="57.5">WS003</text>
+<text class="dg-t" x="380" y="84">2035</text>
+<rect class="dg-cell" x="420" y="68" width="54" height="22" rx="3"/><text class="dg-m dg-mid" x="447" y="83">WS032</text>
+<rect class="dg-cell" x="478" y="68" width="54" height="22" rx="3"/><text class="dg-m dg-mid" x="505" y="83">WS059</text>
+<rect class="dg-cell" x="536" y="68" width="54" height="22" rx="3"/><text class="dg-m dg-mid" x="563" y="83">WS037</text>
+<text class="dg-t" x="380" y="110">2040</text>
+<rect class="dg-cell" x="420" y="94" width="54" height="22" rx="3"/><text class="dg-m dg-mid" x="447" y="109">WS065</text>
+<rect class="dg-cell" x="478" y="94" width="54" height="22" rx="3"/><text class="dg-m dg-mid" x="505" y="109">WS071</text>
+<rect class="dg-cell" x="536" y="94" width="54" height="22" rx="3"/><text class="dg-m dg-mid" x="563" y="109">WS077</text>
+<text class="dg-t" x="380" y="136">2050</text>
+<rect class="dg-cell" x="420" y="120" width="54" height="22" rx="3"/><text class="dg-m dg-mid" x="447" y="135">WS106</text>
+<rect class="dg-cell" x="478" y="120" width="54" height="22" rx="3"/><text class="dg-m dg-mid" x="505" y="135">WS091</text>
+<rect class="dg-cell" x="536" y="120" width="54" height="22" rx="3"/><text class="dg-m dg-mid" x="563" y="135">WS092</text>
+<text class="dg-s" x="380" y="162">8760 hours a block, in five files</text>
+<text class="dg-s" x="380" y="180">a row's largest weight at the right</text>
+<text class="dg-m" x="380" y="202">scenario_years = [2030]</text>
+<text class="dg-m" x="380" y="218">'weather_scenario': 'WS003'</text>
+<a href="#what-the-processors-do"><g class="dg-badge"><circle cx="560" cy="214" r="9"/><text x="560" y="217.5">4</text></g></a>
+<path class="dg-l-hi" d="M590 53 H656" marker-end="url(#ah-tw-hi)"/>
+<path class="dg-l-hi" d="M626 53 V156 H656" marker-end="url(#ah-tw-hi)"/>
+
+<text class="dg-h" x="660" y="14">A BUILD</text><text class="dg-m" x="716" y="14">climate_data = 1982-1983</text>
+<a href="#water-of-the-same-year"><g class="dg-badge"><circle cx="878" cy="10" r="9"/><text x="878" y="13.5">5</text></g></a>
+<rect class="dg-hi" x="660" y="23" width="338" height="60" rx="6"/>
+<text class="dg-t" x="672" y="43">label 1982</text>
+<text class="dg-m" x="672" y="60">ts_influx_elec_1982.gdx</text>
+<text class="dg-a" x="672" y="76">the weather: CMR5's 2027</text>
+<a href="#water-of-the-same-year"><g class="dg-badge"><circle cx="824" cy="72" r="9"/><text x="824" y="75.5">7</text></g></a>
+<rect class="dg-cell" x="840" y="29" width="152" height="48" rx="3"/>
+<polygon class="dg-soft" points="846.0,46.8 846.4,43.7 846.8,44.1 847.2,42.9 847.5,43.4 847.9,48.7 848.3,49.9 848.7,39.7 849.1,36.1 849.5,34.6 849.8,34.9 850.2,36.3 850.6,43.0 851.0,46.4 851.4,38.9 851.8,38.0 852.2,38.1 852.5,38.9 852.9,40.4 853.3,48.0 853.7,51.2 854.1,43.4 854.5,42.6 854.8,43.2 855.2,43.3 855.6,43.7 856.0,49.3 856.4,52.4 856.8,44.0 857.2,43.4 857.5,44.2 857.9,45.0 858.3,45.3 858.7,48.9 859.1,50.9 859.5,43.7 859.8,43.6 860.2,45.2 860.6,46.3 861.0,46.0 861.4,51.7 861.8,56.2 862.2,49.2 862.5,49.6 862.9,49.6 863.3,48.6 863.7,48.3 864.1,54.6 864.5,57.9 864.8,49.0 865.2,48.8 865.6,50.3 866.0,49.8 866.4,50.3 866.8,57.3 867.2,61.0 867.5,52.2 867.9,51.1 868.3,51.6 868.7,51.4 869.1,51.4 869.5,58.0 869.8,61.6 870.2,52.6 870.6,51.1 871.0,51.4 871.4,52.4 871.8,52.9 872.2,57.2 872.5,58.4 872.9,48.8 873.3,46.3 873.7,46.2 874.1,46.7 874.5,46.7 874.8,53.4 875.2,56.6 875.6,48.3 876.0,46.4 876.4,46.1 876.8,47.6 877.2,49.6 877.5,57.2 877.9,61.1 878.3,53.7 878.7,52.2 879.1,52.1 879.5,53.2 879.8,54.7 880.2,56.5 880.6,60.1 881.0,56.9 881.4,51.3 881.8,50.6 882.2,50.4 882.5,52.0 882.9,59.3 883.3,63.0 883.7,55.7 884.1,54.7 884.5,54.9 884.8,55.3 885.2,57.7 885.6,64.0 886.0,66.5 886.4,58.3 886.8,57.7 887.2,58.0 887.5,57.4 887.9,57.6 888.3,62.9 888.7,65.8 889.1,58.3 889.5,56.9 889.8,57.7 890.2,56.2 890.6,57.9 891.0,64.1 891.4,67.0 891.8,59.8 892.2,63.6 892.5,60.2 892.9,59.7 893.3,59.9 893.7,66.0 894.1,69.5 894.5,63.1 894.8,61.8 895.2,60.1 895.6,61.9 896.0,61.0 896.4,66.7 896.8,69.7 897.2,61.5 897.5,60.5 897.9,60.0 898.3,60.1 898.7,60.4 899.1,66.7 899.5,70.0 899.8,63.2 900.2,59.9 900.6,59.9 901.0,60.3 901.4,61.2 901.8,67.3 902.2,70.2 902.5,62.6 902.9,60.0 903.3,59.4 903.7,59.7 904.1,60.1 904.5,66.4 904.8,69.2 905.2,60.3 905.6,59.0 906.0,59.3 906.4,59.9 906.8,60.5 907.2,66.9 907.5,69.8 907.9,61.4 908.3,60.1 908.7,59.7 909.1,59.8 909.5,61.0 909.8,67.4 910.2,70.4 910.6,61.7 911.0,60.8 911.4,60.7 911.8,61.0 912.2,61.9 912.5,67.7 912.9,69.5 913.3,60.2 913.7,58.6 914.1,58.4 914.5,58.9 914.8,60.0 915.2,66.7 915.6,69.9 916.0,61.3 916.4,60.5 916.8,60.4 917.2,60.5 917.5,61.4 917.9,67.0 918.3,70.1 918.7,62.0 919.1,60.2 919.5,59.9 919.8,60.2 920.2,61.9 920.6,68.5 921.0,70.8 921.4,62.3 921.8,61.3 922.2,60.1 922.5,59.6 922.9,60.3 923.3,65.5 923.7,67.8 924.1,59.1 924.5,57.8 924.8,58.4 925.2,59.4 925.6,60.3 926.0,66.1 926.4,68.3 926.8,60.4 927.2,59.5 927.5,60.1 927.9,60.2 928.3,61.2 928.7,67.2 929.1,69.8 929.5,62.2 929.8,60.6 930.2,60.2 930.6,61.1 931.0,62.7 931.4,68.2 931.8,70.9 932.2,63.5 932.5,62.9 932.9,65.4 933.3,62.7 933.7,62.7 934.1,67.2 934.5,69.9 934.8,62.9 935.2,62.0 935.6,62.1 936.0,61.3 936.4,62.0 936.8,67.0 937.2,70.0 937.5,62.4 937.9,60.0 938.3,59.7 938.7,60.4 939.1,61.2 939.5,66.7 939.8,69.7 940.2,61.0 940.6,59.7 941.0,59.8 941.4,59.8 941.8,60.5 942.2,66.6 942.5,69.2 942.9,60.4 943.3,59.6 943.7,59.5 944.1,59.3 944.5,59.9 944.8,66.0 945.2,68.9 945.6,60.6 946.0,59.4 946.4,59.0 946.8,59.1 947.2,60.0 947.5,66.1 947.9,68.9 948.3,60.7 948.7,59.1 949.1,58.5 949.5,58.3 949.8,59.8 950.2,65.6 950.6,68.4 951.0,60.4 951.4,59.1 951.8,58.3 952.2,57.7 952.5,58.4 952.9,64.1 953.3,66.8 953.7,58.2 954.1,56.8 954.5,56.6 954.8,56.9 955.2,58.2 955.6,63.2 956.0,64.6 956.4,54.6 956.8,53.8 957.2,54.5 957.5,54.9 957.9,55.9 958.3,62.6 958.7,65.8 959.1,57.0 959.5,55.6 959.8,55.7 960.2,56.0 960.6,57.4 961.0,63.6 961.4,65.8 961.8,57.1 962.2,55.4 962.5,55.6 962.9,57.9 963.3,55.4 963.7,60.0 964.1,62.8 964.5,53.5 964.8,51.7 965.2,51.2 965.6,52.5 966.0,53.6 966.4,59.5 966.8,62.6 967.2,54.2 967.5,52.4 967.9,52.3 968.3,52.1 968.7,52.6 969.1,58.0 969.5,60.3 969.8,51.5 970.2,50.3 970.6,49.1 971.0,49.5 971.4,50.4 971.8,55.3 972.2,57.2 972.5,48.9 972.9,47.9 973.3,48.0 973.7,48.7 974.1,49.1 974.5,53.8 974.8,56.8 975.2,47.9 975.6,47.8 976.0,48.1 976.4,48.4 976.8,48.7 977.2,56.3 977.5,58.5 977.9,50.3 978.3,48.6 978.7,46.0 979.1,46.4 979.5,47.7 979.8,52.6 980.2,55.7 980.6,45.9 981.0,44.0 981.4,43.4 981.8,44.1 982.2,45.2 982.5,51.8 982.9,55.1 983.3,49.7 983.7,51.8 984.1,51.3 984.5,48.5 984.8,50.0 985.2,55.7 985.6,58.5 986.0,51.7 986.0,73.0 846.0,73.0"/>
+<polyline class="dg-frame" points="846.0,46.8 846.4,43.7 846.8,44.1 847.2,42.9 847.5,43.4 847.9,48.7 848.3,49.9 848.7,39.7 849.1,36.1 849.5,34.6 849.8,34.9 850.2,36.3 850.6,43.0 851.0,46.4 851.4,38.9 851.8,38.0 852.2,38.1 852.5,38.9 852.9,40.4 853.3,48.0 853.7,51.2 854.1,43.4 854.5,42.6 854.8,43.2 855.2,43.3 855.6,43.7 856.0,49.3 856.4,52.4 856.8,44.0 857.2,43.4 857.5,44.2 857.9,45.0 858.3,45.3 858.7,48.9 859.1,50.9 859.5,43.7 859.8,43.6 860.2,45.2 860.6,46.3 861.0,46.0 861.4,51.7 861.8,56.2 862.2,49.2 862.5,49.6 862.9,49.6 863.3,48.6 863.7,48.3 864.1,54.6 864.5,57.9 864.8,49.0 865.2,48.8 865.6,50.3 866.0,49.8 866.4,50.3 866.8,57.3 867.2,61.0 867.5,52.2 867.9,51.1 868.3,51.6 868.7,51.4 869.1,51.4 869.5,58.0 869.8,61.6 870.2,52.6 870.6,51.1 871.0,51.4 871.4,52.4 871.8,52.9 872.2,57.2 872.5,58.4 872.9,48.8 873.3,46.3 873.7,46.2 874.1,46.7 874.5,46.7 874.8,53.4 875.2,56.6 875.6,48.3 876.0,46.4 876.4,46.1 876.8,47.6 877.2,49.6 877.5,57.2 877.9,61.1 878.3,53.7 878.7,52.2 879.1,52.1 879.5,53.2 879.8,54.7 880.2,56.5 880.6,60.1 881.0,56.9 881.4,51.3 881.8,50.6 882.2,50.4 882.5,52.0 882.9,59.3 883.3,63.0 883.7,55.7 884.1,54.7 884.5,54.9 884.8,55.3 885.2,57.7 885.6,64.0 886.0,66.5 886.4,58.3 886.8,57.7 887.2,58.0 887.5,57.4 887.9,57.6 888.3,62.9 888.7,65.8 889.1,58.3 889.5,56.9 889.8,57.7 890.2,56.2 890.6,57.9 891.0,64.1 891.4,67.0 891.8,59.8 892.2,63.6 892.5,60.2 892.9,59.7 893.3,59.9 893.7,66.0 894.1,69.5 894.5,63.1 894.8,61.8 895.2,60.1 895.6,61.9 896.0,61.0 896.4,66.7 896.8,69.7 897.2,61.5 897.5,60.5 897.9,60.0 898.3,60.1 898.7,60.4 899.1,66.7 899.5,70.0 899.8,63.2 900.2,59.9 900.6,59.9 901.0,60.3 901.4,61.2 901.8,67.3 902.2,70.2 902.5,62.6 902.9,60.0 903.3,59.4 903.7,59.7 904.1,60.1 904.5,66.4 904.8,69.2 905.2,60.3 905.6,59.0 906.0,59.3 906.4,59.9 906.8,60.5 907.2,66.9 907.5,69.8 907.9,61.4 908.3,60.1 908.7,59.7 909.1,59.8 909.5,61.0 909.8,67.4 910.2,70.4 910.6,61.7 911.0,60.8 911.4,60.7 911.8,61.0 912.2,61.9 912.5,67.7 912.9,69.5 913.3,60.2 913.7,58.6 914.1,58.4 914.5,58.9 914.8,60.0 915.2,66.7 915.6,69.9 916.0,61.3 916.4,60.5 916.8,60.4 917.2,60.5 917.5,61.4 917.9,67.0 918.3,70.1 918.7,62.0 919.1,60.2 919.5,59.9 919.8,60.2 920.2,61.9 920.6,68.5 921.0,70.8 921.4,62.3 921.8,61.3 922.2,60.1 922.5,59.6 922.9,60.3 923.3,65.5 923.7,67.8 924.1,59.1 924.5,57.8 924.8,58.4 925.2,59.4 925.6,60.3 926.0,66.1 926.4,68.3 926.8,60.4 927.2,59.5 927.5,60.1 927.9,60.2 928.3,61.2 928.7,67.2 929.1,69.8 929.5,62.2 929.8,60.6 930.2,60.2 930.6,61.1 931.0,62.7 931.4,68.2 931.8,70.9 932.2,63.5 932.5,62.9 932.9,65.4 933.3,62.7 933.7,62.7 934.1,67.2 934.5,69.9 934.8,62.9 935.2,62.0 935.6,62.1 936.0,61.3 936.4,62.0 936.8,67.0 937.2,70.0 937.5,62.4 937.9,60.0 938.3,59.7 938.7,60.4 939.1,61.2 939.5,66.7 939.8,69.7 940.2,61.0 940.6,59.7 941.0,59.8 941.4,59.8 941.8,60.5 942.2,66.6 942.5,69.2 942.9,60.4 943.3,59.6 943.7,59.5 944.1,59.3 944.5,59.9 944.8,66.0 945.2,68.9 945.6,60.6 946.0,59.4 946.4,59.0 946.8,59.1 947.2,60.0 947.5,66.1 947.9,68.9 948.3,60.7 948.7,59.1 949.1,58.5 949.5,58.3 949.8,59.8 950.2,65.6 950.6,68.4 951.0,60.4 951.4,59.1 951.8,58.3 952.2,57.7 952.5,58.4 952.9,64.1 953.3,66.8 953.7,58.2 954.1,56.8 954.5,56.6 954.8,56.9 955.2,58.2 955.6,63.2 956.0,64.6 956.4,54.6 956.8,53.8 957.2,54.5 957.5,54.9 957.9,55.9 958.3,62.6 958.7,65.8 959.1,57.0 959.5,55.6 959.8,55.7 960.2,56.0 960.6,57.4 961.0,63.6 961.4,65.8 961.8,57.1 962.2,55.4 962.5,55.6 962.9,57.9 963.3,55.4 963.7,60.0 964.1,62.8 964.5,53.5 964.8,51.7 965.2,51.2 965.6,52.5 966.0,53.6 966.4,59.5 966.8,62.6 967.2,54.2 967.5,52.4 967.9,52.3 968.3,52.1 968.7,52.6 969.1,58.0 969.5,60.3 969.8,51.5 970.2,50.3 970.6,49.1 971.0,49.5 971.4,50.4 971.8,55.3 972.2,57.2 972.5,48.9 972.9,47.9 973.3,48.0 973.7,48.7 974.1,49.1 974.5,53.8 974.8,56.8 975.2,47.9 975.6,47.8 976.0,48.1 976.4,48.4 976.8,48.7 977.2,56.3 977.5,58.5 977.9,50.3 978.3,48.6 978.7,46.0 979.1,46.4 979.5,47.7 979.8,52.6 980.2,55.7 980.6,45.9 981.0,44.0 981.4,43.4 981.8,44.1 982.2,45.2 982.5,51.8 982.9,55.1 983.3,49.7 983.7,51.8 984.1,51.3 984.5,48.5 984.8,50.0 985.2,55.7 985.6,58.5 986.0,51.7"/>
+<line class="dg-axis" x1="846" y1="73" x2="986" y2="73"/>
+<path class="dg-l-hi" d="M980 83 C980 106 678 106 678 88" marker-end="url(#ah-tw-hi)"/>
+<text class="dg-a-hi dg-mid" x="829" y="119">after 31 December: its own 1 January again</text>
+<rect class="dg-box" x="660" y="126" width="338" height="60" rx="6"/>
+<text class="dg-t" x="672" y="146">label 1983</text>
+<text class="dg-m" x="672" y="163">ts_influx_elec_1983.gdx</text>
+<text class="dg-a" x="672" y="179">the same 8760 hours</text>
+<rect class="dg-cell" x="840" y="132" width="152" height="48" rx="3"/>
+<polygon class="dg-soft" points="846.0,149.8 846.4,146.7 846.8,147.1 847.2,145.9 847.5,146.4 847.9,151.7 848.3,152.9 848.7,142.7 849.1,139.1 849.5,137.6 849.8,137.9 850.2,139.3 850.6,146.0 851.0,149.4 851.4,141.9 851.8,141.0 852.2,141.1 852.5,141.9 852.9,143.4 853.3,151.0 853.7,154.2 854.1,146.4 854.5,145.6 854.8,146.2 855.2,146.3 855.6,146.7 856.0,152.3 856.4,155.4 856.8,147.0 857.2,146.4 857.5,147.2 857.9,148.0 858.3,148.3 858.7,151.9 859.1,153.9 859.5,146.7 859.8,146.6 860.2,148.2 860.6,149.3 861.0,149.0 861.4,154.7 861.8,159.2 862.2,152.2 862.5,152.6 862.9,152.6 863.3,151.6 863.7,151.3 864.1,157.6 864.5,160.9 864.8,152.0 865.2,151.8 865.6,153.3 866.0,152.8 866.4,153.3 866.8,160.3 867.2,164.0 867.5,155.2 867.9,154.1 868.3,154.6 868.7,154.4 869.1,154.4 869.5,161.0 869.8,164.6 870.2,155.6 870.6,154.1 871.0,154.4 871.4,155.4 871.8,155.9 872.2,160.2 872.5,161.4 872.9,151.8 873.3,149.3 873.7,149.2 874.1,149.7 874.5,149.7 874.8,156.4 875.2,159.6 875.6,151.3 876.0,149.4 876.4,149.1 876.8,150.6 877.2,152.6 877.5,160.2 877.9,164.1 878.3,156.7 878.7,155.2 879.1,155.1 879.5,156.2 879.8,157.7 880.2,159.5 880.6,163.1 881.0,159.9 881.4,154.3 881.8,153.6 882.2,153.4 882.5,155.0 882.9,162.3 883.3,166.0 883.7,158.7 884.1,157.7 884.5,157.9 884.8,158.3 885.2,160.7 885.6,167.0 886.0,169.5 886.4,161.3 886.8,160.7 887.2,161.0 887.5,160.4 887.9,160.6 888.3,165.9 888.7,168.8 889.1,161.3 889.5,159.9 889.8,160.7 890.2,159.2 890.6,160.9 891.0,167.1 891.4,170.0 891.8,162.8 892.2,166.6 892.5,163.2 892.9,162.7 893.3,162.9 893.7,169.0 894.1,172.5 894.5,166.1 894.8,164.8 895.2,163.1 895.6,164.9 896.0,164.0 896.4,169.7 896.8,172.7 897.2,164.5 897.5,163.5 897.9,163.0 898.3,163.1 898.7,163.4 899.1,169.7 899.5,173.0 899.8,166.2 900.2,162.9 900.6,162.9 901.0,163.3 901.4,164.2 901.8,170.3 902.2,173.2 902.5,165.6 902.9,163.0 903.3,162.4 903.7,162.7 904.1,163.1 904.5,169.4 904.8,172.2 905.2,163.3 905.6,162.0 906.0,162.3 906.4,162.9 906.8,163.5 907.2,169.9 907.5,172.8 907.9,164.4 908.3,163.1 908.7,162.7 909.1,162.8 909.5,164.0 909.8,170.4 910.2,173.4 910.6,164.7 911.0,163.8 911.4,163.7 911.8,164.0 912.2,164.9 912.5,170.7 912.9,172.5 913.3,163.2 913.7,161.6 914.1,161.4 914.5,161.9 914.8,163.0 915.2,169.7 915.6,172.9 916.0,164.3 916.4,163.5 916.8,163.4 917.2,163.5 917.5,164.4 917.9,170.0 918.3,173.1 918.7,165.0 919.1,163.2 919.5,162.9 919.8,163.2 920.2,164.9 920.6,171.5 921.0,173.8 921.4,165.3 921.8,164.3 922.2,163.1 922.5,162.6 922.9,163.3 923.3,168.5 923.7,170.8 924.1,162.1 924.5,160.8 924.8,161.4 925.2,162.4 925.6,163.3 926.0,169.1 926.4,171.3 926.8,163.4 927.2,162.5 927.5,163.1 927.9,163.2 928.3,164.2 928.7,170.2 929.1,172.8 929.5,165.2 929.8,163.6 930.2,163.2 930.6,164.1 931.0,165.7 931.4,171.2 931.8,173.9 932.2,166.5 932.5,165.9 932.9,168.4 933.3,165.7 933.7,165.7 934.1,170.2 934.5,172.9 934.8,165.9 935.2,165.0 935.6,165.1 936.0,164.3 936.4,165.0 936.8,170.0 937.2,173.0 937.5,165.4 937.9,163.0 938.3,162.7 938.7,163.4 939.1,164.2 939.5,169.7 939.8,172.7 940.2,164.0 940.6,162.7 941.0,162.8 941.4,162.8 941.8,163.5 942.2,169.6 942.5,172.2 942.9,163.4 943.3,162.6 943.7,162.5 944.1,162.3 944.5,162.9 944.8,169.0 945.2,171.9 945.6,163.6 946.0,162.4 946.4,162.0 946.8,162.1 947.2,163.0 947.5,169.1 947.9,171.9 948.3,163.7 948.7,162.1 949.1,161.5 949.5,161.3 949.8,162.8 950.2,168.6 950.6,171.4 951.0,163.4 951.4,162.1 951.8,161.3 952.2,160.7 952.5,161.4 952.9,167.1 953.3,169.8 953.7,161.2 954.1,159.8 954.5,159.6 954.8,159.9 955.2,161.2 955.6,166.2 956.0,167.6 956.4,157.6 956.8,156.8 957.2,157.5 957.5,157.9 957.9,158.9 958.3,165.6 958.7,168.8 959.1,160.0 959.5,158.6 959.8,158.7 960.2,159.0 960.6,160.4 961.0,166.6 961.4,168.8 961.8,160.1 962.2,158.4 962.5,158.6 962.9,160.9 963.3,158.4 963.7,163.0 964.1,165.8 964.5,156.5 964.8,154.7 965.2,154.2 965.6,155.5 966.0,156.6 966.4,162.5 966.8,165.6 967.2,157.2 967.5,155.4 967.9,155.3 968.3,155.1 968.7,155.6 969.1,161.0 969.5,163.3 969.8,154.5 970.2,153.3 970.6,152.1 971.0,152.5 971.4,153.4 971.8,158.3 972.2,160.2 972.5,151.9 972.9,150.9 973.3,151.0 973.7,151.7 974.1,152.1 974.5,156.8 974.8,159.8 975.2,150.9 975.6,150.8 976.0,151.1 976.4,151.4 976.8,151.7 977.2,159.3 977.5,161.5 977.9,153.3 978.3,151.6 978.7,149.0 979.1,149.4 979.5,150.7 979.8,155.6 980.2,158.7 980.6,148.9 981.0,147.0 981.4,146.4 981.8,147.1 982.2,148.2 982.5,154.8 982.9,158.1 983.3,152.7 983.7,154.8 984.1,154.3 984.5,151.5 984.8,153.0 985.2,158.7 985.6,161.5 986.0,154.7 986.0,176.0 846.0,176.0"/>
+<polyline class="dg-frame" points="846.0,149.8 846.4,146.7 846.8,147.1 847.2,145.9 847.5,146.4 847.9,151.7 848.3,152.9 848.7,142.7 849.1,139.1 849.5,137.6 849.8,137.9 850.2,139.3 850.6,146.0 851.0,149.4 851.4,141.9 851.8,141.0 852.2,141.1 852.5,141.9 852.9,143.4 853.3,151.0 853.7,154.2 854.1,146.4 854.5,145.6 854.8,146.2 855.2,146.3 855.6,146.7 856.0,152.3 856.4,155.4 856.8,147.0 857.2,146.4 857.5,147.2 857.9,148.0 858.3,148.3 858.7,151.9 859.1,153.9 859.5,146.7 859.8,146.6 860.2,148.2 860.6,149.3 861.0,149.0 861.4,154.7 861.8,159.2 862.2,152.2 862.5,152.6 862.9,152.6 863.3,151.6 863.7,151.3 864.1,157.6 864.5,160.9 864.8,152.0 865.2,151.8 865.6,153.3 866.0,152.8 866.4,153.3 866.8,160.3 867.2,164.0 867.5,155.2 867.9,154.1 868.3,154.6 868.7,154.4 869.1,154.4 869.5,161.0 869.8,164.6 870.2,155.6 870.6,154.1 871.0,154.4 871.4,155.4 871.8,155.9 872.2,160.2 872.5,161.4 872.9,151.8 873.3,149.3 873.7,149.2 874.1,149.7 874.5,149.7 874.8,156.4 875.2,159.6 875.6,151.3 876.0,149.4 876.4,149.1 876.8,150.6 877.2,152.6 877.5,160.2 877.9,164.1 878.3,156.7 878.7,155.2 879.1,155.1 879.5,156.2 879.8,157.7 880.2,159.5 880.6,163.1 881.0,159.9 881.4,154.3 881.8,153.6 882.2,153.4 882.5,155.0 882.9,162.3 883.3,166.0 883.7,158.7 884.1,157.7 884.5,157.9 884.8,158.3 885.2,160.7 885.6,167.0 886.0,169.5 886.4,161.3 886.8,160.7 887.2,161.0 887.5,160.4 887.9,160.6 888.3,165.9 888.7,168.8 889.1,161.3 889.5,159.9 889.8,160.7 890.2,159.2 890.6,160.9 891.0,167.1 891.4,170.0 891.8,162.8 892.2,166.6 892.5,163.2 892.9,162.7 893.3,162.9 893.7,169.0 894.1,172.5 894.5,166.1 894.8,164.8 895.2,163.1 895.6,164.9 896.0,164.0 896.4,169.7 896.8,172.7 897.2,164.5 897.5,163.5 897.9,163.0 898.3,163.1 898.7,163.4 899.1,169.7 899.5,173.0 899.8,166.2 900.2,162.9 900.6,162.9 901.0,163.3 901.4,164.2 901.8,170.3 902.2,173.2 902.5,165.6 902.9,163.0 903.3,162.4 903.7,162.7 904.1,163.1 904.5,169.4 904.8,172.2 905.2,163.3 905.6,162.0 906.0,162.3 906.4,162.9 906.8,163.5 907.2,169.9 907.5,172.8 907.9,164.4 908.3,163.1 908.7,162.7 909.1,162.8 909.5,164.0 909.8,170.4 910.2,173.4 910.6,164.7 911.0,163.8 911.4,163.7 911.8,164.0 912.2,164.9 912.5,170.7 912.9,172.5 913.3,163.2 913.7,161.6 914.1,161.4 914.5,161.9 914.8,163.0 915.2,169.7 915.6,172.9 916.0,164.3 916.4,163.5 916.8,163.4 917.2,163.5 917.5,164.4 917.9,170.0 918.3,173.1 918.7,165.0 919.1,163.2 919.5,162.9 919.8,163.2 920.2,164.9 920.6,171.5 921.0,173.8 921.4,165.3 921.8,164.3 922.2,163.1 922.5,162.6 922.9,163.3 923.3,168.5 923.7,170.8 924.1,162.1 924.5,160.8 924.8,161.4 925.2,162.4 925.6,163.3 926.0,169.1 926.4,171.3 926.8,163.4 927.2,162.5 927.5,163.1 927.9,163.2 928.3,164.2 928.7,170.2 929.1,172.8 929.5,165.2 929.8,163.6 930.2,163.2 930.6,164.1 931.0,165.7 931.4,171.2 931.8,173.9 932.2,166.5 932.5,165.9 932.9,168.4 933.3,165.7 933.7,165.7 934.1,170.2 934.5,172.9 934.8,165.9 935.2,165.0 935.6,165.1 936.0,164.3 936.4,165.0 936.8,170.0 937.2,173.0 937.5,165.4 937.9,163.0 938.3,162.7 938.7,163.4 939.1,164.2 939.5,169.7 939.8,172.7 940.2,164.0 940.6,162.7 941.0,162.8 941.4,162.8 941.8,163.5 942.2,169.6 942.5,172.2 942.9,163.4 943.3,162.6 943.7,162.5 944.1,162.3 944.5,162.9 944.8,169.0 945.2,171.9 945.6,163.6 946.0,162.4 946.4,162.0 946.8,162.1 947.2,163.0 947.5,169.1 947.9,171.9 948.3,163.7 948.7,162.1 949.1,161.5 949.5,161.3 949.8,162.8 950.2,168.6 950.6,171.4 951.0,163.4 951.4,162.1 951.8,161.3 952.2,160.7 952.5,161.4 952.9,167.1 953.3,169.8 953.7,161.2 954.1,159.8 954.5,159.6 954.8,159.9 955.2,161.2 955.6,166.2 956.0,167.6 956.4,157.6 956.8,156.8 957.2,157.5 957.5,157.9 957.9,158.9 958.3,165.6 958.7,168.8 959.1,160.0 959.5,158.6 959.8,158.7 960.2,159.0 960.6,160.4 961.0,166.6 961.4,168.8 961.8,160.1 962.2,158.4 962.5,158.6 962.9,160.9 963.3,158.4 963.7,163.0 964.1,165.8 964.5,156.5 964.8,154.7 965.2,154.2 965.6,155.5 966.0,156.6 966.4,162.5 966.8,165.6 967.2,157.2 967.5,155.4 967.9,155.3 968.3,155.1 968.7,155.6 969.1,161.0 969.5,163.3 969.8,154.5 970.2,153.3 970.6,152.1 971.0,152.5 971.4,153.4 971.8,158.3 972.2,160.2 972.5,151.9 972.9,150.9 973.3,151.0 973.7,151.7 974.1,152.1 974.5,156.8 974.8,159.8 975.2,150.9 975.6,150.8 976.0,151.1 976.4,151.4 976.8,151.7 977.2,159.3 977.5,161.5 977.9,153.3 978.3,151.6 978.7,149.0 979.1,149.4 979.5,150.7 979.8,155.6 980.2,158.7 980.6,148.9 981.0,147.0 981.4,146.4 981.8,147.1 982.2,148.2 982.5,154.8 982.9,158.1 983.3,152.7 983.7,154.8 984.1,154.3 984.5,151.5 984.8,153.0 985.2,158.7 985.6,161.5 986.0,154.7"/>
+<line class="dg-axis" x1="846" y1="176" x2="986" y2="176"/>
+<text class="dg-mb" x="660" y="212">--year 1982</text><text class="dg-s" x="748" y="212">reads the 1982 files, no others</text>
+<a href="#water-of-the-same-year"><g class="dg-badge"><circle cx="932" cy="208" r="9"/><text x="932" y="211.5">6</text></g></a>
+</svg></div>
+<figcaption>TYNDP 2026's weather for the target year 2030, and the build of <code>src_files/config_NT2026.ini</code>. The grid is TYNDP's thirty candidates, a row a climate model and a column a year, from its methodology's tables 32 to 35; the three marked are the ones TYNDP runs. The small chart in each label is the demand of the 30 zones in <code>WS003</code>, a day's mean over the year, as the shipped build writes it: the same under both labels. Each number leads to its part.</figcaption></figure>
+<ol class="key">
+<li><a href="#what-a-weather-scenario-is">Thirty candidate years for each target year</a>: three climate models of PECD 4.2's projections, under the emission scenario SSP2-4.5, and the ten years around the target year from each. A weather scenario is one of them, a code such as <code>WS003</code> that belongs to one target year.</li>
+<li><a href="#what-a-weather-scenario-is">Three are run, each with a weight</a>: TYNDP groups the thirty into three clusters and runs one year of each, weighted by the share of the thirty its cluster holds. TYNDP's yearly results are the weighted mean of the three runs.</li>
+<li><a href="#getting-the-files">The files hold the three of every target year</a>: wind, solar and solar thermal capacity factors and electricity demand, hour by hour, already in the model's 30 zones. Not in git.</li>
+<li><a href="#what-the-processors-do">A spec reads one block</a>: the rows of the config's scenario year and of the spec's <code>weather_scenario</code>, 8760 hours. The shipped config reads <code>WS003</code>, 2030's largest weight.</li>
+<li><a href="#water-of-the-same-year">The same block under every climate year</a> that <code>climate_data</code> names, one GDX file a label and spec: 1982 and 1983 in the shipped config.</li>
+<li><a href="#water-of-the-same-year">A run takes one label</a>, <code>--year 1982</code>, and reads that label's files only. Past 31 December its look-ahead goes on from the same files' 1 January: the same weather again.</li>
+<li><a href="#water-of-the-same-year">The label is not the weather's year.</a> <code>WS003</code> is CMR5's 2027, and the config reader takes climate years from 1982 to 2016 only. The water of a run is that projected year's too: <a href="hydro-pecd42.html#history-and-weather-scenarios">Hydro</a>.</li>
+</ol>
+</div>
+</section>
+
+<p class="group-h" data-toc="The weather"><b>The weather</b> · for whoever uses the TYNDP 2026 scenario</p>
+
+<section id="what-a-weather-scenario-is" data-cited="docs/ev-charging-timeseries.html"><h2>What a weather scenario is</h2>
+<p>TYNDP 2026 runs on projected weather: PECD 4.2's projections of three climate models, CMCC-CM2-SR5 (<code>CMR5</code>), EC-Earth3 (<code>ECE3</code>) and MPI-ESM1-2-HR (<code>MEHR</code>), under the emission scenario SSP2-4.5. The ten years around a target year from each model, 2025 to 2034 for 2030, are its thirty candidates. TYNDP sorts them into three clusters of similar years, judged region by region on heating and cooling degree days, hydro, wind and solar, and runs one year of each, weighted by the share of the thirty its cluster holds. Its yearly results are the three runs weighted so.</p>
+<dl class="glance">
+<div><dt>target year</dt><dd>The year a scenario describes: 2030, 2035, 2040 or 2050. A config's <code>scenario_years</code>.</dd></div>
+<div><dt>weather scenario</dt><dd>One candidate: a climate model's projected year, under a code of one target year. <code>WS001</code> to <code>WS030</code> are 2030's, <code>WS031</code> to <code>WS060</code> 2035's, <code>WS061</code> to <code>WS090</code> 2040's and <code>WS091</code> to <code>WS120</code> 2050's. <code>WS003</code> is CMR5's 2027.</dd></div>
+<div><dt>climate year</dt><dd>In this project, the year a build writes a series under and a run takes with <code>--year</code>. For a weather scenario it is only a label: <a href="#water-of-the-same-year">the year a run takes is a label</a>.</dd></div>
+</dl>
+
+<section id="which-weather" data-cited="docs/tyndp2026-scenario.html docs/ev-charging-timeseries.html"><h3>The twelve in the files</h3>
+<p>TYNDP's package has wind and solar for all thirty candidates, but demand only for the three it runs, so the files hold those three of each target year: twelve blocks of 8760 hours. <strong>A year's default here is its largest weight</strong>; 2040's two of 0.40 go to the higher code.</p>
+<div class="tw"><table>
+<thead><tr><th>Target year</th><th>Weather scenario</th><th>Climate model, year</th><th>Weight</th><th>Stands for</th><th>Demand of the year against the table</th></tr></thead>
+<tbody>
+<tr><td>2030</td><td><code>WS003</code> <span class="badge ok">default</span> <span class="badge">shipped</span></td><td>CMR5, 2027</td><td>0.63</td><td>19 of 30</td><td>+0.1 %</td></tr>
+<tr><td></td><td><code>WS029</code></td><td>MEHR, 2033</td><td>0.30</td><td>9 of 30</td><td>−0.2 %</td></tr>
+<tr><td></td><td><code>WS021</code></td><td>MEHR, 2025</td><td>0.07</td><td>2 of 30</td><td>−0.4 %</td></tr>
+<tr><td>2035</td><td><code>WS037</code> <span class="badge ok">default</span></td><td>CMR5, 2036</td><td>0.43</td><td>13 of 30</td><td>−0.2 %</td></tr>
+<tr><td></td><td><code>WS059</code></td><td>MEHR, 2038</td><td>0.33</td><td>10 of 30</td><td>+0.5 %</td></tr>
+<tr><td></td><td><code>WS032</code></td><td>CMR5, 2031</td><td>0.24</td><td>7 of 30</td><td>−0.5 %</td></tr>
+<tr><td>2040</td><td><code>WS077</code> <span class="badge ok">default</span></td><td>ECE3, 2041</td><td>0.40</td><td>12 of 30</td><td>−0.4 %</td></tr>
+<tr><td></td><td><code>WS071</code></td><td>ECE3, 2035</td><td>0.40</td><td>12 of 30</td><td>+0.1 %</td></tr>
+<tr><td></td><td><code>WS065</code></td><td>CMR5, 2039</td><td>0.20</td><td>6 of 30</td><td>+0.7 %</td></tr>
+<tr><td>2050</td><td><code>WS092</code> <span class="badge ok">default</span></td><td>CMR5, 2046</td><td>0.57</td><td>17 of 30</td><td>+0.1 %</td></tr>
+<tr><td></td><td><code>WS091</code></td><td>CMR5, 2045</td><td>0.23</td><td>7 of 30</td><td>+1.0 %</td></tr>
+<tr><td></td><td><code>WS106</code></td><td>ECE3, 2050</td><td>0.20</td><td>6 of 30</td><td>−1.4 %</td></tr>
+</tbody></table></div>
+<p class="note">Codes, models, years, weights and clusters: TYNDP 2026's methodology, tables 32 and 35. Demand: the year of the 30 zones in <code>elec_demand_TYNDP2026.csv</code> against <code>demanddata</code> of the shipped workbook, which is the three weighted (<a href="#demand">Demand</a>).</p>
+</section>
+</section>
+
+<section id="water-of-the-same-year" data-cited="docs/hydro-pecd42.html docs/timeseries.html docs/running-the-model.html docs/tyndp2026-scenario.html docs/identified-gaps.html"><h2>The year a run takes is a label</h2>
+<p>A weather scenario has 8760 hours and no calendar year. A build writes those hours under every climate year that <code>climate_data</code> names (global, in <code>src_files/config_*.ini</code>), one GDX file a label, and a run takes one label with <code>--year</code>. The year names the files, not the weather: <code>src_files/config_NT2026.ini</code> writes <code>WS003</code>, CMR5's 2027, under 1982 and 1983. The weather's own year cannot be the label, because the config reader takes climate years from 1982 to 2016 only; any year of that range carries the same hours.</p>
+<ul class="rules">
+<li><strong>Start a run with a label the build wrote</strong><p>A run loads the files of its label and no others.</p><p class="if"><b>If not</b> the run finds none of the build's time series, and nothing checks the year before GAMS starts. <code>run_model.py</code> takes 1998 when <code>--year</code> is left out.</p><p class="by"><span class="badge warn">yours</span> <code>--year 1982</code> for the folders of the shipped config: <a href="running-the-model.html#set-year"><code>--year</code></a>.</p></li>
+</ul>
+<p><strong>Past 31 December a run sees the same weather again.</strong> Backbone circulates the data inside a run's window, 365 days in the shipped config: once a solve's look-ahead passes the window's last hour, it goes on from the first. A run of <code>--year 1982</code> so looks from December into the same weather scenario's January, as TYNDP's own run sees a year, its storages ending where they started; it never reads the label 1983.</p>
+<p><strong>The water is the same projected year's.</strong> PECD 4.2 has the hydro inflow of each climate model's projected years too. <code>hydro_inflow_PECD42</code> reads its spec's <code>weather_scenario</code> as a climate model and year, CMR5's 2027 for <code>WS003</code>, and writes it under every label in the same way: <a href="hydro-pecd42.html#history-and-weather-scenarios">Hydro, history or a weather scenario</a>. Wind, sun, demand and water are one weather when every spec names the same code (<a href="#in-the-config">in the config</a>).</p>
+<details class="fold" id="dates-under-a-label" data-cited="docs/elec-demand-timeseries.html"><summary>Dates, weekdays and leap years under a label</summary>
+<ul>
+<li><strong>Hour 1 of the block is <code>t000001</code> under every label</strong>, on whatever date and weekday the label's calendar gives it. These two processors read no date; one whose data follows the weekday is told TYNDP's, whose hours start on a Monday: <a href="ev-fleets.html#set-first-weekday"><code>first_weekday</code></a>.</li>
+<li><strong>A label in a leap year holds the block and its last day again</strong>, 8784 hours, as the other demand profiles do. A 365-day window from 1 January ends on 30 December in a leap year, so it holds the block exactly; a window that starts later in the year, or runs longer than a year, holds the repeated day. 1982 and 1983 are not leap years.</li>
+</ul>
+</details>
+</section>
+
+<section id="beside-tyndp" data-cited="docs/tyndp2026-scenario.html"><h2>Setting a run beside TYNDP's results</h2>
+<p>TYNDP 2026's yearly figures for a target year are the weighted mean of its three runs, and no one weather has those hours; its results also give each run on its own. So there are two fair comparisons.</p>
+<div class="pair choice">
+<div class="hi"><span class="fk">One build</span><strong>Beside TYNDP's run of the same weather scenario</strong>
+<p>A build on <code>WS003</code> against TYNDP's results for <code>WS003</code>.</p>
+<ul><li>The two differ by the model and the data, not by the weather.</li><li>The build's demand line names the weather scenario it read (<a href="#what-a-build-says">what a build says</a>).</li></ul></div>
+<div><span class="fk">Three builds</span><strong>Beside TYNDP's weighted figure</strong>
+<p>One build on each weather scenario of the year, their results weighted by the weights of <a href="#which-weather">the table</a>.</p>
+<div class="cmd"><code>output_folder_prefix = input-WS029</code></div>
+<ul><li>Each build needs a prefix of its own: the trap below.</li></ul></div>
+</div>
+<p>A single run set beside the weighted figure differs by its weather as well: its demand alone by −1.4 to +1.0 % of the year over the 30 zones, and a zone's by up to 5.6 %, measured on the shipped files.</p>
+<div class="callout trap"><p><strong>Two weather scenarios of one year share a folder unless their prefixes differ.</strong> A build's folder is named from <code>output_folder_prefix</code> (global, in the config), the scenario, the year and the build, never from the weather scenario. The shipped config rebuilt on <code>WS029</code> rewrites <code>input_tyndp2026_NationalTrends2026_2030</code> in place, under a name that says nothing of its weather.</p></div>
+</section>
+
+<p class="group-h" data-toc="Building it"><b>Building it</b> · the files, what the processors write, the specs</p>
+
+<section id="getting-the-files" data-cited="docs/tyndp2026-scenario.html"><h2>The files, and where they come from</h2>
+<p>Five CSV files in <code>src_files/timeseries/</code>, 94 MB together, each with the twelve blocks. They are not in git, and a build of the shipped config cannot run without them.</p>
+<ul class="tree">
+<li><code>src_files/timeseries/</code>
+<ul>
+<li><code>TYNDP2026-onshore-fleet/capacity_factors.csv</code><span class="c">onshore wind, flow <code>onshore</code>, 30 zones</span></li>
+<li><code>TYNDP2026-offshore-fleet/capacity_factors.csv</code><span class="c">offshore wind, flow <code>offshore</code>, 25 zones</span></li>
+<li><code>TYNDP2026-PV-fleet/capacity_factors.csv</code><span class="c">solar, flow <code>PV</code>, 30 zones</span></li>
+<li><code>TYNDP2026-CSP-noStorage/capacity_factors.csv</code><span class="c">solar thermal power without storage, flow <code>CSP</code>, 4 zones</span></li>
+<li><code>elec_demand_TYNDP2026.csv</code><span class="c">electricity demand in MW, 30 zones</span></li>
+</ul></li>
+</ul>
+<p>A row is one hour of one block: <code>target_year</code>, <code>weather_scenario</code>, <code>hour</code> from 1 to 8760, then a column a zone, named as in <code>country_codes</code> in either case, holding a capacity factor from 0 to 1 or demand in MW. The processors know nothing of TYNDP beyond these columns, so a file of this shape from another source, cut to the model's zones, is a folder and a spec.</p>
+<p><strong>Two scripts write them from ENTSO-E and ENTSOG's TYNDP 2026 package</strong>: <code>extract_weather.py</code> the capacity factors, <code>extract_demand_profiles.py</code> the demand. Both are in <code>TYNDP2026-scenario/</code>, the scenario's working folder, which is not in the repository; the shipped config's header says the series are to be published with them. README's <a href="../README.md#downloading-required-time-series-files">Downloading required time series files</a> and the scenario page's <a href="tyndp2026-scenario.html#building-and-running">Building and running</a> list what a build needs.</p>
+</section>
+
+<section id="what-the-processors-do"><h2>What the processors write</h2>
+<ol class="flow many">
+<li><span class="fk">The file</span><b>One block</b><p>The rows of the scenario year and of the spec's <code>weather_scenario</code>.</p><code class="out">target_year, weather_scenario</code></li>
+<li><span class="fk">A check</span><b>Hours 1 to 8760</b><p>Once each, or the spec builds nothing and the build says why.</p></li>
+<li><span class="fk">Every label</span><b>The same hours</b><p>Once for every climate year of <code>climate_data</code>; a leap year takes the last day twice.</p></li>
+<li class="hi"><span class="fk">Its nodes</span><b>As it is</b><p>A capacity factor to each node with a unit of the flow; demand to the zone's demand nodes.</p></li>
+<li><span class="fk">ProcessorRunner</span><a class="ft" href="timeseries.html#what-the-runner-checks-before-it-writes">One GDX a label</a><p>Rounded, small values cut, the hours checked.</p><code class="out">ts_cf_PV_1982.gdx</code></li>
+</ol>
+<p>The files are in the model's zones already, so neither spec takes <code>zone_folding</code>.</p>
+
+<section id="wind-and-solar" data-cited="docs/tyndp2026-scenario.html"><h3>Wind and solar</h3>
+<p><code>VRE_TYNDP2026</code> writes a zone's capacity factor, the share of its installed power the weather lets a unit make in each hour, as <code>ts_cf</code> on the spec's flow: four specs, one a technology, each reading its own folder. What a zone's series is made of:</p>
+<ul>
+<li><strong>Only a node with a unit of the flow gets a series.</strong> <code>unitdata</code> says which <code>&lt;zone&gt;_elec</code> nodes have one, after the build has applied its scenario, year and countries. A zone without one gets nothing and is not mentioned.</li>
+<li><strong>"Fleet" is the fleet TYNDP's data assumes</strong>, zone by zone and year by year. TYNDP does not say which turbines or panels a zone's series stands for, and it is not the same in every zone.</li>
+<li><strong>A zone made of several TYNDP nodes</strong> takes the mean of their series, weighted by each node's capacity in the target year; offshore hubs count with their home zone. A node with capacity and no series is left out of the mean.</li>
+<li><strong>Solar is the mean of TYNDP's rooftop and utility series</strong>, weighted by the node's rooftop capacity and the rest of its solar, because the model has one solar unit a zone. A node with only one of the two uses that one.</li>
+<li><strong>Where the package has no series, a neighbour's stands in.</strong> For solar, Norway's three southern zones take SE03's, <code>NOM1</code> SE02's and <code>NON1</code> SE01's, and Estonia takes Latvia's; Portugal's solar thermal power takes Spain's.</li>
+</ul>
+</section>
+
+<section id="demand" data-cited="docs/elec-demand-timeseries.html"><h3>Demand</h3>
+<p><code>elec_demand_TYNDP2026</code> writes each zone's hourly electricity demand as TYNDP's run had it in the weather scenario, cold spells and all, as negative <code>ts_influx</code> on the grid <code>elec</code>.</p>
+<ul>
+<li><strong>It is what TYNDP's yearly demand of a zone is made of</strong>: native demand on the market zone and on its household zone, the market zone's fixed demand, and the electricity of hybrid heat pumps. Vehicles' net charging is in it only where they have no demand node of their own, as in the United Kingdom, Latvia and Norway's five zones in the shipped workbook; elsewhere they are another series: <a href="ev-fleets.html">Electric vehicle fleets</a>, the default, or <a href="ev-charging-timeseries.html">EV charging</a>.</li>
+<li><strong>It is written as it is, not scaled.</strong> The workbook's yearly demand, <code>demanddata</code>'s <code>TWh/year</code>, is the three weather scenarios of the target year weighted as TYNDP weights them, to 0.0001 TWh in every zone of the shipped files. One weather scenario's year lies above or below it by what its weather does (<a href="#beside-tyndp">by how much</a>), and is written so: it is the year TYNDP's run had in that weather.</li>
+<li><strong>The demand table says which nodes there are.</strong> The rows of <code>demanddata</code> for the spec's <code>demand_grid</code> are the nodes; a zone with several shares its demand by their <code>twh/year</code>. Every zone of the shipped workbook has one.</li>
+</ul>
+</section>
+</section>
+
+<section id="in-the-config" data-cited="docs/vre-timeseries.html docs/identified-gaps.html"><h2>In the config</h2>
+<p>Five entries of <code>timeseries_specs</code> in <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a>, whose comment block above <code>timeseries_specs</code> says what each key does. Two of them, as written there:</p>
+<pre><code>'electricity demand': {
+    'processor_name': 'elec_demand_TYNDP2026',
+    'bb_parameter': 'ts_influx',
+    'bb_parameter_dimensions': ['grid', 'node', 'f', 't'],
+    'demand_grid': 'elec',
+    'gdx_name_suffix': 'elec',
+    'weather_scenario': 'WS003',
+    },
+'PV': {
+    'processor_name': 'VRE_TYNDP2026',
+    'bb_parameter': 'ts_cf',
+    'bb_parameter_dimensions': ['flow', 'node', 'f', 't'],
+    'custom_column_value': {'flow': 'PV'},
+    'gdx_name_suffix': 'PV',
+    'rounding_precision': 5,
+    'cutoff_below': 0.01,
+    'input_sub_folder': 'TYNDP2026-PV-fleet/',
+    'attached_grid': 'elec',
+    'weather_scenario': 'WS003',
+    },</code></pre>
+<p><code>solar_thermal_power</code>, <code>wind_onshore</code> and <code>wind_offshore</code> differ from <code>PV</code> in their flow, folder and <code>gdx_name_suffix</code> only. Two settings are a choice, and they go together:</p>
+<div class="settings">
+<div class="setting" id="set-scenario-years"><div class="sk"><code class="sn">scenario_years</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p>The target year whose blocks are read. A code belongs to one target year, so with these specs a config builds one, and another year needs its own code in every spec: the config's header names each year's default, 2035 <code>WS037</code>, 2040 <code>WS077</code>, 2050 <code>WS092</code>. A code of another year builds nothing, and the build warns.</p>
+<p class="sd">NationalTrends2026: <code>[2030]</code></p></div>
+<div class="setting" id="set-weather-scenario"><div class="sk"><code class="sn">weather_scenario</code><span class="scope item">per spec</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
+<p>Which block a spec reads: one code of the scenario year (<a href="#which-weather">the twelve</a>).</p>
+<p class="sd">Default none: the file's first code of the year by name, with a warning when it holds several. That is <code>WS003</code> for 2030 but <code>WS032</code> for 2035, not the year's largest weight, and the hydro inflow without one reads history. NationalTrends2026: <code>'WS003'</code></p></div>
+</div>
+<ul class="rules">
+<li><strong>Name one weather scenario in every spec</strong><p>The four capacity factor specs, the demand spec, and the hydro inflow's and EV charging's: <code>'weather_scenario': 'WS003'</code> in all seven of the shipped config.</p><p class="if"><b>If not</b> a run's wind is of one weather and its demand or water of another, and no line says so.</p><p class="by"><span class="badge warn">yours</span> nothing compares the specs.</p></li>
+</ul>
+</section>
+
+<p class="group-h" data-toc="Limits and checks"><b>Limits and checks</b> · what it leaves out, what a build says, what a zero means</p>
+
+<section id="what-this-does-not-model" data-cited="docs/tyndp2026-scenario.html"><h2>What this does not model</h2>
+<ul>
+<li><strong>No forecast branches.</strong> The windows of such a build are one weather scenario written again, so they have no spread to make branches from. TYNDP 2026 runs on perfect foresight, and the shipped config has <code>energy_quantiles = {}</code> (<a href="timeseries.html#forecast-branches">forecast branches</a>).</li>
+<li><strong>No weather beyond TYNDP's three a year</strong> (<a href="#which-weather">the twelve in the files</a>). Other weather years are another source's: <a href="vre-timeseries.html">Wind and solar</a> reads PECD 4.2's history.</li>
+<li><strong>No choice of technology.</strong> The series are the fleets TYNDP's data assumes. A turbine or panel type is chosen with the folders of <a href="vre-timeseries.html">Wind and solar</a>.</li>
+<li><strong>No solar by kind.</strong> Rooftop and utility solar are one series a zone.</li>
+<li><strong>No storage in solar thermal plants.</strong> They run on the series of a plant without storage.</li>
+</ul>
+</section>
+
+<section id="what-a-build-says"><h2>What a build says</h2>
+<p>The lines follow <a href="timeseries.html#what-a-build-says">the rule for what a build says</a>, and most name their cause and what to change. These need more than their own words.</p>
+<div class="says">
+<div class="msg" data-level="info"><span class="lvl">info</span><code>Capacity factors of 2030, weather scenario WS003.</code><p>A healthy build: each capacity factor spec names the block it read, then <code>Capacity factors built for 29 of 29 country code(s).</code> The count is of the zones with a unit of the flow, not of the file's columns: in the shipped build 29 for <code>PV</code>, 30 for onshore wind, 16 for offshore wind and 3 for solar thermal power.</p></div>
+<div class="msg" data-level="info"><span class="lvl">info</span><code>elec demand built for 30 node(s): 3344.7 TWh in weather scenario WS003 of 2030, where the demand table has 3340.2 TWh for a normal year.</code><p>The shipped build. The two totals differ by the weather, not by a fault: the table's is the three weather scenarios weighted (<a href="#demand">Demand</a>).</p></div>
+<div class="msg" data-level="warn"><span class="lvl">warn</span><code>'&lt;file&gt;' holds 3 weather scenarios for 2030 and the spec names none. Using WS003; set weather_scenario in the spec to choose.</code><p><strong>Asks:</strong> name the code, the same in every spec. The first by name is not the year's default from 2035 on (<a href="#set-weather-scenario"><code>weather_scenario</code></a>).</p></div>
+<div class="msg" data-level="warn"><span class="lvl">warn</span><code>The capacity factor file '&lt;folder&gt;/capacity_factors.csv' is not there. No 'PV' capacity factors will be built, so units on those nodes cannot generate. TYNDP2026-scenario/extract_weather.py writes it.</code><p>The demand's names <code>elec_demand_TYNDP2026.csv</code> and <code>extract_demand_profiles.py</code>. Neither script is in the repository. <strong>Asks:</strong> the file in place (<a href="#getting-the-files">the files</a>).</p></div>
+<div class="msg" data-level="warn"><span class="lvl">warn</span><code>No 'offshore' capacity factors for 3 code(s) -- &lt;zone&gt;: its column holds no values for 2030; &lt;zone&gt;, &lt;zone&gt;: the file has no column for it. Units on those nodes cannot generate.</code><p>The workbook has a unit of the flow where the file has no series. <strong>Asks:</strong> a decision, zone by zone: a unit the scenario does not mean to have, or a file that lacks the zone's series.</p></div>
+</div>
+<p>Two mistakes say nothing: specs that name different weather scenarios (<a href="#in-the-config">one weather in every spec</a>), and a run of a label the build did not write (<a href="#water-of-the-same-year">the label</a>).</p>
+</section>
+
+<section id="zeros"><h2>What a zero means here</h2>
+<p>Every zero is written as an absent value, as for any source (<a href="timeseries.html#why-zero-is-the-hard-case">why zero is the hard case</a>). Here:</p>
+<dl class="glance">
+<div><dt>A capacity factor of zero, or an empty cell</dt><dd>The flow's units make nothing that hour: solar at night, wind in a calm, or no data.</dd></div>
+<div><dt>A capacity factor below 0.01</dt><dd>Written as zero by the shipped specs' <code>cutoff_below</code> (per spec, in <code>timeseries_specs</code>), which keeps tiny numbers out of the solve: <a href="timeseries.html#set-cutoff-below">Time series</a>.</dd></div>
+<div><dt>A zone's column with no capacity factor above zero</dt><dd>No series for the zone, and the build warns.</dd></div>
+<div><dt>An hour of zero demand</dt><dd>No demand that hour, written as it is. The shipped file has none.</dd></div>
+<div><dt>An empty cell in a zone's demand</dt><dd>The zone gets no demand at all, and the build warns.</dd></div>
+</dl>
+</section>
+
+<section id="where-it-is-defined"><h2>Where it is defined</h2>
+<dl class="glance files">
+<div><dt><a class="ref" href="../src/timeseries/processors/VRE_TYNDP2026.py"><code>src/timeseries/processors/VRE_TYNDP2026.py</code></a></dt><dd>the capacity factors: which zones need a series, <code>_needed_codes</code>; a zone's column to its node, the count and the warning of zones not built, <code>process</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/processors/elec_demand_TYNDP2026.py"><code>src/timeseries/processors/elec_demand_TYNDP2026.py</code></a></dt><dd>the demand: a zone's column shared among its nodes, and why a node is not built, <code>build_zone</code>; the healthy line, <code>report_built</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/processors/base_TYNDP2026.py"><code>src/timeseries/processors/base_TYNDP2026.py</code></a></dt><dd>what the family shares, <code>EV_charging_TYNDP2026</code> included. Picking the block, the default weather scenario, and every refusal of the file with its wording: <code>WeatherScenarioProcessor.read_profiles</code>, <code>INDEX_COLUMNS</code>, <code>STANDARD_YEAR_HOURS</code>; the same hours under every label, and the leap day: <code>year_values</code>, <code>over_climate_years</code>; the walk over the demand table and its warnings: <code>WeatherScenarioDemand.process</code>, <code>demand_rows_by_country</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/timeseries_helpers.py"><code>src/timeseries/timeseries_helpers.py</code></a></dt><dd><code>nodes_needing_flow</code>: which nodes have a unit of a flow; <code>find_time_axis_defects</code>: the hours checked before anything is written</dd></div>
+<div><dt><a class="ref" href="../src/timeseries/timeseries_processor.py"><code>src/timeseries/timeseries_processor.py</code></a></dt><dd><code>ProcessorRunner</code>: rounds to <code>rounding_precision</code>, applies <code>cutoff_below</code>, writes one GDX a climate window</dd></div>
+<div><dt><a class="ref" href="../src/infrastructure/config_reader.py"><code>src/infrastructure/config_reader.py</code></a></dt><dd><code>_parse_climate_data</code>: climate years from 1982 to 2016</dd></div>
+<div><dt><a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a></dt><dd>the five specs; the comment block above <code>timeseries_specs</code>, what each key of a spec does; each scenario year's weather scenario, in its header</dd></div>
+<div><dt><a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>src_files/data_files/TYNDP-2026_National_Trends.xlsx</code></a></dt><dd>the units of each flow, in <code>unitdata</code>; the yearly demand, in <code>demanddata</code></dd></div>
+<div><dt><code>src_files/timeseries/TYNDP2026-*/capacity_factors.csv</code>, <code>src_files/timeseries/elec_demand_TYNDP2026.csv</code></dt><dd>the five files <span class="badge warn">not in git yet</span></dd></div>
+<div><dt><code>TYNDP2026-scenario/extract_weather.py</code>, <code>extract_demand_profiles.py</code></dt><dd>write the files from the TYNDP 2026 package; the folder is not in the repository</dd></div>
+<div><dt><a class="ref" href="../tests/unit/timeseries/processors/test_vre_tyndp2026.py"><code>tests/unit/timeseries/processors/test_vre_tyndp2026.py</code></a>, <a class="ref" href="../tests/unit/timeseries/processors/test_elec_demand_tyndp2026.py"><code>test_elec_demand_tyndp2026.py</code></a></dt><dd>what the tests pin</dd></div>
+</dl>
+</section>
+
+<footer class="foot" id="see-also">
+<p>See also <a href="tyndp2026-scenario.html">the TYNDP 2026 scenario</a>, which weather its builds use and what differs from TYNDP; <a href="hydro-pecd42.html#history-and-weather-scenarios">Hydro</a>, the water of the same weather scenario; <a href="ev-charging-timeseries.html">EV charging</a>, the third series of a weather scenario; <a href="vre-timeseries.html">Wind and solar</a>, on PECD 4.2's history; and <a href="timeseries.html">Time series</a>, the part every source shares.</p>
+<p>Data: TYNDP 2026 Scenarios, ENTSO-E and ENTSOG, CC BY 4.0; the changes made to it are in <a class="ref" href="../ATTRIBUTION.md"><code>ATTRIBUTION.md</code></a>.</p>
+</footer>
+</main></div>
+</body></html>
