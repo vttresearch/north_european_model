@@ -56,8 +56,13 @@ class WeatherScenarioProcessor(BaseProcessor):
         The file's `target_year` to read.
     weather_scenario : str, optional
         The file's `weather_scenario` to read, e.g. `WS003`. Needed when the file
-        holds several for the scenario year.
+        holds several for the scenario year. `history` reads instead one block
+        a climate year, labelled `CY<year>` and holding that calendar year's
+        own hours, 8784 in a leap year.
     """
+
+    #: The `weather_scenario` that reads a block a climate year.
+    HISTORY = 'history'
 
     #: The file read from `input_folder`. A subclass also lists it in
     #: `reads_input_files`, which is what the cache reads.
@@ -136,6 +141,9 @@ class WeatherScenarioProcessor(BaseProcessor):
             )
             return None
 
+        if self.history:
+            return self._read_history(df, nothing)
+
         scenarios = sorted(df['weather_scenario'].astype(str).unique())
         wanted = self.weather_scenario
         if wanted is None:
@@ -175,6 +183,38 @@ class WeatherScenarioProcessor(BaseProcessor):
             )
         return df.reset_index(drop=True)
 
+    @property
+    def history(self) -> bool:
+        return str(self.weather_scenario or '').strip().lower() == self.HISTORY
+
+    def _read_history(self, df: pd.DataFrame, nothing: str):
+        """The blocks `CY<year>` of the config's climate years, one after another, or
+        None having said which years the file lacks or holds wrongly."""
+        labels = df['weather_scenario'].astype(str)
+        blocks, faults = [], []
+        for year in self.climate_years:
+            block = df[labels == f"CY{year}"].sort_values('hour')
+            hours = 8784 if calendar.isleap(year) else 8760
+            if len(block) != hours or not (block['hour'].to_numpy() == np.arange(1, hours + 1)).all():
+                faults.append(year)
+                continue
+            blocks.append(block)
+        if faults:
+            self.logger.log_status(
+                f"'{self.input_file}' does not hold the hours of climate year(s) "
+                f"{summarise([str(y) for y in faults])} once each, as blocks CY<year> of "
+                f"{self.scenario_year}. {nothing}",
+                level="error",
+            )
+            return None
+        self.used_scenario = self.HISTORY
+        if self.READ_NOTE:
+            self.logger.log_status(
+                f"{self.READ_NOTE} of {self.scenario_year}, a block a climate year.",
+                level="info",
+            )
+        return pd.concat(blocks).reset_index(drop=True)
+
     def zone_columns(self, profiles: pd.DataFrame) -> dict:
         """Upper-cased zone code -> the file's column for it."""
         return {
@@ -204,7 +244,10 @@ class WeatherScenarioProcessor(BaseProcessor):
         return standard_year
 
     def over_climate_years(self, standard_year: np.ndarray) -> np.ndarray:
-        """The scenario's year once for every climate year of the config."""
+        """The scenario's year once for every climate year of the config. History
+        is already a block a climate year, and is returned as it is."""
+        if self.history:
+            return np.asarray(standard_year)
         return np.concatenate([self.year_values(standard_year, year)
                                for year in self.climate_years])
 

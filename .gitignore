@@ -31,6 +31,14 @@
 /entsoeAPI/API-key/*
 !/entsoeAPI/API-key/README.md
 
+# FMI's open data needs no key; the same allowlist keeps its downloads, caches and saved
+# documentation out of git.
+!/FMI-API/
+/FMI-API/*
+!/FMI-API/*.py
+!/FMI-API/README.md
+!/FMI-API/requirements.txt
+
 # Documentation pages are shared. Name a page here to keep it local instead --
 # a draft, or something that has not earned a link from README.md yet.
 /docs/Migration guide.md

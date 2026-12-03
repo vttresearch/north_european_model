@@ -647,16 +647,6 @@
 </dl>
 </article>
 
-<article class="lk-item gap" id="climate-years-stop-at-2016" data-tags="ts run" data-k="climate_data weather years 1982 2016 PECD history config reader for now">
-<h4>Climate years stop at 2016, "for now"&nbsp;<span class="lv" data-level="error">error</span></h4>
-<dl>
-<div><dt>Today</dt><dd>The config reader refuses <code>climate_data</code> outside 1982 to 2016 "for now". PECD 4.2's history runs from 1980 to 2025, <code>Temperature.csv</code> from 1980 to 2019.</dd></div>
-<div><dt>Code</dt><dd><a class="ref" href="../src/infrastructure/config_reader.py#L37"><code>config_reader.py:37</code></a></dd></div>
-<div><dt>Would take</dt><dd>A wider range, held to what every source a config reads covers.</dd></div>
-<div><dt>Page</dt><dd><a href="timeseries.html#climate-years-and-the-window">Climate years and the window</a></dd></div>
-</dl>
-</article>
-
 <article class="lk-item gap" id="a-processor-could-declare-the-columns-it-reads" data-tags="sd ts" data-k="DERIVATION_INPUTS reads_source_columns lp/mip twh/year constant_share declaration">
 <h4>Three source columns are declared by hand, in two places&nbsp;<span class="lv" data-level="none">—</span></h4>
 <dl>
@@ -872,13 +862,13 @@
 </dl>
 </article>
 
-<article class="lk-item gap" id="temperature-csv-source" data-tags="ts wb" data-k="Temperature.csv source licence provenance attribution heat hydrogen industry Norway NVE ENTSO-E">
-<h4>Where <code>Temperature.csv</code> and the other heat, hydrogen and industry data come from is not recorded&nbsp;<span class="lv" data-level="none">—</span></h4>
+<article class="lk-item gap" id="temperature-csv-source" data-tags="ts wb" data-k="source licence provenance attribution district heating hydrogen industry hydro Norway NVE ENTSO-E">
+<h4>Where the district heating, hydrogen and industry data come from is not recorded&nbsp;<span class="lv" data-level="none">—</span></h4>
 <dl>
-<div><dt>Today</dt><dd><code>Temperature.csv</code> is in git. <code>ATTRIBUTION.md</code> marks as not yet documented the sources of the hydro, district heating, hydrogen and industry data, and the terms of Norway's two hydro fleet sources.</dd></div>
+<div><dt>Today</dt><dd><code>ATTRIBUTION.md</code> marks as not yet documented the sources of the hydro, district heating, hydrogen and industry data in git, and the terms of Norway's two hydro fleet sources.</dd></div>
 <div><dt>Code</dt><dd><a class="ref" href="../ATTRIBUTION.md"><code>ATTRIBUTION.md</code></a>, "Hydro, district heating, hydrogen and industry timeseries"; <a class="ref" href="../.gitignore#L53"><code>.gitignore:53</code></a></dd></div>
 <div><dt>Would take</dt><dd>Each source and its terms recorded.</dd></div>
-<div><dt>Page</dt><dd><a href="dh-demand-timeseries.html#which-countries-can-be-built">District heating: which countries</a></dd></div>
+<div><dt>Page</dt><dd><a href="dh-demand-timeseries.html#the-rows-in-git">District heating: the rows in git</a></dd></div>
 </dl>
 </article>
 

@@ -8,6 +8,17 @@ from pathlib import Path
 from typing import Dict, Any, List, Tuple
 
 
+#: The climate years a config may name: the history PECD 4.2 serves for every
+#: series a build reads, wind, solar, hydro inflow and temperature alike.
+FIRST_CLIMATE_YEAR = 1980
+LAST_CLIMATE_YEAR = 2025
+
+#: Days from 1 January of the first climate year to 31 December of the last:
+#: 34 regular years and 12 leap years.
+MAX_TIMESERIES_DAYS = (datetime(LAST_CLIMATE_YEAR, 12, 31)
+                       - datetime(FIRST_CLIMATE_YEAR, 1, 1)).days + 1
+
+
 def _parse_climate_data(value: str) -> Tuple[int, int]:
     """
     Parse the climate_data config value into (start_year, end_year).
@@ -34,9 +45,10 @@ def _parse_climate_data(value: str) -> Tuple[int, int]:
     else:
         start_year = end_year = int(value)
 
-    if not (1982 <= start_year <= 2016 and 1982 <= end_year <= 2016):
+    first, last = FIRST_CLIMATE_YEAR, LAST_CLIMATE_YEAR
+    if not (first <= start_year <= last and first <= end_year <= last):
         raise ValueError(
-            f"Climate years must, for now, be between 1982 and 2016; got '{value}'."
+            f"Climate years must be between {first} and {last}; got '{value}'."
         )
     if start_year > end_year:
         raise ValueError(
@@ -705,11 +717,10 @@ def load_config(config_file: Path) -> Dict[str, Any]:
             f"bb_timeseries_length must be a positive integer or simple "
             f"arithmetic expression (e.g. 365*5); got '{bb_ts_length_raw}'."
         )
-    if not (1 <= bb_timeseries_length <= 365*35+9):
+    if not (1 <= bb_timeseries_length <= MAX_TIMESERIES_DAYS):
         raise ValueError(
-            f"bb_timeseries_length must be between 1 and 365*35+9 = 12784 "
-            f"(1982-2016 has 26 regular years, 9 leap years); "
-            f"got {bb_timeseries_length}."
+            f"bb_timeseries_length must be between 1 and {MAX_TIMESERIES_DAYS}, the days "
+            f"from {FIRST_CLIMATE_YEAR} to {LAST_CLIMATE_YEAR}; got {bb_timeseries_length}."
         )
 
     # Parse optional bb_horizon_weeks (default: 52). Whole weeks, because the last

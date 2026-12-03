@@ -50,6 +50,7 @@ class TestParseClimateData:
             ("2014", (2014, 2014)),
             ("2014-2016", (2014, 2016)),
             (" 1982-2016 ", (1982, 2016)),
+            ("1980-2025", (1980, 2025)),
             ("1982", (1982, 1982)),
             ("2016", (2016, 2016)),
         ],
@@ -64,8 +65,8 @@ class TestParseClimateData:
             ("2014-", "Invalid climate_data format"),
             ("2014/2016", "Invalid climate_data format"),
             ("", "Invalid climate_data format"),
-            ("1981-2016", "between 1982 and 2016"),
-            ("2014-2017", "between 1982 and 2016"),
+            ("1979-2016", "between 1980 and 2025"),
+            ("2014-2026", "between 1980 and 2025"),
             ("2016-2014", "must not be later than"),
         ],
     )

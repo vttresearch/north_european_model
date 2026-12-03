@@ -121,7 +121,7 @@ class BaseProcessor(ABC):
 
     reads_input_files : tuple of str
         Which files under this processor's `input_folder` it opens, as glob
-        patterns -- `('Temperature.csv',)`, or `('*.csv',)` for a whole folder.
+        patterns -- `('temperature_PECD42.csv',)`, or `('*.csv',)` for a whole folder.
         Their size and modification time go into the cache record, which is the
         only way a replaced download can be noticed: nothing else in the build
         looks at these files.

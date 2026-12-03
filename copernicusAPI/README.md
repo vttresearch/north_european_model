@@ -111,6 +111,19 @@ The names follow `<PECD version>-<main technology>-<sub technology>`.
 - **A config points at a folder** with `input_sub_folder` in its `timeseries_specs`;
   `docs/vre-timeseries.html` has the rest.
 
+## The temperature file
+
+District heating reads `src_files/timeseries/temperature_PECD42.csv`: each bidding zone's
+population-weighted temperature, and six Finnish cities'. `temperature-file.py` joins the
+download into it; its docstring holds the two fetch commands, run one after the other. They
+are not in `fetch-model-weather.py` because the zones' temperature comes in two file versions,
+`fv2` up to 2021 and `fv1` from 2022, and a 1980 start needs the last day of 1979. PECD's own
+city points are 54 cities of North Africa and the Middle East, so the cities' daily means come
+from FMI, through `FMI-API/fetch_city_daily_temps.py`, run before this script.
+
+    python -I temperature-file.py --check      what the two folders hold, nothing written
+    python -I temperature-file.py              write the file, 1980-2025
+
 ## A request of your own
 
     python -I query-pecd.py <kind> <technologies> <spatial> <years> <out_dir>
@@ -124,6 +137,8 @@ It appends a row to `pecd_fetch_log.csv` in the folder that holds `<out_dir>`.
 - **Hydro has no technology**: write `-`. `hydro_inflow` is the four inflow series and
   `hydro_generation` the three generation series; one series alone goes by its key in
   `cds.VARIABLES`.
+- **`--version` asks for a file version other than `fv1`.** The form decides which years
+  a version holds; the client's check before sending says when a year is not in it.
 - **`--model` fetches a climate model's projection instead of history**, under
   `--scenario`, `ssp2_4_5` unless given. `CMR5`, `ECE3` and `MEHR` are the three models
   of TYNDP 2026's weather scenarios; its `WS003` of 2030 is `SSP245_CMR5_2027`.

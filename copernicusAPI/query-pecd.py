@@ -1,6 +1,6 @@
 """Fetch one PECD 4.2 request into a folder: the historical stream (ERA5), or a climate model's projection.
 
-Usage: python -I query-pecd.py <kind> <technologies> <spatial> <years> <out_dir> [--model M --scenario S]
+Usage: python -I query-pecd.py <kind> <technologies> <spatial> <years> <out_dir> [--model M --scenario S] [--version V]
 
   kind          onshore, offshore, pv or csp; hydro_inflow (the four inflow series) or hydro_generation (the
                 three generation series); or keys of cds.VARIABLES or CDS variable names, comma separated
@@ -13,6 +13,8 @@ Usage: python -I query-pecd.py <kind> <technologies> <spatial> <years> <out_dir>
   --model       a climate model of the projection stream instead of history: CMR5, ECE3, MEHR as TYNDP 2026
                 names them, or the CDS's own name such as cmcc_cm2_sr5
   --scenario    its emission scenario, ssp2_4_5 unless given
+  --version     the file version, fv1 unless given. The form decides which years a version holds: zone
+                temperatures are fv2 up to 2021 and fv1 from 2022, so they take two requests
 
 Wind takes resource grade B, the only one the CDS offers for existing turbines; PV, solar thermal power and hydro
 have no energy scenario. One request may cost at most 300, and a year of one technology or hydro series costs 1.
@@ -45,7 +47,7 @@ def options_of(args):
     if len(args) % 2 or any(not a.startswith("--") for a in args[::2]):
         sys.exit(__doc__)
     options = {a[2:]: b for a, b in zip(args[::2], args[1::2])}
-    if set(options) - {"model", "scenario"} or ("scenario" in options and "model" not in options):
+    if set(options) - {"model", "scenario", "version"} or ("scenario" in options and "model" not in options):
         sys.exit(__doc__)
     return options
 
@@ -65,7 +67,7 @@ def main():
         stream = dict(temporal_period="future_projections", origin=cds.CLIMATE_MODELS.get(options["model"], options["model"]),
                       emission_scenario=options.get("scenario", "ssp2_4_5"))
     request = cds.pecd_request(kinds, None, spatial, years_of(years), energy_scenario="resource_grade_b" if wind else None,
-                               **stream)
+                               file_version=options.get("version", "fv1"), **stream)
     if technologies != "-":
         request["technology"] = technologies.split(",")
     print(f"submitting {kind} {technologies} {spatial} {years} {' '.join(sys.argv[6:])}".rstrip(), flush=True)

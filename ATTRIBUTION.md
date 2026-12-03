@@ -85,6 +85,25 @@ licence; ENTSO-E's terms apply.
 licence; the Copernicus terms apply.
 
 
+## Temperature: Copernicus PECD 4.2
+
+Copernicus Climate Change Service, *Pan-European Climate Database* (PECD) 4.2, historical
+stream (ERA5), DOI 10.24381/cds.f323c5ec. Licensed **CC BY 4.0**.
+
+`src_files/timeseries/temperature_PECD42.csv`, which district heating reads, is joined by
+`copernicusAPI/temperature-file.py` from each bidding zone's population-weighted temperature
+(SZON). Fetched by whoever runs a build, and not redistributed here. Changes made: the years
+are joined into one hourly file in degrees Celsius, rounded to 0.01 °C, and southern Norway's
+zone `NOS0` is written a second time under the key `NOS`.
+
+The same file's six Finnish city columns (`FI00_HKI` and others) take their daily mean from the
+Finnish Meteorological Institute's open data, daily mean temperature at one station a city,
+licensed **CC BY 4.0**, fetched by `FMI-API/fetch_city_daily_temps.py` and not redistributed
+here. Changes made: each day's mean is laid on the hourly shape of PECD's `FI00`, and a day a
+station lacks takes a second station of the city plus the two stations' mean difference in
+that month.
+
+
 ## The NationalTrends2026 scenario: TYNDP 2026 and PECD 4.2
 
 ### TYNDP 2026

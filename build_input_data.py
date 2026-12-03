@@ -545,9 +545,9 @@ def _warn_about_long_window(logger, config: dict) -> None:
     # must not be raised or removed on solve time alone.
     #
     # calculate_climatological_forecasts builds its branches from the spread
-    # across the climate windows themselves, and windows longer than a year overlap: in 1982-2016
-    # a window of N years leaves 36 - N of them. Twenty years leaves 16, and
-    # 365*35+9 leaves one -- every forecast branch is then the realized series
+    # across the climate windows themselves, and windows longer than a year overlap: in 1980-2025
+    # a window of N years leaves 47 - N of them. Twenty years leaves 27, and
+    # the whole 46 years leaves one -- every forecast branch is then the realized series
     # itself, perfect foresight labelled as a forecast, and nothing fails.
     #
     # Before lifting this warning, give long windows another source of

@@ -19,6 +19,15 @@ not build and why, and has a documentation page of its own.
 - electricity demand: every scenario year reads the 2030 profiles, because the
   2040 ones contain hours of negative demand. [docs/elec-demand-timeseries.html](docs/elec-demand-timeseries.html)
 - district heating: [docs/dh-demand-timeseries.html](docs/dh-demand-timeseries.html)
+- district heating reads PECD 4.2's population-weighted temperature per bidding zone,
+  `temperature_PECD42.csv`, and six Finnish cities' own from FMI's daily means. A node
+  takes its own key (`FI00_HKI`) where the file has one, then its zone code's first four,
+  three and two letters. `Temperature.csv` is no longer read.
+- `climate_data` takes 1980 to 2025, PECD 4.2's history; it stopped at 2016.
+- `elec_demand_TYNDP2026`: the mean year of the build's climate years carries the demand
+  table's `twh/year`, as EV charging does; it wrote the weather scenario's own energy.
+  `weather_scenario: 'history'` reads a block a climate year (`CY<year>`).
+  [docs/tyndp2026-weather-timeseries.html](docs/tyndp2026-weather-timeseries.html#demand)
 - wind and solar: [docs/vre-timeseries.html](docs/vre-timeseries.html)
 - `VRE_MAF2019` and `hydro_mingen_limits_MAF2019` removed. A config still naming
   either writes no timeseries for it; switch to `VRE_PECD`.
@@ -361,6 +370,8 @@ not build and why, and has a documentation page of its own.
   each other, read from source files before a build.
 - `copernicusAPI/query-pecd.py` fetches PECD 4.2 hydro inflow, and a climate model's
   projection with `--model`.
+- `copernicusAPI/query-pecd.py --version`, a file version other than `fv1`;
+  `copernicusAPI/temperature-file.py` joins the temperature downloads into one file.
 
 ### Running the model
 

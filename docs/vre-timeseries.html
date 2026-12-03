@@ -47,7 +47,7 @@
 <div><dt>Processor</dt><dd><code>VRE_PECD</code> <span class="badge param">ts_cf</span>, one spec a flow: <code>onshore</code>, <code>offshore</code>, <code>PV</code>, <code>CSP</code></dd></div>
 <div><dt>Reads</dt><dd>a folder of PECD CSV files, a file a year and a column a PECD zone; the <code>flow</code> and node columns of <code>unitdata</code></dd></div>
 <div><dt>Data in git</dt><dd>the workbook rows <span class="badge ok">in git</span><br>the PECD files <span class="badge warn">downloaded</span> <a href="#fetching">how</a></dd></div>
-<div><dt>Weather years</dt><dd>the download's: 1980 to 2025 in each folder. A build takes 1982 to 2016, the only climate years the config reader accepts</dd></div>
+<div><dt>Weather years</dt><dd>the download's: 1980 to 2025 in each folder, the climate years the config reader accepts</dd></div>
 <div><dt>Shipped config</dt><dd><span class="badge warn">not shipped</span> <code>config_NT2026.ini</code> takes TYNDP 2026's weather instead. <a href="#in-the-config">The spec to write</a></dd></div>
 <div><dt>A zero means</dt><dd>an hour without output, night or calm, written as it is; a zone with no values is not a zone. <a href="#zeros-and-holes">Zeros and holes</a></dd></div>
 </dl>
@@ -441,7 +441,7 @@
 <li><strong>No mix of technologies within a node</strong>, beyond the second folder: one capacity factor for each flow and node, so old and new turbines, rooftop and utility solar, share a profile.</li>
 <li><strong>No siting by the grid.</strong> The best zone wins on output alone, wherever the demand or the lines are.</li>
 <li><strong>No check across flows.</strong> Each folder is checked on its own; nothing says whether the folders of solar, onshore and offshore wind are of the same version.</li>
-<li><strong>No projected weather.</strong> Climate years are 1982 to 2016, history. TYNDP 2026's projected years are read by <a href="tyndp2026-weather-timeseries.html">TYNDP 2026 weather</a>.</li>
+<li><strong>No projected weather.</strong> Climate years are 1980 to 2025, history. TYNDP 2026's projected years are read by <a href="tyndp2026-weather-timeseries.html">TYNDP 2026 weather</a>.</li>
 <li><strong>No judgement of the values.</strong> Whether a capacity factor is plausible for a country is not asked here.</li>
 </ul>
 <p id="known-open-items">The open questions are on <a href="identified-gaps.html">Identified gaps</a>, first among them that <a href="identified-gaps.html#the-pecd-download-does-not-follow-the-scenario-year">the download a spec reads does not follow the scenario year</a>.</p>
@@ -477,7 +477,7 @@
 <div><dt><a class="ref" href="../src/timeseries/timeseries_helpers.py"><code>src/timeseries/timeseries_helpers.py</code></a></dt><dd>which nodes have a unit of a flow: <code>nodes_needing_flow</code>; zone folding: <code>read_zone_folding</code>, <code>fold_zone_series</code></dd></div>
 <div><dt><a class="ref" href="../src/timeseries/timeseries_processor.py"><code>src/timeseries/timeseries_processor.py</code></a></dt><dd><code>ProcessorRunner</code>: both folders joined to <code>src_files/timeseries/</code>, rounding, the cutoff, and the range check, <code>_warn_on_declaration_breaches</code></dd></div>
 <div><dt><a class="ref" href="../src/infrastructure/processor_input_record.py"><code>src/infrastructure/processor_input_record.py</code></a></dt><dd>the record of every file a spec reads that lets a replaced download rerun it: <code>file_manifest</code>, <code>files_still_match</code>; used by <code>_detect_processor_input_file_changes</code> in <code>cache_manager.py</code></dd></div>
-<div><dt><a class="ref" href="../src/infrastructure/config_reader.py"><code>src/infrastructure/config_reader.py</code></a></dt><dd>the keys' defaults, <code>_TIMESERIES_SPEC_DEFAULTS</code>; the check of <code>zone_folding</code>, <code>_validate_spec_zone_folding</code>; climate years from 1982 to 2016, <code>_parse_climate_data</code></dd></div>
+<div><dt><a class="ref" href="../src/infrastructure/config_reader.py"><code>src/infrastructure/config_reader.py</code></a></dt><dd>the keys' defaults, <code>_TIMESERIES_SPEC_DEFAULTS</code>; the check of <code>zone_folding</code>, <code>_validate_spec_zone_folding</code>; climate years from 1980 to 2025, <code>_parse_climate_data</code></dd></div>
 <div><dt><a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a></dt><dd>the comment block above <code>timeseries_specs</code>, which documents every key; it runs no spec of this processor</dd></div>
 <div><dt><code>src_files/timeseries/PECD42-*/</code></dt><dd>the downloaded files, used as they are <span class="badge warn">downloaded</span></dd></div>
 <div><dt><a class="ref" href="../copernicusAPI/fetch-model-weather.py"><code>copernicusAPI/fetch-model-weather.py</code></a>, <a class="ref" href="../copernicusAPI/query-pecd.py"><code>query-pecd.py</code></a>, <a class="ref" href="../copernicusAPI/cds.py"><code>cds.py</code></a></dt><dd>fetch the files; the folders fetched by default are listed in <code>fetch-model-weather.py</code>, the technology numbers in <code>cds.TECHNOLOGIES</code></dd></div>

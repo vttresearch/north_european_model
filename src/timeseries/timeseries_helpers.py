@@ -774,9 +774,9 @@ def calculate_climatological_forecasts(
     Weak spot: long windows
     -----------------------
     The windows are the samples, and they overlap once a window is longer than a
-    year: in 1982-2016 a window of N years leaves 36 - N of them. That is 31 for
-    five years and 16 for twenty. At 365*35+9 it is one, and every branch is the
-    realized year itself -- perfect foresight labelled as a forecast. The build
+    year: in 1980-2025 a window of N years leaves 47 - N of them. That is 42 for
+    five years and 27 for twenty. At all 46 years it is one, and every branch is
+    the realized year itself -- perfect foresight labelled as a forecast. The build
     warns about any window longer than five years
     (``build_input_data._warn_about_long_window``); a limit raised past that needs
     another source of statistics here first.

@@ -1,6 +1,8 @@
-"""Heat demand from one temperature series per country, and the zeros it must never ship.
+"""Heat demand from the temperature a node's key names, and the zeros it must never ship.
 
-Two things are worth pinning here, and neither had a test before.
+Three things are worth pinning here. The third is which temperature a node
+reads: its own key, then its country code's first four, three and two letters,
+and the first key that names a column decides.
 
 The first is what ``twh/year`` means. It is a weather-normalised *normal year*
 figure, so the built demand matches it as a multi-year mean while no single
@@ -64,7 +66,7 @@ def write_temperature(
     bad_timestamps=(),
     time_header="Time",
 ) -> Path:
-    """Write a synthetic Temperature.csv and return the folder.
+    """Write a synthetic temperature file and return the folder.
 
     ``drop_hours`` removes whole rows -- the defect the coverage check is for.
     ``blank_hours`` keeps the row and empties the value, which is the defect
@@ -89,7 +91,7 @@ def write_temperature(
     for hour, text in bad_timestamps:
         df.loc[df[time_header] == str(pd.Timestamp(hour)), time_header] = text
 
-    df.to_csv(folder / "Temperature.csv", index=False)
+    df.to_csv(folder / DH_demand_fromTemperature.TEMPERATURE_FILE, index=False)
     return folder
 
 
@@ -153,7 +155,7 @@ class TestProfileShape:
         folder = write_temperature(tmp_path, temps=7.0)
         processor, _ = make_processor(folder, demands(row("FI00", "FI00_dheat")))
         grid = processor._read_temperature_grid()
-        profile = processor.get_temperature_profile(["FI00"], grid)["FI00"]
+        profile = processor.get_temperature_profile(["FI"], grid)["FI"]
         assert profile.eq(DH_demand_fromTemperature.BALANCE_POINT_C - 7.0).all()
 
     def test_the_window_is_trailing_so_a_step_takes_a_day_to_work_through(self, tmp_path):
@@ -163,8 +165,8 @@ class TestProfileShape:
         folder = write_temperature(tmp_path, temps=temps)
         processor, _ = make_processor(folder, demands(row("FI00", "FI00_dheat")))
         profile = processor.get_temperature_profile(
-            ["FI00"], processor._read_temperature_grid()
-        )["FI00"]
+            ["FI"], processor._read_temperature_grid()
+        )["FI"]
 
         # One hour after the step only 1/24 of the window has changed.
         assert profile.loc[step - pd.Timedelta(1, unit="h")] == pytest.approx(17.0)
@@ -185,8 +187,8 @@ class TestProfileShape:
         folder = write_temperature(tmp_path, temps=temps)
         processor, _ = make_processor(folder, demands(row("FI00", "FI00_dheat")))
         profile = processor.get_temperature_profile(
-            ["FI00"], processor._read_temperature_grid()
-        )["FI00"]
+            ["FI"], processor._read_temperature_grid()
+        )["FI"]
         assert profile.iloc[0] == pytest.approx(17.0 - 20.0 / 24)
 
 
@@ -239,15 +241,14 @@ class TestNormalisation:
 class TestMissingTemperatureData:
     """Nothing in this class may raise. The rule is: build what you can, say the rest."""
 
-    def test_a_country_with_no_column_is_reported_and_the_others_still_build(self, clean_folder):
+    def test_a_node_with_no_key_in_the_file_is_reported_and_the_others_still_build(self, clean_folder):
         wide, logger = build(
             clean_folder,
             demands(row("FI00", "FI00_dheat"), row("UK00", "UK00_dheat")),
             countries=["FI00", "UK00"],
         )
-        # Written for the case that prompted the check: the temperature file
-        # named the column GB while the config asked for UK00.
-        logger.assert_logged("no 'UK' column", level="warn")
+        # The keys tried are named, so a reader sees which column to add.
+        logger.assert_logged("none of its keys (UK00, UK0, UK)", level="warn")
         logger.assert_logged("UK00_dheat", level="error")
         assert wide["UK00_dheat"].isna().all()
         assert wide["FI00_dheat"].notna().all()
@@ -422,13 +423,92 @@ class TestDemandRows:
         assert result.empty
 
 
+class TestTemperatureKeys:
+    """Which column a node reads. See "Which temperature a node reads" in
+    docs/dh-demand-timeseries.html."""
+
+    def test_the_keys_run_from_the_nodes_own_to_two_letters(self, clean_folder):
+        processor, _ = make_processor(clean_folder, demands(row("FI00", "FI00_dheat_HKI")))
+        assert processor.temperature_keys("FI00", "FI00_dheat_HKI") == [
+            "FI00_HKI", "FI00", "FI0", "FI"]
+        assert processor.temperature_keys("nos1", "NOS1_dheat") == ["NOS1", "NOS", "NO"]
+
+    def test_a_city_key_gives_its_node_a_shape_of_its_own(self, tmp_path):
+        index = pd.date_range(DEFAULT_FIRST, DEFAULT_LAST, freq="60min")
+        base = cold_and_mild(index)
+        folder = tmp_path
+        frame = pd.DataFrame({"Time": index.astype(str), "FI00": base, "FI00_OUL": base - 4.0})
+        frame.to_csv(folder / DH_demand_fromTemperature.TEMPERATURE_FILE, index=False)
+        wide, logger = build(
+            folder,
+            demands(row("FI00", "FI00_dheat_HKI"), row("FI00", "FI00_dheat_OUL")),
+        )
+        logger.assert_clean()
+        logger.assert_logged("1 on their own key, 1 on their zone's", level="info")
+        # Oulu, colder, has a deeper winter against the same yearly energy.
+        assert wide["FI00_dheat_OUL"].max() != pytest.approx(wide["FI00_dheat_HKI"].max())
+        ratio = wide["FI00_dheat_OUL"] / wide["FI00_dheat_HKI"]
+        assert ratio.round(6).nunique() > 1
+
+    def test_the_zone_key_comes_before_the_country_key(self, tmp_path):
+        index = pd.date_range(DEFAULT_FIRST, DEFAULT_LAST, freq="60min")
+        base = cold_and_mild(index)
+        frame = pd.DataFrame({"Time": index.astype(str), "SE": base, "SE01": base - 6.0})
+        frame.to_csv(tmp_path / DH_demand_fromTemperature.TEMPERATURE_FILE, index=False)
+        processor, _ = make_processor(
+            tmp_path, demands(row("SE01", "SE01_dheat"), row("SE03", "SE03_dheat")),
+            countries=["SE01", "SE03"],
+        )
+        processor.run_processor()
+        assert processor.node_keys["SE01_dheat"] == ("SE01", 4)
+        assert processor.node_keys["SE03_dheat"] == ("SE", 2)
+
+    def test_a_three_letter_key_serves_a_zone_the_file_does_not_name(self, tmp_path):
+        folder = write_temperature(tmp_path, columns=("NOS", "NO"))
+        processor, logger = make_processor(
+            folder, demands(row("NOS0", "NOS0_dheat")), countries=["NOS0"])
+        processor.run_processor()
+        assert processor.node_keys["NOS0_dheat"] == ("NOS", 3)
+        logger.assert_logged("1 on a three-letter key", level="info")
+
+    def test_the_match_folds_case(self, tmp_path):
+        index = pd.date_range(DEFAULT_FIRST, DEFAULT_LAST, freq="60min")
+        frame = pd.DataFrame({"Time": index.astype(str), "fi00_hki": cold_and_mild(index)})
+        frame.to_csv(tmp_path / DH_demand_fromTemperature.TEMPERATURE_FILE, index=False)
+        processor, _ = make_processor(tmp_path, demands(row("FI00", "FI00_dheat_hki")))
+        processor.run_processor()
+        assert processor.node_keys["FI00_dheat_hki"] == ("fi00_hki", 0)
+
+    def test_an_own_key_with_holes_is_reported_not_swapped_for_the_zones(self, tmp_path):
+        """The first key that names a column decides. Falling back to a coarser
+        temperature would hide a broken download behind a plausible series."""
+        index = pd.date_range(DEFAULT_FIRST, DEFAULT_LAST, freq="60min")
+        base = cold_and_mild(index)
+        broken = base.copy()
+        broken[1000:1010] = np.nan
+        frame = pd.DataFrame({"Time": index.astype(str), "FI00": base, "FI00_HKI": broken})
+        frame.to_csv(tmp_path / DH_demand_fromTemperature.TEMPERATURE_FILE, index=False)
+        wide, logger = build(tmp_path, demands(row("FI00", "FI00_dheat_HKI")))
+        logger.assert_logged("its temperature FI00_HKI", level="warn")
+        assert wide["FI00_dheat_HKI"].isna().all()
+
+    def test_nodes_on_one_key_share_its_shape(self, tmp_path):
+        folder = write_temperature(tmp_path, columns=("FI00",))
+        wide, _ = build(
+            folder,
+            demands(row("FI00", "FI00_dheat_A", twh=3.0), row("FI00", "FI00_dheat_B", twh=1.0)),
+        )
+        ratio = wide["FI00_dheat_A"] / wide["FI00_dheat_B"]
+        assert ratio.round(6).nunique() == 1
+
+
 class TestCountrySetTolerance:
     """Adding, splitting or removing a country code must never raise."""
 
     def test_a_split_country_gives_each_half_the_same_shape(self, tmp_path):
-        # EE00 becomes EE01 and EE02. Both resolve to the file's 'EE' column by
-        # the first-two-letters rule, which is why the rule is a rule and not a
-        # lookup table.
+        # EE00 becomes EE01 and EE02. Both fall through their own codes to the
+        # file's 'EE' column, which is why the keys are a rule and not a lookup
+        # table.
         folder = write_temperature(tmp_path, columns=("EE",))
         wide, logger = build(
             folder,

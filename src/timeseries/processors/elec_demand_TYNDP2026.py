@@ -6,19 +6,20 @@ from src.timeseries.processors.base_TYNDP2026 import WeatherScenarioDemand
 
 class elec_demand_TYNDP2026(WeatherScenarioDemand):
     """
-    Hourly electricity demand as TYNDP 2026's own run has it in one weather scenario.
+    Hourly electricity demand in the shape TYNDP 2026's own run gives it, in one
+    weather scenario or a block a climate year.
 
     TYNDP 2026's demand follows its weather: each weather scenario it runs has an
-    hourly demand of its own, cold spells and all, and a yearly total of its own.
-    `TYNDP2026-scenario/extract_demand_profiles.py` pulls that out of the hourly
-    results once, into one file: demand in MW per model zone and hour, for a
-    target year and weather scenario. This processor writes one of those
-    scenarios as demand, as it is.
+    hourly demand of its own, cold spells and all. `TYNDP2026-scenario/extract_demand_profiles.py`
+    pulls that out of the hourly results once, into one file: demand in MW per
+    model zone and hour, for a target year and weather scenario. With
+    `weather_scenario: 'history'` the file holds instead a block a climate year,
+    `CY<year>`, which `TYNDP2026-scenario/extract_demand_history.py` writes.
 
-    The energy is the file's, not the demand table's. The table's `twh/year` is
-    the weighted mean of a year's three weather scenarios, so a single scenario
-    is above or below it by what its weather does. The processor says by how
-    much. The demand table still decides which nodes there are.
+    The hours give the shape and the demand table the energy: the mean calendar
+    year of the config's climate years carries each node's `twh/year`, as for EV
+    charging, and a cold year more than a mild one. The demand table decides which
+    nodes there are.
 
     Reading the file, the weather scenario, the climate years and the walk over
     the demand table are the family's, `base_TYNDP2026.WeatherScenarioDemand`.
@@ -32,6 +33,7 @@ class elec_demand_TYNDP2026(WeatherScenarioDemand):
     WRITTEN_BY = 'TYNDP2026-scenario/extract_demand_profiles.py'
 
     MWH_TO_TWH = 1e-6
+    TWH_TO_MWH = 1e6
 
     def __init__(self, **kwargs_processor):
         super().__init__(**kwargs_processor)
@@ -62,18 +64,23 @@ class elec_demand_TYNDP2026(WeatherScenarioDemand):
         if len(nodes) > 1:
             self._split.append(country)
 
+        # The mean calendar year of the run carries each node's twh/year, as for EV
+        # charging: the file gives the hours their shape, the table the energy.
         hourly = self.over_climate_years(standard_year)
-        self._file_twh += standard_year.sum() * self.MWH_TO_TWH
+        years = len(self.climate_years)
+        self._file_twh += hourly.sum() / years * self.MWH_TO_TWH
         self._table_twh += float(table.sum())
-        return {row['node']: hourly * (float(annual) / float(table.sum()))
+        shape = hourly * (years / hourly.sum())
+        return {row['node']: float(annual) * self.TWH_TO_MWH * shape
                 for row, annual in zip(nodes, table)}
 
     def report_built(self, columns: dict) -> None:
+        source = ("a block a climate year" if self.history
+                  else f"weather scenario {self.used_scenario}")
         self.logger.log_status(
-            f"{self.demand_grid} demand built for {len(columns)} node(s): "
-            f"{self._file_twh:.1f} TWh in weather scenario {self.used_scenario} of "
-            f"{self.scenario_year}, where the demand table has {self._table_twh:.1f} TWh "
-            f"for a normal year.",
+            f"{self.demand_grid} demand built for {len(columns)} node(s) of {self.scenario_year}: "
+            f"the hours of {source}, scaled from {self._file_twh:.1f} TWh in their mean year "
+            f"to the demand table's {self._table_twh:.1f} TWh.",
             level="info",
         )
         if self._split:
