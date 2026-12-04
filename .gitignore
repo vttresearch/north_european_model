@@ -79,6 +79,15 @@ __pycache__/
 !/src_files/data_files/unittypedata_compilation.xlsx
 !/src_files/data_files/unittypedata_nuclear-lwr-smr.xlsx
 
+# Same for the configs: the ones listed here are shared, and any other config in
+# src_files/ -- a copy you edit, a study's, a trial -- stays on your machine. A new
+# config to share needs its own '!' line.
+/src_files/*.ini
+!/src_files/config_NT2026-ERA5-1980-2025.ini
+!/src_files/config_NT2026-CMR5-2025-2050.ini
+!/src_files/config_NT2026-ECE3-2025-2050.ini
+!/src_files/config_NT2026-validation.ini
+
 # Same for data_scripts: a script that makes a source workbook is shared, the
 # source files it downloads and what it writes beside them are not.
 /src_files/data_scripts/*
@@ -108,11 +117,6 @@ __pycache__/
 # horizon, a solver -- and stays on their machine. run_model.py is the shared way
 # to start a run.
 /*.cmd
-
-# Observed Trends is not shared: its configs stay on the machine that has them, beside
-# the shared ones, so that it still builds there. Its workbooks, and the TYNDP 2024 one,
-# are kept out by the data_files allowlist above.
-/src_files/config_OT*.ini
 
 # personal notes
 todo.txt
