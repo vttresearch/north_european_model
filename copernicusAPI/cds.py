@@ -41,8 +41,10 @@ VARIABLES = {
 }
 HYDRO_INFLOW = ("hydro_reservoir_inflow", "hydro_ror_inflow", "hydro_pondage_inflow", "hydro_psopen_inflow")
 HYDRO_GENERATION = ("hydro_reservoir_generation", "hydro_ror_generation", "hydro_pondage_generation")
-# The projection stream's climate models, as TYNDP 2026's weather scenario table spells them
-CLIMATE_MODELS = {"CMR5": "cmcc_cm2_sr5", "ECE3": "ec_earth3", "MEHR": "mpi_esm1_2_hr"}
+# The projection stream's climate models: TYNDP 2026's three as its weather scenario table spells them, and the
+# form's other three. src/timeseries/climate_sources.py holds the same names for the build.
+CLIMATE_MODELS = {"CMR5": "cmcc_cm2_sr5", "ECE3": "ec_earth3", "MEHR": "mpi_esm1_2_hr",
+                  "AWI": "awi_cm_1_1_mr", "BCC": "bcc_csm2_mr", "MRI": "mri_esm2_0"}
 TECHNOLOGIES = {
     "20": "offshore, existing technologies", "21": "offshore SP316 HH155", "22": "offshore SP370 HH155",
     "30": "onshore, existing technologies", "31": "onshore SP199 HH100", "32": "onshore SP199 HH150",

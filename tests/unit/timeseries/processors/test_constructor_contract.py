@@ -88,6 +88,12 @@ REQUIRED_KWARGS = {
         "input_folder", "country_codes", "start_year", "end_year", "scenario_year",
         "df_annual_demands", "demand_grid",
     ),
+    # Its base hours and response are per target year, as elec_demand_TYNDP2026's
+    # file is, and the temperature comes from a second folder.
+    "elec_demand_fromTemperature": (
+        "input_folder", "country_codes", "start_year", "end_year", "scenario_year",
+        "df_annual_demands", "demand_grid", "temperature_folder",
+    ),
     "VRE_TYNDP2026": (
         "input_folder", "country_codes", "start_year", "end_year", "scenario_year",
         "attached_grid",
@@ -114,6 +120,7 @@ SAMPLE_VALUES = {
     "limit": "availability",
     "attached_grid": "elec",
     "demand_grid": "dheat",
+    "temperature_folder": ".",
 }
 
 

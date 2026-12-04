@@ -62,7 +62,9 @@ import src.source_data.source_data_contributions as source_data_contributions
 import src.source_workbook_shape as source_workbook_shape
 import src.infrastructure.processor_input_record as processor_input_record
 from src.infrastructure.cache_manager import CacheManager
-from src.infrastructure.config_reader import branch_energy_days, spec_energy_quantiles
+from src.infrastructure.config_reader import (
+    branch_energy_days, spec_energy_quantiles, weather_scenario_of,
+)
 from src.source_data.source_data_pipeline import SourceDataPipeline
 from src.timeseries.processors.base_processor import declared_source_data
 from src.timeseries.timeseries_helpers import (
@@ -467,26 +469,38 @@ class ProcessorRunner:
 
         # input_folder is pre-joined with the spec's input_sub_folder, so that a
         # processor receives one ready path and needs no knowledge of the base
-        # timeseries directory.
+        # timeseries directory. A mix of folders, {folder: share}, reaches it as
+        # folder_mix, each folder joined the same way, and input_folder is its first.
         ts_base = os.path.join(self.input_folder, "timeseries")
+        own = spec.get("input_sub_folder") or ""
+        mix = ({os.path.join(ts_base, folder): float(share) for folder, share in own.items()}
+               if isinstance(own, dict) else None)
         processor_kwargs = {
-            "input_folder": os.path.join(ts_base, spec.get("input_sub_folder") or ""),
+            "input_folder": next(iter(mix)) if mix else os.path.join(ts_base, own),
             "country_codes": self.config["country_codes"],
             "start_year": self.config["start_year"],
             "end_year": self.config["end_year"],
             "scenario_year": self.scenario_year,
             "exclude_nodes": self.config["exclude_nodes"],
             "logger": self.logger,
-            **{k: v for k, v in spec.items()
-               if k not in ("input_sub_folder", "fill_sub_folder")},
+            **{k: v for k, v in spec.items() if not k.endswith("_sub_folder")},
         }
-        # A second folder for what the first leaves empty, joined the same way.
-        # Handed over only when the spec names one, so the record of every other
-        # spec stays what it was.
-        fill_folder = None
-        if spec.get("fill_sub_folder"):
-            fill_folder = os.path.join(ts_base, spec["fill_sub_folder"])
-            processor_kwargs["fill_folder"] = fill_folder
+        # A weather scenario a scenario year: the one of this build's year.
+        if isinstance(spec.get("weather_scenario"), dict):
+            processor_kwargs["weather_scenario"] = weather_scenario_of(
+                spec, self.scenario_year)
+        # Every other folder a spec names, `fill_sub_folder` as `fill_folder` and so
+        # on, joined the same way. Handed over only when the spec names one, so the
+        # record of every other spec stays what it was.
+        more_folders = []
+        if mix:
+            processor_kwargs["folder_mix"] = mix
+            more_folders.extend(list(mix)[1:])
+        for key, value in spec.items():
+            if key.endswith("_sub_folder") and key != "input_sub_folder" and value:
+                folder = os.path.join(ts_base, value)
+                processor_kwargs[key[:-len("_sub_folder")] + "_folder"] = folder
+                more_folders.append(folder)
 
         demand_grid = spec.get("demand_grid")
         if demand_grid:
@@ -542,7 +556,7 @@ class ProcessorRunner:
             files=processor_input_record.file_manifest(
                 processor_kwargs["input_folder"],
                 getattr(ProcessorClass, "reads_input_files", ()),
-                more_folders=(fill_folder,) if fill_folder else (),
+                more_folders=tuple(more_folders),
             ),
         )
         return _Prepared(ProcessorClass, processor_kwargs, record), None

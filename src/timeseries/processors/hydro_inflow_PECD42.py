@@ -27,10 +27,12 @@ class hydro_inflow_PECD42(BaseProcessor):
     writes them as ``ts_influx`` in MWh per hour: an hour gets a 168th of its
     week. The only change to a value is a zone's factor, where the spec gives one.
 
-    Two streams are read, and the spec says which:
+    Two ways of reading, and the spec says which:
 
-    - **History** (no ``weather_scenario``): the reanalysis files, laid on the
-      calendar for the climate years of the config.
+    - **On the calendar** (no ``weather_scenario``): the folder's files laid on
+      the calendar for the climate years of the config. The folder holds one
+      climate source: the history (reanalysis), or one climate model's
+      projection under one emission scenario, whose years are the calendar's.
     - **A weather scenario** (``weather_scenario`` in the spec): one projected
       year of one climate model, which is what a TYNDP 2026 weather scenario is.
       ``weather_scenarios.csv`` in the input folder names the model and year of
@@ -119,17 +121,26 @@ class hydro_inflow_PECD42(BaseProcessor):
     # The files
     # ------------------------------------------------------------------
 
-    def _files(self, stream: str, model: str | None = None) -> list:
-        """(path, grid, first week's Monday, last week's Monday) of the folder's files of one stream."""
+    def _files(self, stream: str | None = None, model: str | None = None) -> list:
+        """(path, grid, first week's Monday, last week's Monday) of the folder's files of one
+        stream, or of every stream when none is named."""
+        return [(path, grid, start, end)
+                for path, grid, start, end, _ in self._sources(stream, model)]
+
+    def _sources(self, stream: str | None = None, model: str | None = None) -> list:
+        """As `_files`, each with the climate source it is of: (stream, model, scenario)."""
         found = []
         if not os.path.isdir(self.input_folder):
             return found
         for path in sorted(Path(self.input_folder).glob('*.csv')):
             name = self.FILE_NAME.match(path.name)
-            if not name or name['stream'] != stream or (model and name['model'] != model):
+            if not name or (stream and name['stream'] != stream) or (model and name['model'] != model):
                 continue
+            parts = path.name[:-4].split('_')
+            scenario = parts[17] if len(parts) == 22 else ''
             found.append((path, self.SERIES_GRID[name['series']],
-                          pd.Timestamp(name['start']), pd.Timestamp(name['end'])))
+                          pd.Timestamp(name['start']), pd.Timestamp(name['end']),
+                          (name['stream'], name['model'] if name['stream'] == 'P' else 'ERA5', scenario)))
         return found
 
     def _read_file(self, path) -> pd.DataFrame:
@@ -220,17 +231,31 @@ class hydro_inflow_PECD42(BaseProcessor):
     # The two streams
     # ------------------------------------------------------------------
 
-    def _history(self):
-        """(hourly frame over the climate years, what was read in words), or (None, None)."""
-        files = self._files('H')
-        if not files:
+    def _calendar(self):
+        """(hourly frame over the climate years, what was read in words), or (None, None).
+
+        The folder's files, of one climate source, on the calendar: the history's
+        years or a projection's are the climate years read.
+        """
+        sources = self._sources()
+        if not sources:
             self.logger.log_status(
-                f"'{self.input_folder}' holds no PECD 4.2 hydro inflow file of the historical "
-                f"stream. No hydro inflow can be built. copernicusAPI/query-pecd.py fetches "
-                f"them: hydro_inflow - szon <years> <folder>.",
+                f"'{self.input_folder}' holds no PECD 4.2 hydro inflow file. No hydro inflow "
+                f"can be built. download_timeseries.py fetches the folders a config reads; "
+                f"see docs/climate-sources.html.",
                 level="warn",
             )
             return None, None
+        kinds = sorted({source for *_, source in sources})
+        if len(kinds) > 1:
+            named = ', '.join(f"{model} {scenario}".replace(' NA---', '') for _, model, scenario in kinds)
+            self._reject(
+                f"[{self.input_folder}] holds the inflow of {len(kinds)} climate sources ({named}), "
+                f"and a year of one would follow a year of another. A folder holds one source; "
+                f"see docs/climate-sources.html. No GDX output will be written."
+            )
+        stream, model, scenario = kinds[0]
+        files = [(path, grid, start, end) for path, grid, start, end, _ in sources]
         weekly = self._weekly(files, self.start_date, self.end_date)
         hours = pd.date_range(self.start_date, self.end_date, freq='60min')
         hourly = self._hourly(weekly, hours)
@@ -242,7 +267,9 @@ class hydro_inflow_PECD42(BaseProcessor):
                 f"year(s) -- {summarise(empty_years)}. Their hours have no inflow.",
                 level="warn",
             )
-        return hourly, f"{self.start_year} to {self.end_year}"
+        what = ("history" if stream == 'H'
+                else f"climate model {model} under {scenario.replace('SP', 'SSP', 1)}")
+        return hourly, f"{what}, {self.start_year} to {self.end_year}"
 
     def _scenario(self):
         """(hourly frame over the climate years, what was read in words), or (None, None)."""
@@ -322,7 +349,7 @@ class hydro_inflow_PECD42(BaseProcessor):
             self.nothing_to_build = True
             return empty
 
-        hourly, what = self._scenario() if self.weather_scenario else self._history()
+        hourly, what = self._scenario() if self.weather_scenario else self._calendar()
         if hourly is None:
             return empty
 

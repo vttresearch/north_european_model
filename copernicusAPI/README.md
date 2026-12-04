@@ -8,8 +8,9 @@ Pan-European Climate Database, PECD 4.2, dataset `sis-energy-pecd`.
 
 - **You need** a free CDS account, the dataset's licence accepted on its web page, and your
   personal key saved as one line in `API-key/API-key.txt`.
-- **One command fetches the model's wind and solar folders**:
-  `python -I fetch-model-weather.py`. It takes a few hours and can be run again after a stop.
+- **A build fetches the folders it reads**: `build_input_data.py` asks before it downloads a
+  Copernicus folder the build needs and this machine lacks, and `download_timeseries.py` at
+  the repository root fetches them on its own. Both use `cds.py` here.
 - **Your key stays in its file.** Git ignores it, the scripts read it from there only, and
   they never print it.
 - **The store is shared and strict.** ECMWF suspends accounts that send invalid requests or
@@ -17,7 +18,6 @@ Pan-European Climate Database, PECD 4.2, dataset `sis-energy-pecd`.
 
 | File | Does |
 |---|---|
-| `fetch-model-weather.py` | fetches the PECD 4.2 folders listed below into `src_files/timeseries/` |
 | `query-pecd.py` | fetches one request of your own into a folder |
 | `cds.py` | what both use: the key, the client, the request check, the fetch, a CSV reader |
 | `API-key/API-key.txt` | your key. Not in git |
@@ -85,39 +85,33 @@ request it has answered before from its cache, in seconds.
 
 ## The model's weather folders
 
-`fetch-model-weather.py` fetches these, each as one request, into `src_files/timeseries/`.
-The names follow `<PECD version>-<main technology>-<sub technology>`.
+A config's folders are fetched by `download_timeseries.py` at the repository root, from the
+registry `src_files/timeseries_sources.csv`: a folder is a registry stem and a climate source,
 
-| Folder | PECD technology | Zones |
-|---|---|---|
-| `PECD42-onshore-current` | 30, the existing onshore fleet | PEON |
-| `PECD42-offshore-current` | 20, the existing offshore fleet | PEOF |
-| `PECD42-offshore-future21`, `-future22` | 21 and 22, two future offshore turbines | PEOF |
-| `PECD42-PV-rooftopIndustrial`, `-rooftopResidential` | 60 and 61 | SZON |
-| `PECD42-PV-utilityFixed`, `-utilityTracking` | 62 and 63 | SZON |
-| `PECD42-CSP-noStorage`, `-storage7h` | 41 and 43, solar thermal power as PECD dispatches it | PEON |
-| `PECD42-CSP-noStoragePreDispatch`, `-storage7hPreDispatch` | 40 and 42, the same before dispatch | PEON |
+    PECD42-onshore-SP277HH100-ERA5              onshore turbine 34, PECD 4.2's history
+    PECD42-onshore-SP277HH100-CMR5-SSP245       the same, climate model CMR5 under SSP2-4.5
 
-    python -I fetch-model-weather.py --list                 the folders and what each holds
-    python -I fetch-model-weather.py                        fetch what is missing, 1980-2025
-    python -I fetch-model-weather.py --only PECD42-PV-utilityFixed
-    python -I fetch-model-weather.py --check                say what is there, fetch nothing
+and only the years a folder lacks are fetched. `docs/climate-sources.html` has the folder
+names, the climate sources and the build's question before a download.
 
-- **A complete folder is skipped**, so a second run picks up where the first stopped.
-- **A folder holding something else is left alone** and reported.
+    python download_timeseries.py src_files config_NT2026-ERA5-1980-2025.ini            what the config lacks
+    python download_timeseries.py src_files config_NT2026-ERA5-1980-2025.ini --check    say what is there
+    python download_timeseries.py src_files --folder PECD42-PV-utilityFixed-ERA5 --years 1980-2025
+
+- **A folder that holds something else is left alone**: a file of another climate source does
+  not count as one of the folder's years.
 - **The script stops at the first request that fails.**
 - **The existing offshore fleet has values only where a park stood in 2020.** A zone without
-  one is empty in every hour, which is why the future turbines are fetched as well.
-- **A config points at a folder** with `input_sub_folder` in its `timeseries_specs`;
-  `docs/vre-timeseries.html` has the rest.
+  one is empty in every hour, which is why the future turbines are in the registry as well.
 
 ## The temperature file
 
 District heating reads `src_files/timeseries/temperature_PECD42.csv`: each bidding zone's
 population-weighted temperature, and six Finnish cities'. `temperature-file.py` joins the
 download into it; its docstring holds the two fetch commands, run one after the other. They
-are not in `fetch-model-weather.py` because the zones' temperature comes in two file versions,
-`fv2` up to 2021 and `fv1` from 2022, and a 1980 start needs the last day of 1979. PECD's own
+are not in PECD 4.2 serves the zones' temperature in two file versions, `fv2` up to 2021 and `fv1`
+from 2022, and a 1980 start needs the last day of 1979: `download_timeseries.py` asks the
+form which version holds which year, and fetches the year before the first. PECD's own
 city points are 54 cities of North Africa and the Middle East, so the cities' daily means come
 from FMI, through `FMI-API/fetch_city_daily_temps.py`, run before this script.
 

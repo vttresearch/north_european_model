@@ -7,25 +7,35 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, Any, List, Tuple
 
-
-#: The climate years a config may name: the history PECD 4.2 serves for every
-#: series a build reads, wind, solar, hydro inflow and temperature alike.
-FIRST_CLIMATE_YEAR = 1980
-LAST_CLIMATE_YEAR = 2025
-
-#: Days from 1 January of the first climate year to 31 December of the last:
-#: 34 regular years and 12 leap years.
-MAX_TIMESERIES_DAYS = (datetime(LAST_CLIMATE_YEAR, 12, 31)
-                       - datetime(FIRST_CLIMATE_YEAR, 1, 1)).days + 1
+from src.timeseries import climate_sources
 
 
-def _parse_climate_data(value: str) -> Tuple[int, int]:
+#: The climate years a config on history may name: the history PECD 4.2 serves for
+#: every series a build reads, wind, solar, hydro inflow and temperature alike. A
+#: projection's years are climate_sources.PROJECTION_YEARS.
+FIRST_CLIMATE_YEAR, LAST_CLIMATE_YEAR = climate_sources.HISTORY_YEARS
+
+
+def max_timeseries_days(source: climate_sources.ClimateSource | None = None) -> int:
+    """Days from 1 January of the source's first climate year to 31 December of its last."""
+    first, last = (source.years if source is not None else climate_sources.HISTORY_YEARS)
+    return (datetime(last, 12, 31) - datetime(first, 1, 1)).days + 1
+
+
+#: The days of the history: 34 regular years and 12 leap years.
+MAX_TIMESERIES_DAYS = max_timeseries_days()
+
+
+def _parse_climate_data(value: str, source: climate_sources.ClimateSource | None = None) -> Tuple[int, int]:
     """
     Parse the climate_data config value into (start_year, end_year).
 
     Accepted formats:
         "YYYY"        -- single climate year (start_year == end_year)
         "YYYY-YYYY"   -- inclusive range of climate years
+
+    The years must lie in the climate source's own: the history's, unless a
+    projection is given.
 
     Returns:
         (start_year, end_year) as integers.
@@ -45,10 +55,11 @@ def _parse_climate_data(value: str) -> Tuple[int, int]:
     else:
         start_year = end_year = int(value)
 
-    first, last = FIRST_CLIMATE_YEAR, LAST_CLIMATE_YEAR
+    first, last = source.years if source is not None else climate_sources.HISTORY_YEARS
     if not (first <= start_year <= last and first <= end_year <= last):
+        what = f" for {source.describe()}" if source is not None else ""
         raise ValueError(
-            f"Climate years must be between {first} and {last}; got '{value}'."
+            f"Climate years must be between {first} and {last}{what}; got '{value}'."
         )
     if start_year > end_year:
         raise ValueError(
@@ -601,6 +612,93 @@ def _validate_spec_zone_factors(specs: Dict[str, Any]) -> None:
                                  f"above zero.")
 
 
+#: The processors that read an input_sub_folder given as a mix of folders.
+FOLDER_MIX_PROCESSORS = ('VRE_PECD',)
+
+
+def _validate_spec_folder_mix(specs: Dict[str, Any]) -> None:
+    """Check every spec whose input_sub_folder is a mix of folders, {folder: share}.
+
+    The shares are a fleet's: each a number above zero, together one. See "A mix of
+    turbines" in docs/vre-timeseries.html.
+    """
+    for name, spec in specs.items():
+        mix = spec.get('input_sub_folder')
+        if not isinstance(mix, dict):
+            continue
+        where = f"timeseries_specs entry '{name}': input_sub_folder"
+        if spec.get('processor_name') not in FOLDER_MIX_PROCESSORS:
+            raise ValueError(f"{where} is a mix of folders, which only "
+                             f"{', '.join(FOLDER_MIX_PROCESSORS)} reads; give it one folder.")
+        if not mix:
+            raise ValueError(f"{where} is an empty mix; give a folder, or {{folder: share}}.")
+        for folder, share in mix.items():
+            if not isinstance(folder, str) or not folder.strip():
+                raise ValueError(f"{where} has the key {folder!r}, which is not a folder name.")
+            if (isinstance(share, bool) or not isinstance(share, (int, float))
+                    or not math.isfinite(share) or share <= 0):
+                raise ValueError(f"{where}['{folder}'] is {share!r}; a share is a number "
+                                 f"above zero.")
+        total = sum(mix.values())
+        if not math.isclose(total, 1.0, abs_tol=1e-6):
+            raise ValueError(f"{where}: the shares sum to {total:g}; a mix's shares sum to 1.")
+
+
+def _fill_spec_folders(specs: Dict[str, Any], source: climate_sources.ClimateSource) -> None:
+    """Fill {climate_source} into every spec's *_sub_folder, in place, and into each
+    folder of a mix.
+
+    Filled here, once, so that everything after the config -- the processors, the
+    cache's record of their inputs and the check for missing downloads -- sees the
+    folder that is read.
+    """
+    for name, spec in specs.items():
+        for key, value in spec.items():
+            where = f"timeseries_specs entry '{name}': {key}"
+            if key.endswith('_sub_folder') and isinstance(value, str) and value:
+                spec[key] = climate_sources.fill_placeholder(value, source, where)
+            elif key == 'input_sub_folder' and isinstance(value, dict):
+                filled = {climate_sources.fill_placeholder(folder, source, where): share
+                          for folder, share in value.items()}
+                if len(filled) < len(value):
+                    raise ValueError(f"{where} names one folder twice once {{climate_source}} "
+                                     f"is filled in.")
+                spec[key] = filled
+
+
+def _validate_spec_weather_scenarios(specs: Dict[str, Any], scenario_years: List[Any]) -> None:
+    """Check every spec whose weather_scenario is one per scenario year.
+
+    A dict such as {2030: 'WS003', 2035: 'WS037'} lets one config build every
+    scenario year on its own weather scenario. Each scenario year needs one.
+    """
+    for name, spec in specs.items():
+        choice = spec.get('weather_scenario')
+        if not isinstance(choice, dict):
+            continue
+        where = f"timeseries_specs entry '{name}': weather_scenario"
+        try:
+            years = {int(year) for year in choice}
+        except (TypeError, ValueError):
+            raise ValueError(f"{where} is keyed by {sorted(map(str, choice))}; a dict of "
+                             f"weather scenarios is keyed by scenario year, e.g. {{2030: 'WS003'}}.")
+        missing = [year for year in scenario_years if int(year) not in years]
+        if missing:
+            raise ValueError(f"{where} names no weather scenario for scenario year(s) "
+                             f"{', '.join(map(str, missing))}.")
+
+
+def weather_scenario_of(spec: Dict[str, Any], scenario_year: Any):
+    """The spec's weather_scenario for one scenario year: the value, or the year's entry
+    of a dict keyed by scenario year."""
+    choice = spec.get('weather_scenario')
+    if isinstance(choice, dict):
+        if scenario_year is None:
+            return None
+        return {int(year): value for year, value in choice.items()}.get(int(scenario_year))
+    return choice
+
+
 def spec_energy_quantiles(config: Dict[str, Any], spec: Dict[str, Any]) -> Dict[str, float]:
     """The energy quantile of every forecast branch for one timeseries spec.
 
@@ -700,8 +798,14 @@ def load_config(config_file: Path) -> Dict[str, Any]:
     if missing_fields:
         raise ValueError(f"Missing mandatory fields in [inputdata]: {', '.join(missing_fields)}")
 
+    # The climate source: the history, or one climate model's projection under one
+    # emission scenario. It decides which climate years exist, and fills the
+    # {climate_source} of the specs' folders.
+    climate_source = climate_sources.parse_climate_source(
+        inputdata.get('climate_source', climate_sources.HISTORY))
+
     # Parse climate_data
-    start_year, end_year = _parse_climate_data(inputdata.get('climate_data'))
+    start_year, end_year = _parse_climate_data(inputdata.get('climate_data'), climate_source)
 
     # Parse optional bb_timeseries_start (default: '01-01')
     bb_ts_start_raw = inputdata.get('bb_timeseries_start', '01-01')
@@ -717,10 +821,11 @@ def load_config(config_file: Path) -> Dict[str, Any]:
             f"bb_timeseries_length must be a positive integer or simple "
             f"arithmetic expression (e.g. 365*5); got '{bb_ts_length_raw}'."
         )
-    if not (1 <= bb_timeseries_length <= MAX_TIMESERIES_DAYS):
+    max_days = max_timeseries_days(climate_source)
+    if not (1 <= bb_timeseries_length <= max_days):
         raise ValueError(
-            f"bb_timeseries_length must be between 1 and {MAX_TIMESERIES_DAYS}, the days "
-            f"from {FIRST_CLIMATE_YEAR} to {LAST_CLIMATE_YEAR}; got {bb_timeseries_length}."
+            f"bb_timeseries_length must be between 1 and {max_days}, the days from "
+            f"{climate_source.years[0]} to {climate_source.years[1]}; got {bb_timeseries_length}."
         )
 
     # Parse optional bb_horizon_weeks (default: 52). Whole weeks, because the last
@@ -877,6 +982,10 @@ def load_config(config_file: Path) -> Dict[str, Any]:
     _validate_spec_energy_quantiles(timeseries_specs, energy_quantiles)
     _validate_spec_zone_folding(timeseries_specs)
     _validate_spec_zone_factors(timeseries_specs)
+    _validate_spec_folder_mix(timeseries_specs)
+    _fill_spec_folders(timeseries_specs, climate_source)
+    scenario_years = ast.literal_eval(inputdata.get('scenario_years'))
+    _validate_spec_weather_scenarios(timeseries_specs, scenario_years)
 
     # Named builds. Refused even when empty: every shipped config wrote
     # scenario_alternatives = [], and a stale config is told where it went.
@@ -896,16 +1005,18 @@ def load_config(config_file: Path) -> Dict[str, Any]:
     # Insert correctly shaped default values in case of missing keys
     config: Dict[str, Any] = {
         # General settings
-        'output_folder_prefix': inputdata.get('output_folder_prefix', 'output'),
+        'output_folder_prefix': climate_sources.fill_placeholder(
+            inputdata.get('output_folder_prefix', 'output'), climate_source, 'output_folder_prefix'),
         'force_full_rerun': inputdata.getboolean('force_full_rerun', False),
         'print_all_elapsed_times': inputdata.getboolean('print_all_elapsed_times', False),
 
         # Scenario settings
         'scenarios': ast.literal_eval(inputdata.get('scenarios')),
-        'scenario_years': ast.literal_eval(inputdata.get('scenario_years')),
+        'scenario_years': scenario_years,
         'variants': variants,
 
-        # Climate years
+        # Climate years, and the source they are of
+        'climate_source': climate_source.name,
         'climate_data': inputdata.get('climate_data').strip(),
         'start_year': start_year,
         'end_year': end_year,
@@ -976,9 +1087,9 @@ def output_folder_name(
     """
     Name the folder one (scenario, year, build) combination builds into.
 
-    The rule is prefix, then build_name: input_tyndp2026_NationalTrends2026_2030
-    for the build '' of config_NT2026.ini, and
-    input_tyndp2026_NationalTrends2026_2030_ev-timeseries for the build
+    The rule is prefix, then build_name: input-ERA5_NationalTrends2026_2030
+    for the build '' of config_NT2026-ERA5-1980-2025.ini, and
+    input-ERA5_NationalTrends2026_2030_ev-timeseries for the build
     'ev-timeseries'.
 
     This is the single statement of that rule. `build_input_data.py` uses it to

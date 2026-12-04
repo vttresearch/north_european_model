@@ -1,4 +1,6 @@
+import os
 import sys
+import time
 import argparse
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -89,7 +91,7 @@ def force_utf8_output() -> None:
     redirecting output raised UnicodeEncodeError on the very first log line and
     killed the run before any work started:
 
-        python build_input_data.py src_files config_NT2026.ini > build.log
+        python build_input_data.py src_files config_NT2026-ERA5-1980-2025.ini > build.log
 
     The prefixes are deliberate -- warnings get missed without them -- so the
     encoding is what gives way, not the message.
@@ -110,15 +112,65 @@ def force_utf8_output() -> None:
             pass
 
 
-def parse_sys_args(with_variant: bool = False):
-    """(input_folder, config_file), plus the --variant build name when asked for.
+def ask_yes_no(question: str, timeout: float = 60.0, stdin=None, out=None) -> bool | None:
+    """Ask a yes-or-no question on the terminal, and wait at most `timeout` seconds.
+
+    True for y or yes, False for anything else and when the time runs out: the
+    question comes before something long starts, and an automated run must not
+    stop at it forever. None when there is no terminal to ask on -- a redirected
+    or piped input, a scheduled job -- and the caller decides as for a no.
+    """
+    stdin = sys.stdin if stdin is None else stdin
+    out = sys.stdout if out is None else out
+    try:
+        interactive = stdin is not None and stdin.isatty()
+    except (AttributeError, ValueError):
+        interactive = False
+    if not interactive:
+        return None
+    out.write(f"{question} [y/N, {timeout:.0f} s to answer] ")
+    out.flush()
+    if os.name == "nt":
+        import msvcrt
+        typed, deadline = [], time.monotonic() + timeout
+        while True:
+            if time.monotonic() >= deadline:
+                out.write("\nNo answer: taken as no.\n")
+                return False
+            if not msvcrt.kbhit():
+                time.sleep(0.05)
+                continue
+            char = msvcrt.getwche()
+            if char in ("\r", "\n"):
+                out.write("\n")
+                break
+            if char == "\b":
+                typed = typed[:-1]
+                continue
+            typed.append(char)
+        answer = "".join(typed)
+    else:
+        import select
+        ready, _, _ = select.select([stdin], [], [], timeout)
+        if not ready:
+            out.write("\nNo answer: taken as no.\n")
+            return False
+        answer = stdin.readline()
+    return answer.strip().lower() in ("y", "yes")
+
+
+def parse_sys_args(with_variant: bool = False, with_download: bool = False):
+    """(input_folder, config_file), plus the --variant build name and the
+    --download switch when asked for.
 
     `with_variant` is for build_input_data.py, which can build one build of the
-    config's `variants`; None there means every build.
+    config's `variants`; None there means every build. `with_download` adds
+    --download, which approves in advance the download of any Copernicus folder
+    the build reads and this machine lacks.
     """
     # Instructions in case of mispelled input cmd
     USAGE_MSG = (
-        "Usage: python build_input_data.py <input_folder> <config_file> [--variant <build>],\n"
+        "Usage: python build_input_data.py <input_folder> <config_file> [--variant <build>] [--download],\n"
         "       e.g. python build_input_data.py src_files config_test.ini"
     )
 
@@ -149,14 +201,24 @@ def parse_sys_args(with_variant: bool = False):
                 default=None,
                 help="Build only this build of the config's variants (default: every build)"
             )
+        if with_download:
+            parser.add_argument(
+                "--download",
+                action="store_true",
+                help="Download any Copernicus folder the build reads and this machine lacks, "
+                     "without asking first"
+            )
         # argparse will print our USAGE_MSG if args are missing
         args = parser.parse_args()
         input_folder = Path(args.input_folder)
         config_file  = Path(input_folder, args.config_file)
 
+        parsed = (input_folder, config_file)
         if with_variant:
-            return (input_folder, config_file, args.variant)
-        return (input_folder, config_file)
+            parsed += (args.variant,)
+        if with_download:
+            parsed += (args.download,)
+        return parsed
 
 
 @dataclass(frozen=True)

@@ -38,6 +38,7 @@
       ['input-excel', 'Input Excel', 'The last phase: what inputData.xlsx gets, and why'],
     ]],
     ['The sources', [
+      ['climate-sources', 'Climate sources', 'The weather a build stands on, and fetching it from Copernicus'],
       ['vre-timeseries', 'Wind and solar', "Capacity factors from PECD 4.2's weather years"],
       ['hydro-pecd42', 'Hydro', 'Inflow as Copernicus serves it, and level limits from shares'],
       ['tyndp2026-weather-timeseries', 'TYNDP 2026 weather', "Wind, solar and demand of TYNDP 2026's weather scenarios"],

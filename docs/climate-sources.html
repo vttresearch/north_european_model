@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Climate sources · North European model docs</title>
+<!-- Edited by hand: the page of climate_source, the standard folder names of Copernicus downloads,
+     the registry src_files/timeseries_sources.csv, the build's question before a download, and
+     download_timeseries.py. What a person reads: which weather to choose, how a folder is named,
+     what happens when one is missing, and what can change under a download. The code holds the
+     rest, every message included; "Where it is defined" is the index into it.
+     Cited, page only, by src/timeseries/climate_sources.py, download_timeseries.py,
+     build_input_data.py (_copernicus_folders_ready), src_files/timeseries_sources.csv,
+     src/timeseries/processors/hydro_inflow_PECD42.py and src_files/config_NT2026-ERA5-1980-2025.ini. No section
+     title is quoted in code.
+     Owners elsewhere, a line and a link here: what VRE_PECD does with a folder, vre-timeseries.html;
+     hydro inflow, hydro-pecd42.html; demand from temperature, tyndp2026-weather-timeseries.html;
+     the CDS account and key, copernicusAPI/README.md.
+     Numbers: the six models and four SSPs, the years 2015-2100 and the file versions are the CDS
+     form's constraints as read 2026-12-03 (catalogue sis-energy-pecd). "About ten minutes" is the
+     onshore request of 2026-12-03: 46 files, queue 24 s, run 574 s, download 63 s.
+     Shared looks and behaviour, and the list of pages: assets/docs.css and assets/docs.js. -->
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-toc-depth="2">
+<header class="bar"><a class="brand" href="index.html">North European model <small>docs</small></a>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+<button class="theme" id="theme" type="button">Theme</button></header>
+<div class="layout">
+<aside class="side" id="side"><div class="search"><input id="q" type="search" placeholder="Search this page and the page list" aria-label="Search this page and the page list" autocomplete="off"><div class="qc" id="qc"></div></div>
+<nav class="nav" id="nav" aria-label="Pages"></nav></aside>
+<main id="main">
+<header class="page-head"><p class="crumb" id="crumb"><a href="index.html">Docs</a></p>
+<h1>Climate sources</h1>
+<p class="lede">The weather a build stands on, chosen with <strong>one line of the config</strong>: Copernicus's PECD 4.2 history, <strong>46 years from 1980 to 2025</strong>, or a <strong>climate model's projection</strong> under an emission scenario, any year from 2015 to 2100. Every Copernicus folder the build reads follows that line, and a folder this machine lacks is <strong>downloaded after you say yes</strong>.</p>
+<dl class="strip" id="one-minute-summary">
+<div><dt>Setting</dt><dd><code>climate_source</code>, global: <code>ERA5</code> or <code>&lt;model&gt;-&lt;SSP&gt;</code> such as <code>CMR5-SSP245</code>. <a href="#choosing-the-weather">Which to choose</a></dd></div>
+<div><dt>Folders</dt><dd><code>PECD42-&lt;kind&gt;-&lt;technology&gt;-&lt;climate source&gt;</code> in <code>src_files/timeseries/</code>. <a href="#folder-names">Folder names</a></dd></div>
+<div><dt>Registry</dt><dd><code>src_files/timeseries_sources.csv</code>: download instructions a folder, a starting set to add to <span class="badge ok">in git</span></dd></div>
+<div><dt>Downloads</dt><dd>the build asks, and waits a minute; <code>--download</code> answers yes in advance. <a href="#when-a-folder-is-missing">When a folder is missing</a></dd></div>
+<div><dt>Data in git</dt><dd>the registry <span class="badge ok">in git</span><br>the files <span class="badge warn">downloaded</span></dd></div>
+<div><dt>Shipped configs</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026-ERA5-1980-2025.ini</code>, on <code>ERA5</code>, 1980-2025; <code>config_NT2026-CMR5-2025-2050.ini</code> and <code>config_NT2026-ECE3-2025-2050.ini</code>, on <code>CMR5-SSP245</code> and <code>ECE3-SSP245</code>, 2025-2050</dd></div>
+</dl>
+</header>
+
+<section id="abstract" class="abstract">
+<div class="anatomy under">
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 1000 238" style="--min:760px" role="img" aria-label="From the config to the files. The config's climate_source, CMR5-SSP245, fills the placeholder in a spec's folder, PECD42-onshore-SP277HH100-{climate_source}. The folder's name is a registry stem and the climate source. The registry says what the stem is as a request: onshore wind, technology 34, zones PEON. When the folder has every year the build needs, the build reads it. When it lacks years, the build asks, and a yes downloads the years it lacks from Copernicus.">
+<defs>
+<marker id="ah-cs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="ah-cs-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="dg-head-hi" d="M0 0 L10 5 L0 10 z"/></marker>
+</defs>
+
+<text class="dg-h" x="0" y="14">THE CONFIG</text>
+<a href="#choosing-the-weather"><g class="dg-badge"><circle cx="96" cy="10" r="9"/><text x="96" y="13.5">1</text></g></a>
+<rect class="dg-box" x="0" y="26" width="250" height="44" rx="5"/>
+<text class="dg-m" x="12" y="53">climate_source = </text><text class="dg-mb" x="134" y="53">CMR5-SSP245</text>
+<rect class="dg-box" x="0" y="80" width="250" height="62" rx="5"/>
+<text class="dg-a" x="12" y="100">a spec's input_sub_folder</text>
+<text class="dg-m" x="12" y="120">PECD42-onshore-SP277HH100-</text>
+<text class="dg-mb" x="12" y="135">{climate_source}/</text>
+<a href="#folder-names"><g class="dg-badge"><circle cx="236" cy="96" r="9"/><text x="236" y="99.5">2</text></g></a>
+<text class="dg-s" x="0" y="166">one line moves every folder</text>
+<path class="dg-l" d="M250 84 H286" marker-end="url(#ah-cs)"/>
+
+<text class="dg-h" x="290" y="14">THE FOLDER</text>
+<text class="dg-m" x="374" y="14">src_files/timeseries/</text>
+<rect class="dg-store" x="290" y="26" width="270" height="116" rx="6"/>
+<text class="dg-mb" x="302" y="48">PECD42-onshore-SP277HH100-</text>
+<text class="dg-mb" x="302" y="64">CMR5-SSP245/</text>
+<rect class="dg-box" x="302" y="76" width="246" height="22" rx="3"/><text class="dg-m" x="310" y="91">P_…_CMR5_WON_…_S2025…_34_SP245….csv</text>
+<rect class="dg-box" x="302" y="104" width="246" height="22" rx="3"/><text class="dg-m" x="310" y="119">⋮   a file a year</text>
+<text class="dg-s" x="290" y="166">a registry stem and a climate source</text>
+<path class="dg-l" d="M560 84 H596" marker-end="url(#ah-cs)"/>
+
+<text class="dg-h" x="600" y="14">THE REGISTRY</text>
+<a href="#the-registry"><g class="dg-badge"><circle cx="694" cy="10" r="9"/><text x="694" y="13.5">3</text></g></a>
+<rect class="dg-box" x="600" y="26" width="400" height="116" rx="6"/>
+<text class="dg-m" x="612" y="48">timeseries_sources.csv</text>
+<text class="dg-a" x="612" y="74">folder</text><text class="dg-mb" x="700" y="74">PECD42-onshore-SP277HH100</text>
+<text class="dg-a" x="612" y="96">variable</text><text class="dg-m" x="700" y="96">wind_power_onshore_capacity_factor</text>
+<text class="dg-a" x="612" y="118">technology</text><text class="dg-mb" x="700" y="118">34</text>
+<text class="dg-a" x="760" y="118">zones</text><text class="dg-mb" x="808" y="118">peon</text>
+<text class="dg-s" x="600" y="166">what the folder is as a Copernicus request</text>
+
+<path class="dg-l" d="M425 142 V186 H460" marker-end="url(#ah-cs)"/>
+<text class="dg-a" x="300" y="182">every year there</text>
+<rect class="dg-hi" x="462" y="176" width="150" height="34" rx="5"/>
+<text class="dg-t" x="474" y="198">the build reads it</text>
+
+<path class="dg-l-hi" d="M800 142 V186 H760" marker-end="url(#ah-cs-hi)"/>
+<text class="dg-a-hi" x="812" y="166">years missing</text>
+<a href="#when-a-folder-is-missing"><rect class="dg-hi" x="636" y="176" width="122" height="34" rx="5"/>
+<text class="dg-t" x="648" y="198">a question</text>
+<g class="dg-badge"><circle cx="740" cy="193" r="9"/><text x="740" y="196.5">4</text></g></a>
+<text class="dg-a" x="636" y="230">60 s · yes, or --download</text>
+<path class="dg-l-hi" d="M758 193 H800 V214 H836" marker-end="url(#ah-cs-hi)"/>
+<a href="#fetching-without-a-build"><rect class="dg-ext" x="840" y="196" width="160" height="34" rx="5"/>
+<text class="dg-s" x="852" y="218">Copernicus, a year at a time</text>
+<g class="dg-badge"><circle cx="988" cy="200" r="9"/><text x="988" y="203.5">5</text></g></a>
+</svg></div>
+<figcaption>One spec, onshore wind of turbine SP277 HH100, on climate model CMR5 under SSP2-4.5. Each number leads to its part.</figcaption></figure>
+<ol class="key">
+<li><a href="#choosing-the-weather">The config names the weather</a>: <code>ERA5</code>, the past, or one climate model under one emission scenario. A build is on one of them.</li>
+<li><a href="#folder-names">A spec writes <code>{climate_source}</code></a> where the folder's last part goes, so every folder follows the one line.</li>
+<li><a href="#the-registry">The registry says what a folder is</a>: the variable, the technology and the zones of the request that fills it.</li>
+<li><a href="#when-a-folder-is-missing">A folder that lacks a year the build needs is a question</a>, answered in a minute or not at all. A no stops the build.</li>
+<li><a href="#fetching-without-a-build">A yes fetches the years it lacks</a>, one request at a time, each checked against the store's form first.</li>
+</ol>
+</div>
+</section>
+
+<p class="group-h" data-toc="Choosing"><b>Choosing</b> · which weather, and what the folders are called</p>
+
+<section id="choosing-the-weather"><h2>Choosing the weather</h2>
+<div class="settings">
+<div class="setting" id="set-climate-source"><div class="sk"><code class="sn">climate_source</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p>The weather of every Copernicus series of the build, and so the climate years <code>climate_data</code> may name.</p>
+<p class="sd">Default <code>ERA5</code></p></div>
+</div>
+<div class="tw"><table class="kv"><thead><tr><th>Value</th><th>The weather</th><th>Climate years</th></tr></thead><tbody>
+<tr><td><code>ERA5</code></td><td>the past: Copernicus's reanalysis of observed weather</td><td>1980-2025</td></tr>
+<tr><td><code>&lt;model&gt;-&lt;SSP&gt;</code></td><td>a climate model's projection under an emission scenario, bias-adjusted by Copernicus to ERA5's 1995-2014</td><td>2015-2100</td></tr>
+</tbody></table></div>
+<p>The models are TYNDP 2026's three, <code>CMR5</code>, <code>ECE3</code> and <code>MEHR</code>, and the store's other three, <code>AWI</code>, <code>BCC</code> and <code>MRI</code>; the emission scenarios are <code>SSP126</code>, <code>SSP245</code>, <code>SSP370</code> and <code>SSP585</code>. Every model has every scenario and every variable a build reads. <strong><code>CMR5-SSP245</code> is the projection to choose first</strong>: TYNDP 2026's main climate model under the middle scenario, the weather most of TYNDP's own weather scenarios stand on.</p>
+<ul class="rules">
+<li><strong>A build is on one source</strong><p>A projection's years are calendar years, as the history's are, so 2025 is a year of both and of every model. A build that mixed them would read two different years under one label.</p><p class="by"><span class="badge ok">the config reader</span> takes one <code>climate_source</code>, and refuses a climate year outside its years.</p></li>
+<li><strong>A projection is a weather, not a forecast</strong><p>Its 2031 is a year the model's climate could have, not a prediction of 2031: use it for the spread of many years, as the history is used. Comparing one projected year with one observed year says nothing.</p></li>
+<li><strong>The leap days are there</strong><p>Copernicus serves every projection on the calendar, 29 February included, also for <code>CMR5</code>, whose own calendar has none. A projected year reads as a history year does.</p></li>
+</ul>
+</section>
+
+<section id="folder-names"><h2>Folder names</h2>
+<p>A folder of Copernicus files is named for what it holds, so that a config can say which one it reads and a second machine can fetch the same:</p>
+<pre><code>PECD42-&lt;kind&gt;-&lt;technology&gt;-&lt;climate source&gt;
+
+PECD42-onshore-SP277HH100-ERA5          onshore turbine SP277 HH100, the history
+PECD42-onshore-SP277HH100-CMR5-SSP245   the same turbine, CMR5 under SSP2-4.5
+PECD42-hydro-inflow-ERA5                the four inflow series
+PECD42-temperature-populationWeighted-MEHR-SSP585</code></pre>
+<p>A spec writes <code>{climate_source}</code> in place of the last part, and so may <code>output_folder_prefix</code>, so that a build on another source writes another folder:</p>
+<pre><code>climate_source = CMR5-SSP245
+output_folder_prefix = input-{climate_source}
+    'input_sub_folder': 'PECD42-onshore-SP277HH100-{climate_source}/',</code></pre>
+<ul class="rules trap">
+<li><strong>A folder of two sources</strong><p class="looks"><b>Looks like</b> an ordinary folder with more years in it.</p><p>A year of one source would follow a year of another, and the step between them would look like weather.</p><p class="by"><span class="badge ok">the build</span> counts only the files of the folder's own source as its years; hydro inflow refuses a folder that holds two; wind and solar warn of two downloads in one folder.</p></li>
+</ul>
+</section>
+
+<p class="group-h" data-toc="Downloading"><b>Downloading</b> · what the build asks, and fetching on your own</p>
+
+<section id="when-a-folder-is-missing"><h2>When a folder is missing</h2>
+<p>Before it builds anything, the build looks at every folder of the registry that its specs read, over the climate years of the config (temperature also the year before, which the first hours' 24-hour mean needs). A folder that lacks any of those years is listed, and the build asks whether to download them. A download takes roughly ten minutes a folder, most of it the store's own queue and run.</p>
+<ol class="rules">
+<li><strong>A yes downloads, and the build carries on</strong><p>The years the folders lack are fetched, the folders are checked again, and the build starts.</p></li>
+<li><strong>No answer in a minute is a no</strong><p>An automated run must not wait at a question forever.</p></li>
+<li><strong>A no stops the build</strong><p>It is usually a typo in a folder name, or a climate source not meant; and a build without its weather is not one to run.</p><p class="if"><b>If not</b> the build would write a folder whose wind or solar is missing, with a warning a long log can hide.</p></li>
+<li><strong>Without a terminal, nobody is asked and nothing is downloaded</strong><p>A scheduled job, a redirected input or a workflow tool gets the list and the command, and the build stops.</p></li>
+<li><strong><code>--download</code> answers yes in advance</strong><p>For a run you mean to leave alone: <code>python build_input_data.py src_files config_NT2026-ERA5-1980-2025.ini --download</code>.</p></li>
+</ol>
+<p>A folder that is not in the registry is not looked at: such a folder, <code>TYNDP2026-unit-limits/</code> for one, is not Copernicus's, and its processor says what it misses.</p>
+</section>
+
+<section id="fetching-without-a-build"><h2>Fetching without a build</h2>
+<p><code>download_timeseries.py</code>, beside <code>build_input_data.py</code>, fetches the same folders on its own. Running it is the approval: it fetches what it lists.</p>
+<pre><code>python download_timeseries.py src_files config_NT2026-ERA5-1980-2025.ini            what the config reads and lacks
+python download_timeseries.py src_files config_NT2026-ERA5-1980-2025.ini --check    what is there; fetches nothing
+python download_timeseries.py src_files --folder PECD42-PV-utilityFixed-CMR5-SSP245 --years 2025-2034</code></pre>
+<p>It needs a Copernicus account, the dataset's licence accepted, and your key in <code>copernicusAPI/API-key/API-key.txt</code>: <code>copernicusAPI/README.md</code> says how, and how the key is kept out of git. The store suspends accounts that send invalid requests or many at once, so every request is checked against the store's form first, and the requests go one at a time; the first that fails stops the rest. Only the years a folder lacks are fetched, so a stopped download picks up where it stopped. A request's values and timing, never the key, go to <code>src_files/timeseries/pecd_fetch_log.csv</code>.</p>
+</section>
+
+<section id="file-versions"><h2>File versions</h2>
+<p>Copernicus reprocesses a file now and then, serves the new one as a new file version, and withdraws the old: the history's temperature is <code>fv2</code> up to 2021 and <code>fv1</code> from 2022, one model's wind is <code>fv2</code> throughout. A year is offered under one version, so the download asks the store's form which, and fetches each year under it. A build reads whatever version a folder holds.</p>
+<p>That is also why a download made today can differ from one made last year, and nothing compares the two. A file's name carries its version; whether two machines' builds agree is checked by hand, on the time series they write.</p>
+</section>
+
+<section id="the-registry"><h2>The registry</h2>
+<p><code>src_files/timeseries_sources.csv</code> is a catalogue of download instructions, a row a folder stem: the variables (hydro inflow is four, one file each a year), PECD's technology number, the zones and how many years before the first climate year to fetch. The rows it ships are a starting set: every wind turbine, solar panel and solar thermal plant PECD 4.2 has, hydro inflow and the zones' temperature, each on one zoning. Add a row for anything else a config should read. Another zoning is a stem of its own, such as <code>PECD42-onshore-SP277HH100-P2ON</code> for ERAA 2026's zones, with the values its request takes, which <code>copernicusAPI/README.md</code> lists. A folder without a row is still read; it is only not checked or fetched.</p>
+</section>
+
+<section id="where-it-is-defined"><h2>Where it is defined</h2>
+<dl class="glance files" id="where-climate-sources-are-defined">
+<div><dt><a class="ref" href="../src/timeseries/climate_sources.py"><code>src/timeseries/climate_sources.py</code></a></dt><dd>the sources and their years: <code>HISTORY</code>, <code>HISTORY_YEARS</code>, <code>PROJECTION_YEARS</code>, <code>CLIMATE_MODELS</code>, <code>EMISSION_SCENARIOS</code>, <code>parse_climate_source</code>; the placeholder: <code>fill_placeholder</code>; a folder's stem and source: <code>match_folder</code>; its years: <code>file_year</code>, <code>missing_years</code>, <code>years_needed</code>; what a config reads: <code>folder_needs</code></dd></div>
+<div><dt><a class="ref" href="../src/infrastructure/config_reader.py"><code>src/infrastructure/config_reader.py</code></a></dt><dd>the setting and the year range: <code>climate_source</code>, <code>_parse_climate_data</code>, <code>max_timeseries_days</code>; the folders filled: <code>_fill_spec_folders</code></dd></div>
+<div><dt><a class="ref" href="../build_input_data.py"><code>build_input_data.py</code></a></dt><dd>the question before a build: <code>_copernicus_folders_ready</code>; <code>--download</code></dd></div>
+<div><dt><a class="ref" href="../src/utils.py"><code>src/utils.py</code></a></dt><dd>the question's minute, and no terminal: <code>ask_yes_no</code></dd></div>
+<div><dt><a class="ref" href="../download_timeseries.py"><code>download_timeseries.py</code></a></dt><dd>the requests: <code>base_request</code>, <code>requests_of</code>, <code>MAX_COST</code>; a request's files into the folder: <code>settle</code></dd></div>
+<div><dt><a class="ref" href="../copernicusAPI/cds.py"><code>copernicusAPI/cds.py</code></a></dt><dd>the key, the form check and the one fetch at a time: <code>read_key</code>, <code>invalid</code>, <code>fetch</code></dd></div>
+<div><dt><a class="ref" href="../src_files/timeseries_sources.csv"><code>src_files/timeseries_sources.csv</code></a></dt><dd>the registry <span class="badge ok">in git</span></dd></div>
+<div><dt><code>src_files/timeseries/PECD42-*/</code></dt><dd>the downloaded files <span class="badge warn">downloaded</span></dd></div>
+</dl>
+</section>
+
+<footer class="foot"><p>See also <a href="vre-timeseries.html">Wind and solar</a>, <a href="hydro-pecd42.html">Hydro</a>, <a href="tyndp2026-weather-timeseries.html">TYNDP 2026 weather</a> and <a href="tyndp2026-scenario.html">the TYNDP 2026 scenario</a>.</p></footer>
+</main></div>
+</body></html>

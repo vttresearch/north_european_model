@@ -191,12 +191,14 @@ def run_fake_processor(
     source_data: dict[str, pd.DataFrame] | None = None,
     frames: str = "{}",
     nothing_to_build: str = "False",
+    scenario_year: int | None = None,
 ) -> FakeRun:
     """Run a synthetic processor through the real ``ProcessorRunner``.
 
     `raw_source` writes the module verbatim instead of using the template, for
     cases where the *module* is malformed rather than its return value -- e.g. a
-    file with no class of the required name.
+    file with no class of the required name. `scenario_year` is the build's, as
+    the timeseries pipeline hands it to the runner.
     """
     if raw_source is not None:
         folder = tmp_path / "processors"
@@ -243,6 +245,7 @@ def run_fake_processor(
         cache_manager=cache_manager,
         source_data_pipeline=source_data_pipeline,
         logger=logger,
+        scenario_year=scenario_year,
     )
 
     return FakeRun(

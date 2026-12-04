@@ -18,7 +18,9 @@ from src.timeseries.timeseries_inputs import TimeseriesPipelineInputs
 from src.timeseries.timeseries_pipeline import TimeseriesPipeline
 from src.bb_excel.bb_excel_inputs import BBExcelInputs
 from src.bb_excel.bb_excel_pipeline import BBExcelPipeline
-from src.utils import parse_sys_args, force_utf8_output
+from src.timeseries import climate_sources
+from src.utils import ask_yes_no, parse_sys_args, force_utf8_output
+import download_timeseries
 
 #: Project root -- this file's own directory. Output folders are created here by
 #: default rather than in the working directory, so the same command produces
@@ -44,13 +46,44 @@ def partial_banner(causes: list[str]) -> list[str]:
     ]
 
 
+def _copernicus_folders_ready(input_folder: Path, config_file: Path, config: dict,
+                              download: bool) -> bool:
+    """Whether every Copernicus folder of the registry that the build reads is complete here.
+
+    A folder that lacks years is downloaded after a yes, or at once with --download.
+    The question waits a minute, and no answer is a no; without a terminal to ask on,
+    nothing is downloaded. A no stops the build: it is usually a typo to fix, and a
+    build without its weather is not one to run. See docs/climate-sources.html.
+    """
+    needs = [need for need in climate_sources.folder_needs(input_folder, config) if need.missing]
+    if not needs:
+        return True
+    command = f"python download_timeseries.py {input_folder} {config_file.name}"
+    print(f"\nThe build reads {len(needs)} Copernicus folder(s) that this machine lacks in full:")
+    for line in download_timeseries.describe(needs):
+        print(f"  {line}")
+    if not download:
+        answer = ask_yes_no(f"Download them now, about ten minutes a folder?", timeout=60)
+        if not answer:
+            reason = ("There is no terminal to ask on, so nothing is downloaded"
+                      if answer is None else "Not downloaded")
+            print(f"{reason}, and the build stops here. Download them with\n    {command}\n"
+                  f"or build with --download.")
+            return False
+    return download_timeseries.download(needs, input_folder) == 0
+
+
 def main(input_folder: Path, config_file: Path, output_root: Path | None = None,
-         variant: str | None = None):
+         variant: str | None = None, download: bool = False):
     """Build Backbone input data for every scenario the config declares.
 
     variant:
         One build of the config's `variants` to build, or None for every build.
         An unknown name raises, listing the builds there are.
+
+    download:
+        Download any Copernicus folder the build reads and this machine lacks
+        without asking first. Without it the build asks, and stops at a no.
 
     output_root:
         Where the per-scenario output folders are created. Defaults to the
@@ -93,6 +126,11 @@ def main(input_folder: Path, config_file: Path, output_root: Path | None = None,
 
     # Before the logger exists, so an unknown --variant raises, naming the builds.
     builds = config_reader.selected_builds(config, variant)
+
+    # The Copernicus folders the build reads and this machine lacks: fetched with
+    # the user's yes or --download, and otherwise the build stops before it starts.
+    if not _copernicus_folders_ready(input_folder, config_file, config, download):
+        return 1
 
 
 
@@ -752,6 +790,7 @@ def _log_gams_settings(logger, settings: dict) -> None:
 
 if __name__ == "__main__":
     # Parse CLI arguments
-    input_folder, config_file, variant = parse_sys_args(with_variant=True)
+    input_folder, config_file, variant, download = parse_sys_args(with_variant=True,
+                                                                  with_download=True)
     print(f"\nLaunching pipelines defined in: {config_file}")
-    main(input_folder, config_file, variant=variant)
+    main(input_folder, config_file, variant=variant, download=download)

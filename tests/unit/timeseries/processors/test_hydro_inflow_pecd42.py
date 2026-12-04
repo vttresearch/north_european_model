@@ -11,6 +11,8 @@ wrong:
   source zones;
 - a weather scenario is one projected year of one climate model, read by a table,
   and written under every climate year of the config;
+- a projection's folder is read on the calendar as history is, and a folder of
+  two climate sources is refused;
 - only the nodes the model has are built, and nothing is repaired: a zero week
   is the source's own value;
 - a zone's factor, where the spec gives one, is the only change to a value: it
@@ -54,8 +56,9 @@ def write_year(folder: Path, year: int, series: str, zones: dict, *, model: str 
     for zone, values in zones.items():
         frame[zone] = values
     stream = f"P_CMI6_CMCC_{model}" if model else "H_ERA5_ECMW_T639"
+    scenario = "SP245" if model else "NA---"
     name = (f"{stream}_{series}_0000m_Pecd_SZON_S{start:%Y%m%d}0000_E{end:%Y%m%d}0000_NRG_TIM_07d_NA-_noc_org_"
-            f"NA_NA---_NA---_StRnF_PECD4.2_fv1.csv")
+            f"NA_{scenario}_NA---_StRnF_PECD4.2_fv1.csv")
     folder.mkdir(parents=True, exist_ok=True)
     (folder / name).write_text(HEADER.format(unit=unit) + frame.to_csv(index=False, lineterminator="\n"))
     return folder / name
@@ -129,6 +132,23 @@ class TestHistory:
         assert not logger.warnings
 
 
+class TestProjectionOnTheCalendar:
+    def test_a_projection_s_years_are_the_climate_years(self, tmp_path):
+        write_year(tmp_path, 2030, "HRI", {"XX00": 168.0}, model="CMR5")
+        write_year(tmp_path, 2031, "HRI", {"XX00": 336.0}, model="CMR5")
+        result, logger = run(tmp_path, start=2030, end=2031)
+        series = result.set_index("time")["value"]
+        assert series[pd.Timestamp("2030-06-01")] == 1.0 and series[pd.Timestamp("2031-06-01")] == 2.0
+        assert len(series) == 2 * 8760 and not series.isna().any()
+        logger.assert_logged("climate model CMR5 under SSP245, 2030 to 2031", level="info")
+
+    def test_a_folder_of_two_climate_sources_is_refused(self, tmp_path):
+        write_year(tmp_path, 2014, "HRI", {"XX00": 168.0})
+        write_year(tmp_path, 2015, "HRI", {"XX00": 168.0}, model="CMR5")
+        with pytest.raises(SourceDataError):
+            run(tmp_path, start=2014, end=2015)
+
+
 class TestWhatIsBuilt:
     def test_only_the_nodes_the_model_has(self, tmp_path):
         write_year(tmp_path, 2014, "HRI", {"XX00": 168.0, "YY00": 168.0})
@@ -152,7 +172,7 @@ class TestWhatIsBuilt:
     def test_a_folder_without_files_is_said(self, tmp_path):
         result, logger = run(tmp_path)
         assert result.empty
-        logger.assert_logged("holds no PECD 4.2 hydro inflow file of the historical stream", level="warn")
+        logger.assert_logged("holds no PECD 4.2 hydro inflow file", level="warn")
 
     def test_a_file_that_states_another_unit_is_refused(self, tmp_path):
         write_year(tmp_path, 2014, "HRI", {"XX00": 168.0}, unit="GWh")

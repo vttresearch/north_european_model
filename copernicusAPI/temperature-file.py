@@ -19,15 +19,22 @@ city points are 54 cities of North Africa and the Middle East. A day the station
 station's mean plus the two stations' mean difference in that calendar month. Without the FMI file the city columns
 are left out, and the script says so.
 
-Fetch first, from the model folder, one request at a time. PECD serves the zones' temperature as file version fv2
-up to 2021 and fv1 from 2022, so it takes two requests, into two empty folders:
+Fetch first, from the model folder: download_timeseries.py takes each year under the file version PECD serves it
+in (fv2 up to 2021, fv1 from 2022), one request at a time:
 
-    python -I copernicusAPI/query-pecd.py population_weighted_temperature - szon 1979-2021 src_files/timeseries/PECD42-temperature-populationWeighted --version fv2
-    python -I copernicusAPI/query-pecd.py population_weighted_temperature - szon 2022-2025 src_files/timeseries/PECD42-temperature-fv1
+    python download_timeseries.py src_files --folder PECD42-temperature-populationWeighted-ERA5 --years 1979-2025
 
-then move the files of the second folder into the first, and run
+then run
 
     python -I copernicusAPI/temperature-file.py [--years 1980-2025] [--check]
+
+A climate model's projection (--source, a climate source such as CMR5-SSP245) is read from its own folder,
+PECD42-temperature-populationWeighted-<source>, and written to src_files/timeseries/temperature-<source>/, which a
+district heating spec on that source names as its input_sub_folder. The projection has no city points: a city is its
+zone plus the city's mean difference to the zone in that calendar month, measured on the history 1980-2025 (FMI's
+daily means against PECD's zone). The year before the first is needed here too, so a projection's first year is 2016:
+
+    python -I copernicusAPI/temperature-file.py --source CMR5-SSP245 --years 2025-2034
 
 --check says what the folder holds and writes nothing. The script stops, writing nothing, at a folder that misses an
 hour or holds one twice, at a unit it does not know, and at a temperature outside -70 to 60 degrees Celsius.
@@ -45,8 +52,11 @@ sys.path.insert(0, str(HERE))
 import cds  # noqa: E402
 
 TARGET = HERE.parent / "src_files" / "timeseries"
-ZONES = "PECD42-temperature-populationWeighted"
+HISTORY = "ERA5"
+ZONES = "PECD42-temperature-populationWeighted-ERA5"
 OUTPUT = "temperature_PECD42.csv"
+#: The history years a city's monthly offset to its zone is measured over, for a projection.
+OFFSET_YEARS = (1980, 2025)
 
 #: A shorter key -> the PECD zone it carries. PECD's zones hold southern Norway as one, NOS0, where the model has
 #: NOS1, NOS2 and NOS3: under NOS, the three reach it by their three-letter key.
@@ -152,25 +162,53 @@ def city_columns(zones, first, last):
     return out, lines
 
 
+def city_offsets():
+    """{key: mean difference to its zone by calendar month}, measured on the history, and lines saying so.
+
+    A climate model's projection has no city points, so a city is its zone plus the difference the history shows
+    between the two in that month: a coastal city's milder winter, an inland one's colder.
+    """
+    first, last = pd.Timestamp(f"{OFFSET_YEARS[0] - 1}-12-31 00:00"), pd.Timestamp(f"{OFFSET_YEARS[1]}-12-31 23:00")
+    zones, units = read_folder(TARGET / ZONES)
+    zones = celsius(hours_of(zones, first, last, ZONES), units, ZONES)
+    cities, lines = city_columns(zones, first, last)
+    offsets = {}
+    for key, series in cities.items():
+        difference = (series - zones[CITY_KEYS[key][0]])[f"{OFFSET_YEARS[0]}-01-01":]
+        offsets[key] = difference.groupby(difference.index.month).mean()
+        lines.append(f"{key}: {', '.join(f'{v:+.1f}' for v in offsets[key])} C by month, "
+                     f"{OFFSET_YEARS[0]}-{OFFSET_YEARS[1]}")
+    return offsets, lines
+
+
 def main():
     args = sys.argv[1:]
+    source = args[args.index("--source") + 1] if "--source" in args else HISTORY
+    if source != HISTORY and "--years" not in args:
+        sys.exit("a projection needs --years, e.g. --years 2025-2034")
     first_year, last_year = years_of(args[args.index("--years") + 1] if "--years" in args else "1980-2025")
     first = pd.Timestamp(f"{first_year - 1}-12-31 00:00")
     last = pd.Timestamp(f"{last_year}-12-31 23:00")
+    folder = ZONES if source == HISTORY else ZONES.replace(f"-{HISTORY}", f"-{source}")
 
-    zones, units = read_folder(TARGET / ZONES)
-    print(f"{ZONES}: {len(zones.columns)} zones, {zones.index[0]} to {zones.index[-1]}, unit {', '.join(units)}")
+    zones, units = read_folder(TARGET / folder)
+    print(f"{folder}: {len(zones.columns)} zones, {zones.index[0]} to {zones.index[-1]}, unit {', '.join(units)}")
     unknown = sorted({zone for zone in ZONE_ALIASES.values() if zone not in zones.columns})
     if unknown:
-        sys.exit(f"{ZONES} holds no zone named {', '.join(unknown)}")
+        sys.exit(f"{folder} holds no zone named {', '.join(unknown)}")
     if "--check" in args:
-        hours_of(zones, first, last, ZONES)
+        hours_of(zones, first, last, folder)
         print(f"complete from {first} to {last}")
         return 0
 
-    zones = celsius(hours_of(zones, first, last, ZONES), units, ZONES)
+    zones = celsius(hours_of(zones, first, last, folder), units, folder)
     aliases = pd.DataFrame({key: zones[zone] for key, zone in ZONE_ALIASES.items()}, index=zones.index)
-    cities, lines = city_columns(zones, first, last)
+    if source == HISTORY:
+        cities, lines = city_columns(zones, first, last)
+    else:
+        offsets, lines = city_offsets()
+        cities = {key: zones[CITY_KEYS[key][0]] + offset.reindex(zones.index.month).to_numpy()
+                  for key, offset in offsets.items()}
     for line in lines:
         print(line)
     out = pd.concat([zones, aliases, pd.DataFrame(cities, index=zones.index)], axis=1)
@@ -184,7 +222,8 @@ def main():
     if low < PLAUSIBLE[0] or high > PLAUSIBLE[1]:
         sys.exit(f"temperatures from {low:.1f} to {high:.1f} C: outside {PLAUSIBLE}")
 
-    path = TARGET / OUTPUT
+    path = TARGET / OUTPUT if source == HISTORY else TARGET / f"temperature-{source}" / OUTPUT
+    path.parent.mkdir(exist_ok=True)
     out.round(2).to_csv(path, index_label="Time", date_format="%Y-%m-%d %H:%M:%S", lineterminator="\n")
     print(f"Wrote {path}: {len(out)} hours, {len(out.columns) - len(aliases.columns) - len(cities)} zones, "
           f"{len(aliases.columns)} alias(es) and {len(cities)} city key(s)"

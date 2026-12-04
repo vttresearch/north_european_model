@@ -80,6 +80,8 @@ class CacheManager:
     _OVERALL_CODE_FILES = [
         Path("./build_input_data.py"),
         Path("./src/infrastructure/config_reader.py"),
+        # The climate sources and the folder names config_reader fills in from them.
+        Path("./src/timeseries/climate_sources.py"),
         Path("./src/infrastructure/cache_manager.py"),
         Path("./src/utils.py"),
         Path("./src/hash_utils.py"),

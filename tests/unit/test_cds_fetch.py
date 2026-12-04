@@ -4,7 +4,7 @@ No request leaves this machine: the client is a stand-in. ``fetch`` is the only
 way the scripts reach the Copernicus Climate Data Store, and two things about it
 are worth holding:
 
-- **"successful" means the files are in the folder.** ``fetch-model-weather.py``
+- **"successful" means the files are in the folder.** ``download_timeseries.py``
   sends its next request only after a successful one, so a download that could
   not be unpacked must not read as success;
 - **nothing the form would refuse is submitted, and nothing runs beside another

@@ -1,0 +1,35 @@
+# Download instructions for Copernicus PECD 4.2 folders: a row a folder stem, and the request to the
+# Climate Data Store that fills it. The rows below are a starting set: add a row for any other
+# technology, zoning or variable a config should read. A folder is <stem>-<climate source>, ERA5 (history)
+# or <model>-<SSP> (a projection), e.g. PECD42-onshore-SP277HH100-ERA5. download_timeseries.py fetches
+# from this table, and build_input_data.py asks before fetching a listed folder this machine lacks.
+# A build reads any folder its specs name; a folder not listed here is not checked or fetched.
+# docs/climate-sources.html.
+#   variables     CDS variable names, ';' between them: one file a variable and year
+#   technology    PECD's technology code, '-' where the variable has none
+#   spatial       PECD's zoning: peon/peof are ERAA 2025's wind zones, szon the bidding zones
+#   years_before  years fetched before the first climate year: a 24-hour mean needs the day before
+folder,variables,technology,spatial,years_before,holds
+PECD42-onshore-current,wind_power_onshore_capacity_factor,30,peon,0,onshore wind: the existing fleet's turbines
+PECD42-onshore-SP199HH100,wind_power_onshore_capacity_factor,31,peon,0,onshore wind turbine: 199 W/m2 at 100 m
+PECD42-onshore-SP199HH150,wind_power_onshore_capacity_factor,32,peon,0,onshore wind turbine: 199 W/m2 at 150 m
+PECD42-onshore-SP199HH200,wind_power_onshore_capacity_factor,33,peon,0,onshore wind turbine: 199 W/m2 at 200 m
+PECD42-onshore-SP277HH100,wind_power_onshore_capacity_factor,34,peon,0,onshore wind turbine: 277 W/m2 at 100 m
+PECD42-onshore-SP277HH150,wind_power_onshore_capacity_factor,35,peon,0,onshore wind turbine: 277 W/m2 at 150 m
+PECD42-onshore-SP277HH200,wind_power_onshore_capacity_factor,36,peon,0,onshore wind turbine: 277 W/m2 at 200 m
+PECD42-onshore-SP335HH100,wind_power_onshore_capacity_factor,37,peon,0,onshore wind turbine: 335 W/m2 at 100 m
+PECD42-onshore-SP335HH150,wind_power_onshore_capacity_factor,38,peon,0,onshore wind turbine: 335 W/m2 at 150 m
+PECD42-onshore-SP335HH200,wind_power_onshore_capacity_factor,39,peon,0,onshore wind turbine: 335 W/m2 at 200 m
+PECD42-offshore-current,wind_power_offshore_capacity_factor,20,peof,0,offshore wind: the existing fleet's turbines; empty where no park stood in 2020
+PECD42-offshore-SP316HH155,wind_power_offshore_capacity_factor,21,peof,0,offshore wind turbine: 316 W/m2 at 155 m
+PECD42-offshore-SP370HH155,wind_power_offshore_capacity_factor,22,peof,0,offshore wind turbine: 370 W/m2 at 155 m
+PECD42-PV-rooftopIndustrial,solar_photovoltaic_generation_capacity_factor,60,szon,0,solar PV: industrial rooftop
+PECD42-PV-rooftopResidential,solar_photovoltaic_generation_capacity_factor,61,szon,0,solar PV: residential rooftop
+PECD42-PV-utilityFixed,solar_photovoltaic_generation_capacity_factor,62,szon,0,solar PV: utility-scale fixed
+PECD42-PV-utilityTracking,solar_photovoltaic_generation_capacity_factor,63,szon,0,solar PV: utility-scale one-axis tracking
+PECD42-CSP-noStoragePreDispatch,concentrated_solar_generation_capacity_factor,40,peon,0,solar thermal power: no storage; before dispatch
+PECD42-CSP-noStorage,concentrated_solar_generation_capacity_factor,41,peon,0,solar thermal power: no storage; dispatched
+PECD42-CSP-storage7hPreDispatch,concentrated_solar_generation_capacity_factor,42,peon,0,solar thermal power: 7 hours of storage; before dispatch
+PECD42-CSP-storage7h,concentrated_solar_generation_capacity_factor,43,peon,0,solar thermal power: 7 hours of storage; dispatched
+PECD42-hydro-inflow,hydropower_reservoir_inflow;hydropower_run_of_river_inflow;hydropower_run_of_river_with_pondage_inflow;hydropower_open_loop_pumped_storage_inflow,-,szon,0,hydro inflow: reservoir; run-of-river; pondage; open-loop pumped storage; weekly MWh
+PECD42-temperature-populationWeighted,population_weighted_temperature,-,szon,1,temperature: population-weighted mean of each bidding zone

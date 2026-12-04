@@ -32,6 +32,10 @@ dependencies:
   # traceback. OpenBLAS is one DLL and works however the interpreter is started.
   - libblas=*=*openblas
   - pyarrow
+  # The Copernicus Climate Data Store's client: a build downloads the weather folders it
+  # reads and this machine lacks (download_timeseries.py). copernicusAPI/README.md sets up
+  # the account and key.
+  - ecmwf-datastores-client>=0.5
   - tqdm
   - openpyxl
   - matplotlib

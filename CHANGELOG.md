@@ -29,6 +29,17 @@ not build and why, and has a documentation page of its own.
   `weather_scenario: 'history'` reads a block a climate year (`CY<year>`).
   [docs/tyndp2026-weather-timeseries.html](docs/tyndp2026-weather-timeseries.html#demand)
 - wind and solar: [docs/vre-timeseries.html](docs/vre-timeseries.html)
+- `climate_source`: a build is on PECD 4.2's history (`ERA5`, the default) or one climate
+  model's projection (`CMR5-SSP245`, 2015-2100). Copernicus folders are named
+  `PECD42-<kind>-<technology>-<climate source>`, and a spec writes `{climate_source}`;
+  the PECD 4.2 folders were renamed so. A build asks before downloading a folder it
+  lacks (`--download`, `download_timeseries.py`); `copernicusAPI/fetch-model-weather.py`
+  is removed. [docs/climate-sources.html](docs/climate-sources.html)
+- `weather_scenario` may be one a scenario year, `{2030: 'WS003', 2035: 'WS037'}`.
+- `elec_demand_fromTemperature`: each climate year's demand from its temperature.
+  [docs/tyndp2026-weather-timeseries.html](docs/tyndp2026-weather-timeseries.html#demand-from-temperature)
+- `hydro_inflow_PECD42` reads a projection's folder on the calendar, and refuses a
+  folder of two climate sources.
 - `VRE_MAF2019` and `hydro_mingen_limits_MAF2019` removed. A config still naming
   either writes no timeseries for it; switch to `VRE_PECD`.
 - Demand grids with no processor of their own get a constant `influx` instead of
