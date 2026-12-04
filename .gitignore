@@ -60,6 +60,25 @@ __pycache__/
 !/src_files/timeseries/PEMMDB_*.xlsx
 !/src_files/timeseries/Temperature.csv
 
+# Same for data_files: the source workbooks listed here are shared, and any other
+# workbook -- your own scenario, a study's add-on, a trial copy -- stays on your
+# machine. A new workbook to share needs its own '!' line.
+/src_files/data_files/*
+!/src_files/data_files/Finland_dheat_and_industry.xlsx
+!/src_files/data_files/H2 heavy.xlsx
+!/src_files/data_files/TYNDP-2026_National_Trends.xlsx
+!/src_files/data_files/demanddata_DH_own_projection.xlsx
+!/src_files/data_files/demanddata_other.xlsx
+!/src_files/data_files/dheat_balticData.xlsx
+!/src_files/data_files/dheat_unitdata_PL_DE_AT.xlsx
+!/src_files/data_files/dheat_unitdata_SE_DK.xlsx
+!/src_files/data_files/hydropower-compilation.xlsx
+!/src_files/data_files/industrialCHP.xlsx
+!/src_files/data_files/transferdata_TYNDP2020.xlsx
+!/src_files/data_files/transferdata_additional1.xlsx
+!/src_files/data_files/unittypedata_compilation.xlsx
+!/src_files/data_files/unittypedata_nuclear-lwr-smr.xlsx
+
 # Same for data_scripts: a script that makes a source workbook is shared, the
 # source files it downloads and what it writes beside them are not.
 /src_files/data_scripts/*
@@ -90,12 +109,10 @@ __pycache__/
 # to start a run.
 /*.cmd
 
-# Observed Trends is not shared: its configs and workbooks stay on the machine that
-# has them, beside the shared ones, so that it still builds there. The TYNDP 2024
-# workbook the same, where work on a machine still reads it.
+# Observed Trends is not shared: its configs stay on the machine that has them, beside
+# the shared ones, so that it still builds there. Its workbooks, and the TYNDP 2024 one,
+# are kept out by the data_files allowlist above.
 /src_files/config_OT*.ini
-/src_files/data_files/ObservedTrends*.xlsx
-/src_files/data_files/TYNDP-2024_National_Trends.xlsx
 
 # personal notes
 todo.txt
