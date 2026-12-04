@@ -11,7 +11,7 @@
      does and what it moves in the results, whether a run used it, then maintenance.
      README.md, mod-simplify-NEBB/README.md and CHANGELOG.md cite the page as a whole; no section
      title is quoted in code. mod-simplify-NEBB/README.md says this page says where and why the mod
-     stops on the folders config_NT2026.ini builds: #shipped-config, in "When to use it", does, and
+     stops on the folders config_NT2026-ERA5-1980-2025.ini builds: #shipped-config, in "When to use it", does, and
      identified-gaps.html links to it. Ids kept from the old mod-simplifying-NEBB.md: every heading's,
      and #one-minute-summary on the strip; #every-check is on the rule cards.
      Keep in step:
@@ -26,7 +26,7 @@
        changes_loop.inc word for word; the three log lines under "Seeing that it ran" quote their
        put log statements. Change a quote when its code changes. Every other stop states its own
        cause: the page keeps the kinds, as rule cards, and leaves the wording to the code.
-     - The three stops of config_NT2026.ini's folders were read from the mod's code against the
+     - The three stops of config_NT2026-ERA5-1980-2025.ini's folders were read from the mod's code against the
        config (bb_t_jump, userconstraintdata_files) and the scenario's workbook (PL00_ror has no
        start level). Recheck them when either changes.
      Shared looks and behaviour, and the list of pages: assets/docs.css and assets/docs.js. -->
@@ -44,11 +44,11 @@
 <main id="main">
 <header class="page-head"><p class="crumb" id="crumb"><a href="index.html">Docs</a></p>
 <h1>Simplifying the model for speed</h1>
-<p class="lede">A Backbone mod for schedule runs at a day a solve, on data that already runs cleanly. It makes each solve cheaper by writing the same model with fewer equations and variables, in the four ways drawn below, and it stops before the first solve on anything it does not handle. <strong>It stops on every folder <code>src_files/config_NT2026.ini</code> builds</strong>: they solve a week at a time, carry user constraints, and their Polish hydro does not meet the merge's checks.</p>
+<p class="lede">A Backbone mod for schedule runs at a day a solve, on data that already runs cleanly. It makes each solve cheaper by writing the same model with fewer equations and variables, in the four ways drawn below, and it stops before the first solve on anything it does not handle. <strong>It stops on every folder <code>src_files/config_NT2026-ERA5-1980-2025.ini</code> builds</strong>: they solve a week at a time, carry user constraints, and their Polish hydro does not meet the merge's checks.</p>
 <dl class="strip" id="one-minute-summary">
 <div><dt>Works with</dt><dd>schedule runs at a day a solve: <code>bb_t_jump = 24</code>, the default, on hourly steps</dd></div>
 <div><dt>Stops on</dt><dd>user constraints, reserves, capacity margins, emission caps and the other group policies, nonanticipativity, a branch that ends <code>'bound'</code>: <a href="#every-check">the rules</a></dd></div>
-<div><dt>Shipped config</dt><dd><span class="badge warn">stops</span> on the folders of <code>config_NT2026.ini</code>, before the first solve: <a href="#shipped-config">why</a></dd></div>
+<div><dt>Shipped config</dt><dd><span class="badge warn">stops</span> on the folders of <code>config_NT2026-ERA5-1980-2025.ini</code>, before the first solve: <a href="#shipped-config">why</a></dd></div>
 <div><dt>Data</dt><dd>one that already runs without it: most balance dummies are gone, so a fault in the data makes a solve fail instead of showing</dd></div>
 <div><dt>Loads with</dt><dd>its folder as <code>--mod1_dir</code>, after the bare <code>--</code> of a <code>run_model.py</code> command: <a href="#loading-it">the command</a></dd></div>
 <div><dt>One switch</dt><dd><code>--msn_keepDummies=yes</code> keeps every balance dummy; the other parts are always on</dd></div>
@@ -156,7 +156,7 @@
 
 <section id="when-to-use-it"><h2>When to use it</h2>
 <p>For production runs on input data that already runs without it: long runs, sweeps, many climate years. Every part is on whenever the mod is loaded.</p>
-<p id="shipped-config"><strong>It does not run on the folders <code>src_files/config_NT2026.ini</code> builds</strong>, and no config in git builds one it runs on. Three of its checks stop them before the first solve. A run prints the first it meets; here they are in that order:</p>
+<p id="shipped-config"><strong>It does not run on the folders <code>src_files/config_NT2026-ERA5-1980-2025.ini</code> builds</strong>, and no config in git builds one it runs on. Three of its checks stop them before the first solve. A run prints the first it meets; here they are in that order:</p>
 <div class="says">
 <div class="msg" data-level="error"><span class="lvl">stops · as the input is read</span><code>mod-simplify-NEBB: every storage of the Polish merge needs a constant start level or share</code><p>The scenario's run-of-river node in Poland, <code>PL00_ror</code>, has no storage and so no start level, and the merge starts the storage it joins from the sum of all four.</p></div>
 <div class="msg" data-level="error"><span class="lvl">stops · before the first solve</span><code>mod-simplify-NEBB: 24 h blocks need t_jump = 24</code><p>The config sets <code>bb_t_jump = 168</code>, and the scenario's seasonal reservoirs qualify for day blocks.</p></div>

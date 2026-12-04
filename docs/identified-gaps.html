@@ -99,7 +99,7 @@
 <span id="a-run-of-a-label-the-build-did-not-write"></span>
 <h4>A run's year is not checked against the years its folder was built with&nbsp;<span class="lv" data-level="silent">silent</span></h4>
 <dl>
-<div><dt>Today</dt><dd><code>run_model.py</code> takes any <code>--year</code> (default 1998), and a year the folder was not built with loads no series, without a word. Every folder the shipped config builds needs <code>--year 1982</code>.</dd></div>
+<div><dt>Today</dt><dd><code>run_model.py</code> takes any <code>--year</code> (default 1998), and a year the folder was not built with loads no series, without a word. Every folder of the validation build needs <code>--year 1982</code>; one of <code>config_NT2026-ERA5-1980-2025.ini</code> a year of its <code>climate_data</code>.</dd></div>
 <div><dt>Code</dt><dd><a class="ref" href="../run_model.py#L494"><code>run_model.py:494</code></a>; <code>update_import_timeseries_inc</code>, <a class="ref" href="../src/timeseries/timeseries_helpers.py#L288"><code>timeseries_helpers.py:288</code></a></dd></div>
 <div><dt>Would take</dt><dd>A year the folder was not built with, refused.</dd></div>
 <div><dt>Page</dt><dd><a href="running-the-model.html#traps-that-have-already-cost-time-here">Running the model: traps</a>; <a href="tyndp2026-weather-timeseries.html#water-of-the-same-year">The year a run takes is a label</a></dd></div>
@@ -109,8 +109,8 @@
 <article class="lk-item gap" id="weather-scenario-not-compared-across-specs" data-tags="ts nt" data-k="weather_scenario WS003 specs agree config reader">
 <h4>Specs may name different weather scenarios&nbsp;<span class="lv" data-level="silent">silent</span></h4>
 <dl>
-<div><dt>Today</dt><dd>Each of the shipped config's seven specs carries its own <code>weather_scenario</code>. Specs that disagree build wind of one weather and demand of another.</dd></div>
-<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/base_TYNDP2026.py#L96"><code>base_TYNDP2026.py:96</code></a>; the specs in <a class="ref" href="../src_files/config_NT2026.ini"><code>config_NT2026.ini</code></a></dd></div>
+<div><dt>Today</dt><dd>Each of the validation build's seven specs carries its own <code>weather_scenario</code>. Specs that disagree build wind of one weather and demand of another.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/base_TYNDP2026.py#L96"><code>base_TYNDP2026.py:96</code></a>; the specs in <a class="ref" href="../src_files/config_NT2026-validation.ini"><code>config_NT2026-validation.ini</code></a></dd></div>
 <div><dt>Would take</dt><dd>A check in the config reader that the specs agree.</dd></div>
 <div><dt>Page</dt><dd><a href="tyndp2026-weather-timeseries.html#in-the-config">TYNDP 2026 weather: in the config</a></dd></div>
 </dl>
@@ -798,8 +798,8 @@
 <article class="lk-item gap" id="tyndp2026-own-district-heating" data-tags="nt wb" data-k="district heating dheat industry CHP heat-bound must-run add-on">
 <h4>The shipped scenario has no heat or industry of the model's own&nbsp;<span class="lv" data-level="none">—</span></h4>
 <dl>
-<div><dt>Today</dt><dd><code>config_NT2026.ini</code> reads TYNDP's view alone, with plants that run for heat held by TYNDP's monthly must-run. The district heating processor and workbooks in git are read by no config.</dd></div>
-<div><dt>Code</dt><dd><a class="ref" href="../src_files/config_NT2026.ini#L5"><code>config_NT2026.ini:5</code></a>, its workbooks at <a class="ref" href="../src_files/config_NT2026.ini#L94"><code>:94</code></a></dd></div>
+<div><dt>Today</dt><dd><code>config_NT2026-ERA5-1980-2025.ini</code> reads TYNDP's view alone, with plants that run for heat held by TYNDP's monthly must-run. The district heating processor and workbooks in git are read by no config.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini#L8"><code>config_NT2026-ERA5-1980-2025.ini:8</code></a>, its workbooks at <a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini#L101"><code>:101</code></a></dd></div>
 <div><dt>Would take</dt><dd>An add-on workbook and the district heating spec; the two district heating entries under <a href="#does-not-fit">Does not fit</a> stand in the way.</dd></div>
 <div><dt>Page</dt><dd><a href="tyndp2026-scenario.html#what-is-carried-from-tyndp-2026">What is carried</a>; <a href="unit-limits-timeseries.html#the-shipped-table">Unit limits by month</a></dd></div>
 </dl>
@@ -835,8 +835,8 @@
 <article class="lk-item gap" id="tyndp2026-time-series-not-published" data-tags="nt ts" data-k="time series not in git weather EV hydro level limits unit limits published scripts is not there">
 <h4>The shipped config cannot be built from the repository alone&nbsp;<span class="lv" data-level="warn">warn</span></h4>
 <dl>
-<div><dt>Today</dt><dd>Its weather, vehicle, hydro level and unit limit files are made by scripts outside the repository, and its hydro inflow is fetched by whoever builds. A spec without its file warns and builds nothing.</dd></div>
-<div><dt>Code</dt><dd><a class="ref" href="../src_files/config_NT2026.ini#L13"><code>config_NT2026.ini:13</code></a>; <a class="ref" href="../ATTRIBUTION.md"><code>ATTRIBUTION.md</code></a>, "TYNDP 2026"; the warning, <a class="ref" href="../src/timeseries/processors/base_TYNDP2026.py#L112"><code>base_TYNDP2026.py:112</code></a></dd></div>
+<div><dt>Today</dt><dd>Its vehicle, hydro level, unit limit and demand response files, and the validation build's weather, are made by scripts outside the repository; the Copernicus folders are fetched by whoever builds. A spec without its file warns and builds nothing.</dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini#L19"><code>config_NT2026-ERA5-1980-2025.ini:19</code></a>; <a class="ref" href="../ATTRIBUTION.md"><code>ATTRIBUTION.md</code></a>, "TYNDP 2026"; the warning, <a class="ref" href="../src/timeseries/processors/base_TYNDP2026.py#L112"><code>base_TYNDP2026.py:112</code></a></dd></div>
 <div><dt>Would take</dt><dd>The files, or the scripts that make them, in git.</dd></div>
 <div><dt>Page</dt><dd><a href="tyndp2026-scenario.html#building-and-running">Building and running</a></dd></div>
 </dl>
@@ -885,8 +885,8 @@
 <article class="lk-item gap" id="five-workbooks-no-config-names" data-tags="wb" data-k="workbooks unlisted H2 heavy transferdata_TYNDP2020 unittypedata_nuclear-lwr-smr transferdata_additional1 demanddata_other Finland_dheat_and_industry industrialCHP hydropower-compilation dheat Generator_ID">
 <h4>Twelve of the fourteen workbooks in git are read by no config in git&nbsp;<span class="lv" data-level="none">—</span></h4>
 <dl>
-<div><dt>Today</dt><dd><code>config_NT2026.ini</code> reads two. The district heating, industry and hydro workbooks wait for a config; <code>H2 heavy.xlsx</code> and <code>transferdata_additional1.xlsx</code> keep formats the readers refuse.</dd></div>
-<div><dt>Code</dt><dd>the file lists, <a class="ref" href="../src_files/config_NT2026.ini#L94"><code>config_NT2026.ini:94</code></a>; <a class="ref" href="../src/source_workbook_shape.py#L213"><code>source_workbook_shape.py:213</code></a></dd></div>
+<div><dt>Today</dt><dd><code>config_NT2026-ERA5-1980-2025.ini</code> reads two. The district heating, industry and hydro workbooks wait for a config; <code>H2 heavy.xlsx</code> and <code>transferdata_additional1.xlsx</code> keep formats the readers refuse.</dd></div>
+<div><dt>Code</dt><dd>the file lists, <a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini#L101"><code>config_NT2026-ERA5-1980-2025.ini:101</code></a>; <a class="ref" href="../src/source_workbook_shape.py#L213"><code>source_workbook_shape.py:213</code></a></dd></div>
 <div><dt>Would take</dt><dd>Each one listed by a config, or deleted.</dd></div>
 <div><dt>Page</dt><dd><a href="source-data.html#columns-nothing-reads">Columns nothing reads</a></dd></div>
 </dl>

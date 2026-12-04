@@ -42,7 +42,7 @@
 <div><dt>Reads</dt><dd><code>EV_charging_TYNDP2026.csv</code>, a column a zone; the energy from the zone's row of <code>demanddata</code> on grid <code>EV</code></dd></div>
 <div><dt>Data in git</dt><dd>the workbook rows <span class="badge ok">in git</span><br>the profile file <span class="badge warn">not yet</span> <a href="tyndp2026-scenario.html#building-and-running">where it is</a></dd></div>
 <div><dt>Weather years</dt><dd>one weather scenario of TYNDP 2026, named in the spec: <a href="#every-climate-year">the same hours under every label</a></dd></div>
-<div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026.ini</code> builds this option in its build <code>ev-timeseries</code>; its default build is the fleets</dd></div>
+<div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026-ERA5-1980-2025.ini</code> builds this option in its build <code>ev-timeseries</code>; its default build is the fleets</dd></div>
 </dl>
 </header>
 
@@ -143,7 +143,7 @@
 <p class="group-h" data-toc="Building it"><b>Building it</b> · the spec, and the build that chooses the option</p>
 
 <section id="the-spec"><h2>The spec and the build</h2>
-<p>One entry of <code>timeseries_specs</code> in <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a>, whose comment block above <code>timeseries_specs</code> says what each key does:</p>
+<p>One entry of <code>timeseries_specs</code> in <a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a> (each key: <a href="timeseries.html#a-spec-in-the-config">A spec in the config</a>):</p>
 <pre><code>'EV charging': {
     'processor_name': 'EV_charging_TYNDP2026',
     'bb_parameter': 'ts_influx',
@@ -200,7 +200,7 @@
 <div><dt><a class="ref" href="../src/timeseries/processors/EV_charging_TYNDP2026.py"><code>src/timeseries/processors/EV_charging_TYNDP2026.py</code></a></dt><dd>the processor. The rows it serves, a fleet's left out: <code>demand_rows_by_country</code>; giving back, the energy and a node it refuses: <code>build_zone</code>; the lines of a healthy build: <code>report_built</code>, and <code>process</code> when every zone is a fleet; the file and the script its messages name: <code>PROFILE_FILE</code>, <code>WRITTEN_BY</code>, <code>EMPTY_YEAR_HINT</code></dd></div>
 <div><dt><a class="ref" href="../src/timeseries/processors/base_TYNDP2026.py"><code>src/timeseries/processors/base_TYNDP2026.py</code></a></dt><dd>what it shares with the TYNDP 2026 weather processors. Every check of the file, with its wording: <code>WeatherScenarioProcessor.read_profiles</code>; the climate years and the leap year: <code>year_values</code>, <code>over_climate_years</code>; the walk over the demand table, its columns and the warning on nodes not built: <code>WeatherScenarioDemand.process</code>, <code>demand_rows_by_country</code>, <code>unbuilt_detail</code></dd></div>
 <div><dt><a class="ref" href="../src/timeseries/timeseries_processor.py"><code>src/timeseries/timeseries_processor.py</code></a></dt><dd><code>ProcessorRunner</code>: rounds to <code>rounding_precision</code>, and adds <code>returned an empty DataFrame</code> after a processor that builds nothing, or <code>raised an exception during execution</code> after one that cannot start, such as a spec without <code>demand_grid</code></dd></div>
-<div><dt><a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a></dt><dd>the spec <code>EV charging</code>; the build <code>ev-timeseries</code> in <code>variants</code>; the comment block above <code>timeseries_specs</code>: what each key of a spec does</dd></div>
+<div><dt><a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a></dt><dd>the spec <code>EV charging</code>; the build <code>ev-timeseries</code> in <code>variants</code></dd></div>
 <div><dt><a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>src_files/data_files/TYNDP-2026_National_Trends.xlsx</code></a></dt><dd>the rows tagged <code>ev:timeseries</code> on <code>demanddata</code>, <code>nodedata_demand</code> and <code>unitdata_EV</code>; the sheet <code>electric vehicles</code>, for reading: each zone's energy beside its weather scenario's own sum, its highest hour and its charger</dd></div>
 <div><dt><code>src_files/timeseries/EV_charging_TYNDP2026.csv</code></dt><dd>the profile file <span class="badge warn">not in git yet</span></dd></div>
 <div><dt><code>TYNDP2026-scenario/extract_ev_profiles.py</code></dt><dd>writes the profile file from TYNDP 2026's hourly result workbooks; the scenario's working folder, not in the repository</dd></div>

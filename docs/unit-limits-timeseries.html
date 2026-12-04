@@ -39,7 +39,7 @@
 <div><dt>Reads</dt><dd><code>unit_limits.csv</code>, a share per zone, unit type and month; the units, their capacity and their node from <code>unitdata</code></dd></div>
 <div><dt>Data in git</dt><dd>the processor and the specs <span class="badge ok">in git</span><br>NationalTrends2026's table <span class="badge warn">not in git yet</span> <a href="#the-shipped-table">where it comes from</a></dd></div>
 <div><dt>Weather years</dt><dd>none: the same twelve months under every climate year (<a href="#from-months-to-hours">from months to hours</a>)</dd></div>
-<div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026.ini</code> runs both specs on TYNDP 2026's thermal plants: in its 2030 build 149 units get a monthly availability and 57 a minimum</dd></div>
+<div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026-ERA5-1980-2025.ini</code> runs both specs on TYNDP 2026's thermal plants: in its 2030 build 149 units get a monthly availability and 57 a minimum</dd></div>
 <div><dt>A zero means</dt><dd>an availability of 0: the unit is out that month. A must-run of 0 or empty: no minimum. <a href="#zeros">What a zero means here</a></dd></div>
 </dl>
 </header>
@@ -175,7 +175,7 @@
 </section>
 
 <section id="the-two-specs"><h2>The two specs</h2>
-<p>Two entries of <code>timeseries_specs</code> in <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a>, one processor reading one table, each writing one limit. The comment block above <code>timeseries_specs</code> says what each key does, all but <code>limit</code>, which is this processor's own:</p>
+<p>Two entries of <code>timeseries_specs</code> in <a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a>, one processor reading one table, each writing one limit. Each key is under <a href="timeseries.html#a-spec-in-the-config">A spec in the config</a>, all but <code>limit</code>, which is this processor's own:</p>
 <pre><code>'unit availability': {
     'processor_name': 'unit_limits_monthly',
     'bb_parameter': 'ts_unit',
@@ -241,7 +241,7 @@
 <div><dt><a class="ref" href="../src/timeseries/processors/unit_limits_monthly.py"><code>src/timeseries/processors/unit_limits_monthly.py</code></a></dt><dd>the processor. Reading the table, the year a row holds for, a month outside 1 to 12, and the lines for a missing file or column: <code>COLUMNS</code>, <code>_table</code>; the units a row reaches and their capacity: <code>_units</code>; every other check, the minimum rounded down, and the other lines a build prints, with their wording: <code>process</code>; the flag it contributes: <code>usetimeseriesavailability</code>; what reruns it: <code>reads_input_files</code>, <code>requires_source_data</code></dd></div>
 <div><dt><a class="ref" href="../src/timeseries/timeseries_processor.py"><code>src/timeseries/timeseries_processor.py</code></a></dt><dd><code>ProcessorRunner</code>: rounds to <code>rounding_precision</code>, turns a bad <code>limit</code> into a warning, and says when a spec built nothing (<code>returned an empty DataFrame</code>)</dd></div>
 <div><dt><a class="ref" href="../src/source_data/source_data_contributions.py"><code>src/source_data/source_data_contributions.py</code></a></dt><dd>"The workbook wins" in its docstring, and <code>merge_contribution</code>: why a value written in the workbook wins over the processor's flag</dd></div>
-<div><dt><a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a></dt><dd>the specs <code>'unit availability'</code> and <code>'unit minimum'</code>; the comment block above <code>timeseries_specs</code>: what every other key of a spec does</dd></div>
+<div><dt><a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a></dt><dd>the specs <code>'unit availability'</code> and <code>'unit minimum'</code></dd></div>
 <div><dt><a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>src_files/data_files/TYNDP-2026_National_Trends.xlsx</code></a></dt><dd>NationalTrends2026's units and their <code>capacity_output1</code> on <code>unitdata</code>, and <code>minGenPenalty_output1</code> on <code>unittypedata</code></dd></div>
 <div><dt><code>src_files/timeseries/TYNDP2026-unit-limits/unit_limits.csv</code></dt><dd>NationalTrends2026's table <span class="badge warn">not in git yet</span></dd></div>
 <div><dt><a class="ref" href="../tests/unit/timeseries/processors/test_unit_limits_monthly.py"><code>tests/unit/timeseries/processors/test_unit_limits_monthly.py</code></a></dt><dd>what the tests pin: the months, the units a row reaches, the minimum and its rounding, and what is said</dd></div>

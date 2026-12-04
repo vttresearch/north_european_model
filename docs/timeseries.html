@@ -11,7 +11,7 @@
      code lives". No catalogue of messages, checks or settings: a build message is quoted, in the
      code's own words, only where its reader needs more than the line says, and "What no build
      says" keeps the failures that print nothing. A processor's own messages belong on its source
-     page. Examples are from src_files/config_NT2026.ini and its workbook; made-up values say so.
+     page. Examples are from src_files/config_NT2026-ERA5-1980-2025.ini and its workbook; made-up values say so.
      Sections with data-cited are linked or quoted from the files named: keep the id, and keep
      the title word for word. Shared looks and behaviour, and the list of pages:
      assets/docs.css and assets/docs.js. -->
@@ -86,7 +86,7 @@
 <li><a href="#the-pages-for-individual-sources">Every hourly series a run reads</a>, one processor a source: capacity factors as <code>ts_cf</code>, inflow and demand as <code>ts_influx</code>, storage levels as <code>ts_node</code>, unit limits and vehicle chargers as <code>ts_unit</code>, a unit's minimum as <code>ts_gnu_io</code>.</li>
 <li><a href="#climate-years-and-the-window">The scenario year under each weather year</a> that <code>climate_data</code> names, from 1980 to 2025: a year of history, or one projected year written under every label. A run picks one with <code>--year</code>.</li>
 <li><a href="#years-in-a-row">Years in a row, as one run</a>: <code>bb_timeseries_length = 365*5</code> is five. Backbone slows sharply past three and does not finish past five.</li>
-<li><a href="#forecast-branches">With forecasts of the climate, or without</a>: <code>energy_quantiles</code> sets the branches, and <code>{}</code> runs on the realized weather, as <code>config_NT2026.ini</code> does.</li>
+<li><a href="#forecast-branches">With forecasts of the climate, or without</a>: <code>energy_quantiles</code> sets the branches, and <code>{}</code> runs on the realized weather, as <code>config_NT2026-ERA5-1980-2025.ini</code> does.</li>
 <li><a href="#adding-a-source">A processor of your own</a> returns its hours; the checks, the labels, the forecasts and the GDX come from the shared pipeline.</li>
 </ol>
 <div class="after"><p>What the build log asks you to change, and what it cannot tell you: <a href="#what-a-build-says">What a build says</a>.</p></div>
@@ -94,12 +94,12 @@
 </section>
 
 <section id="the-pages-for-individual-sources"><h2>The processors in git</h2>
-<p>Each makes one kind of series from one source, and has a page of its own: what its data means, its settings, its rules for gaps and zeros. A build runs those its config's <code>timeseries_specs</code> names; <span class="badge ok">shipped</span> marks those that <code>src_files/config_NT2026.ini</code>, the config in git, runs. Each card says which weather years its source holds: <strong>name in <code>climate_data</code> only years every source of the build holds</strong>, since what a processor does with a year its source lacks is its own, and some write zeros.</p>
+<p>Each makes one kind of series from one source, and has a page of its own: what its data means, its settings, its rules for gaps and zeros. A build runs those its config's <code>timeseries_specs</code> names; <span class="badge ok">shipped</span> marks those that <code>src_files/config_NT2026-ERA5-1980-2025.ini</code> or <code>config_NT2026-validation.ini</code>, the configs in git, run. Each card says which weather years its source holds: <strong>name in <code>climate_data</code> only years every source of the build holds</strong>, since what a processor does with a year its source lacks is its own, and some write zeros.</p>
 <p class="cards-h">Weather</p>
 <div class="cards">
-<a class="card" href="vre-timeseries.html"><b>Wind and solar</b><span>Capacity factors from a PECD 4.2 download, for every node with a unit of the flow.</span><span class="meta"><span class="yrs">Years: the download's, 1980 to 2025</span><span><code>VRE_PECD</code><span class="badge param">ts_cf</span></span></span></a>
-<a class="card" href="hydro-pecd42.html"><b>Hydro <span class="badge ok">shipped</span></b><span>Inflow as Copernicus serves it, and seasonal storage limits read as shares of each storage. Built generic, for any scenario.</span><span class="meta"><span class="yrs">Years: history, or one projected year under every label; the limits are the same 52 weeks every year</span><span><code>hydro_inflow_PECD42</code><span class="badge param">ts_influx</span></span><span><code>hydro_storage_limits_shares</code><span class="badge param">ts_node</span></span></span></a>
-<a class="card" href="tyndp2026-weather-timeseries.html"><b>TYNDP 2026 weather <span class="badge ok">shipped</span></b><span>Wind, solar and electricity demand from TYNDP 2026's own weather scenarios, so that a run can be set beside TYNDP's.</span><span class="meta"><span class="yrs">Years: one projected year, the same under every label</span><span><code>VRE_TYNDP2026</code><span class="badge param">ts_cf</span></span><span><code>elec_demand_TYNDP2026</code><span class="badge param">ts_influx</span></span></span></a>
+<a class="card" href="vre-timeseries.html"><b>Wind and solar <span class="badge ok">shipped</span></b><span>Capacity factors from a PECD 4.2 download, for every node with a unit of the flow.</span><span class="meta"><span class="yrs">Years: the climate source's, 1980 to 2025 on history</span><span><code>VRE_PECD</code><span class="badge param">ts_cf</span></span></span></a>
+<a class="card" href="hydro-pecd42.html"><b>Hydro <span class="badge ok">shipped</span></b><span>Inflow as Copernicus serves it, and seasonal storage limits read as shares of each storage. Built generic, for any scenario.</span><span class="meta"><span class="yrs">Years: the climate source's, or one projected year under every label; the limits are the same 52 weeks every year</span><span><code>hydro_inflow_PECD42</code><span class="badge param">ts_influx</span></span><span><code>hydro_storage_limits_shares</code><span class="badge param">ts_node</span></span></span></a>
+<a class="card" href="tyndp2026-weather-timeseries.html"><b>TYNDP 2026 weather <span class="badge ok">shipped</span></b><span>Wind, solar and electricity demand from TYNDP 2026's own weather scenarios, so that a run can be set beside TYNDP's; and demand of any climate year from its temperature.</span><span class="meta"><span class="yrs">Years: one projected year under every label; from temperature, the climate source's</span><span><code>VRE_TYNDP2026</code><span class="badge param">ts_cf</span></span><span><code>elec_demand_TYNDP2026</code><span class="badge param">ts_influx</span></span><span><code>elec_demand_fromTemperature</code><span class="badge param">ts_influx</span></span></span></a>
 </div>
 <p class="cards-h">Demand</p>
 <div class="cards">
@@ -113,6 +113,31 @@
 <a class="card" href="unit-limits-timeseries.html"><b>Unit limits by month <span class="badge ok">shipped</span></b><span>Availability and must-run that change over the year, from a table of monthly shares.</span><span class="meta"><span class="yrs">Years: twelve months, the same every year</span><span><code>unit_limits_monthly</code><span class="badge param">ts_unit</span><span class="badge param">ts_gnu_io</span></span></span></a>
 </div>
 <p class="note">A demand grid no processor claims gets a constant demand instead: <a href="#what-a-build-produces">What a build produces</a>. Most source files are too large for git, and each page says where its files come from.</p>
+</section>
+
+<section id="a-spec-in-the-config" data-cited="src_files/config_*.ini"><h2>A spec in the config</h2>
+<p>A source is one entry of <code>timeseries_specs</code> in <code>src_files/config_*.ini</code>: a name, which the build's messages use, and a dict of keys. Three are required; the rest have defaults, and a key a processor does not read changes nothing. The keys every processor shares:</p>
+<div class="settings">
+<div class="setting" id="set-processor-name"><div class="sk"><code class="sn">processor_name</code><span class="scope item">per source</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
+<p>The class that makes the series, in <code>src/timeseries/processors/&lt;processor_name&gt;.py</code>. One class may serve several specs, as <code>VRE_PECD</code> serves wind and solar.</p>
+<p class="sd">Required</p></div>
+<div class="setting" id="set-bb-parameter"><div class="sk"><code class="sn">bb_parameter</code>, <code class="sn">bb_parameter_dimensions</code><span class="scope item">per source</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
+<p>The Backbone parameter the series is written as, <code>ts_cf</code> or <code>ts_influx</code> say, and its dimensions in order, <code>['flow', 'node', 'f', 't']</code>.</p>
+<p class="sd">Required</p></div>
+<div class="setting" id="set-attached-grid"><div class="sk"><code class="sn">attached_grid</code><span class="scope item">per source</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
+<p>The grid a processor that works by country code writes to: with <code>elec</code>, <code>FI00</code> becomes the node <code>FI00_elec</code>.</p>
+<p class="sd">Default empty; a processor that writes by country code needs it</p></div>
+<div class="setting" id="set-demand-grid"><div class="sk"><code class="sn">demand_grid</code><span class="scope item">per source</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
+<p>The grid of <code>demanddata</code> whose nodes and yearly energy a demand processor reads. A demand grid no spec names gets a constant demand: <a href="#what-a-build-produces">What a build produces</a>.</p>
+<p class="sd">Default empty</p></div>
+<div class="setting" id="set-custom-column-value"><div class="sk"><code class="sn">custom_column_value</code><span class="scope item">per source</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
+<p>Columns written with one value in every row, <code>{'flow': 'onshore'}</code> say: the flow a capacity factor is of.</p>
+<p class="sd">Default none</p></div>
+<div class="setting" id="set-sub-folder"><div class="sk"><code class="sn">input_sub_folder</code>, <code class="sn">&lt;name&gt;_sub_folder</code><span class="scope item">per source</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
+<p>The folder of <code>src_files/timeseries/</code> the processor reads, and any other it reads, handed over as <code>&lt;name&gt;_folder</code>: <code>fill_sub_folder</code> of <code>VRE_PECD</code> (<a href="vre-timeseries.html#a-second-folder-for-empty-zones">a second folder for empty zones</a>), <code>temperature_sub_folder</code> of <code>elec_demand_fromTemperature</code>. <code>{climate_source}</code> in a folder is the config's climate source (<a href="climate-sources.html#folder-names">folder names</a>). <code>VRE_PECD</code> also reads a mix of folders, <code>{folder: share}</code> (<a href="vre-timeseries.html#a-mix-of-turbines">a mix of turbines</a>).</p>
+<p class="sd">Default empty: <code>src_files/timeseries/</code> itself</p></div>
+</div>
+<p>The other keys are described where they act: <a href="#set-gdx-name-suffix"><code>gdx_name_suffix</code></a>, <a href="#set-rounding-precision"><code>rounding_precision</code></a>, <a href="#set-cutoff-below"><code>cutoff_below</code></a>, <a href="#set-zone-folding"><code>zone_folding</code></a> and a spec's own <a href="#set-spec-energy-quantiles"><code>energy_quantiles</code></a> on this page; <a href="vre-timeseries.html#set-scaling-factor"><code>scaling_factor</code></a>, <a href="tyndp2026-weather-timeseries.html#set-weather-scenario"><code>weather_scenario</code></a>, <a href="hydro-pecd42.html#set-zone-factors"><code>zone_factors</code></a> and <a href="ev-fleets.html#set-first-weekday"><code>first_weekday</code></a> on their processors' pages.</p>
 </section>
 
 <section id="what-a-build-produces" data-cited="docs/input-excel.html"><h2>What a build produces</h2>
@@ -133,7 +158,7 @@
 </div>
 <ul>
 <li><strong>Every series starts at <code>t000001</code></strong>, the first hour of the window. <code>ts_node</code> files also carry <code>t000000</code>, a copy of it, where Backbone reads a storage's starting state.</li>
-<li><strong>A demand grid that no spec names as its <code>demand_grid</code> gets a constant demand</strong>: each node's <code>twh/year</code> spread evenly over a year of 8,760 hours, written as the node's <code>influx</code> in <code>inputData.xlsx</code>, not as a GDX. That is the honest thing to write when nothing knows the shape. In <code>config_NT2026.ini</code> the hydrogen grid, <code>H2</code>, is one: <code>FI00_H2</code>'s 5.9326 TWh for 2030 becomes an influx of −677.24 MW. An <code>influx</code> written on the node's <code>nodedata</code> row wins over it.</li>
+<li><strong>A demand grid that no spec names as its <code>demand_grid</code> gets a constant demand</strong>: each node's <code>twh/year</code> spread evenly over a year of 8,760 hours, written as the node's <code>influx</code> in <code>inputData.xlsx</code>, not as a GDX. That is the honest thing to write when nothing knows the shape. In <code>config_NT2026-ERA5-1980-2025.ini</code> the hydrogen grid, <code>H2</code>, is one: <code>FI00_H2</code>'s 5.9326 TWh for 2030 becomes an influx of −677.24 MW. An <code>influx</code> written on the node's <code>nodedata</code> row wins over it.</li>
 <li><strong>A processor may add rows to the source data tables</strong> as well as writing its GDX: <a href="#what-a-processor-contributes-besides-the-series">What a processor contributes</a>.</li>
 </ul>
 </section>
@@ -145,12 +170,12 @@
 <div class="settings">
 <div class="setting" id="set-climate-data"><div class="sk"><code class="sn">climate_data</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
 <p>Which weather years are built: one year, <code>1995</code>, or a range, <code>1980-2025</code>. Each year opens a window of its own, written as its own GDX files, and a Backbone run reads one of them.</p>
-<p class="sd">Required. Years from 1980 to 2025 only, the history PECD 4.2 serves: the config reader refuses any other. <code>config_NT2026.ini</code> sets <code>1982-1983</code>: one of TYNDP 2026's weather scenarios under both labels.</p></div>
+<p class="sd">Required. Years of the config's <a href="climate-sources.html#choosing-the-weather"><code>climate_source</code></a> only: 1980 to 2025 on PECD 4.2's history, the default, and 2015 to 2100 on a climate model's projection; the config reader refuses any other. <code>config_NT2026-ERA5-1980-2025.ini</code> sets <code>1980-2025</code>; <code>config_NT2026-validation.ini</code> sets <code>1982-1983</code>, one of TYNDP 2026's weather scenarios under both labels.</p></div>
 <div class="setting" id="set-bb-timeseries-start"><div class="sk"><code class="sn">bb_timeseries_start</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
 <p>The day each window opens, <code>MM-DD</code>.</p>
 <p class="sd">Default <code>01-01</code></p></div>
 <div class="setting" id="set-bb-timeseries-length"><div class="sk"><code class="sn">bb_timeseries_length</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
-<p>How many days each window runs, from 1 to 16,802. It takes an expression: <code>365*5</code> is a five-year window, <code>365*46+12</code> the whole of 1980 to 2025 as one continuous series.</p>
+<p>How many days each window runs, from 1 to the days of the climate source, 16,802 on the history. It takes an expression: <code>365*5</code> is a five-year window, <code>365*46+12</code> the whole of 1980 to 2025 as one continuous series.</p>
 <p class="sd">Default <code>365</code></p></div>
 </div>
 <p><strong>A run reads the files of the year it is started with, and no others.</strong> Past the window's end its look-ahead goes back to the start of the same window, not on to the next year's files: a run of 1982 never reads 1983. When a source holds one projected year, the year a run is started with is a label: <a href="tyndp2026-weather-timeseries.html#water-of-the-same-year">TYNDP 2026 weather</a> has which label to use, and <a href="running-the-model.html#set-year"><code>--year</code></a> how to give it.</p>
@@ -181,14 +206,14 @@
 </section>
 </section>
 
-<section id="a-model-zone-made-of-several-source-zones" data-cited="docs/hydro-pecd42.html, docs/vre-timeseries.html, docs/elec-demand-timeseries.html, src_files/config_NT2026.ini, CHANGELOG.md"><h2>A model zone made of several source zones</h2>
+<section id="a-model-zone-made-of-several-source-zones" data-cited="docs/hydro-pecd42.html, docs/vre-timeseries.html, docs/elec-demand-timeseries.html, src_files/config_NT2026-ERA5-1980-2025.ini, CHANGELOG.md"><h2>A model zone made of several source zones</h2>
 <p>A source file may know a country in finer zones than the model does. Southern Italy is five zones in the weather and demand files and one zone, <code>ITS0</code>, in the model.</p>
 <div class="settings">
 <div class="setting" id="set-zone-folding"><div class="sk"><code class="sn">zone_folding</code><span class="scope item">per source</span><span class="sf">its entry in <code>timeseries_specs</code>, <code>src_files/config_*.ini</code></span></div>
 <p>Names the source zones a model zone is made of: a list, or a weight per zone.</p>
 <p class="sd">Default none. A processor that does not fold ignores the key.</p></div>
 </div>
-<p>The hydro inflow spec of <code>config_NT2026.ini</code> folds two, Italy's south and Luxembourg into Germany:</p>
+<p>The hydro inflow spec of <code>config_NT2026-ERA5-1980-2025.ini</code> folds two, Italy's south and Luxembourg into Germany:</p>
 <pre><code>'zone_folding': {'ITS0': ['ITCS', 'ITS1', 'ITCA', 'ITSI', 'ITSA'], 'DE00': ['DE00', 'LU00']}</code></pre>
 <p>And with weights, here made up:</p>
 <pre><code>'zone_folding': {'ITS0': {'ITCS': 5293, 'ITS1': 10327, 'ITCA': 2475}}</code></pre>
@@ -207,7 +232,7 @@
 <li>A solve plans for weather it cannot know, from the climate record.</li>
 <li>Needs two climate windows or more (<a href="#long-windows">Years in a row</a>).</li>
 </ul></div>
-<div><span class="fk"><code>config_NT2026.ini</code></span><strong>Without forecasts</strong>
+<div><span class="fk"><code>config_NT2026-ERA5-1980-2025.ini</code></span><strong>Without forecasts</strong>
 <p>Every solve sees the realized weather to the end of its horizon: perfect foresight.</p>
 <div class="cmd"><code>energy_quantiles = {}</code></div>
 <ul>
@@ -317,7 +342,7 @@
 <tr><td><code>bound</code></td><td>ends at the central branch's storage levels</td><td>a short-term forecast that converges back</td></tr>
 <tr><td><code>continue</code></td><td>runs on to the horizon on the central branch's data, keeping its own storage levels and its probability</td><td>a long deviation such as a dry year</td></tr>
 </tbody></table></div>
-<p><code>blend_days</code> eases a continuing branch from its own data into the central branch's; the config's comment block documents every key. What follows from how Backbone reads them:</p>
+<p><code>blend_days</code> eases a continuing branch from its own data into the central branch's. What follows from how Backbone reads them:</p>
 <ul>
 <li><strong>A cut branch values nothing past its cut.</strong> What its storages hold at the end is worth nothing to it, so it spends what the storage limits let it.</li>
 <li><strong>A length counts to the start of a model time step.</strong> From day 15 of a solve at a solve step of a day, a step is a week, so 250 days acts as 252. A branch also costs what its length costs: every step it lasts adds its own variables.</li>
@@ -412,7 +437,7 @@
 <p class="sd">Default <code>0</code>, which rounds a share to 0 or 1: a source of shares sets its own</p></div>
 <div class="setting" id="set-cutoff-below"><div class="sk"><code class="sn">cutoff_below</code><span class="scope item">per source</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
 <p>Values whose size is below it become zero, after rounding, which keeps tiny coefficients out of the LP, such as solar near 0. A NaN stays NaN.</p>
-<p class="sd">Default none. The four capacity factor specs of <code>config_NT2026.ini</code> set <code>0.01</code></p></div>
+<p class="sd">Default none. The four capacity factor specs of <code>config_NT2026-ERA5-1980-2025.ini</code> set <code>0.01</code></p></div>
 </div>
 <p>A processor that checks its own output for zeros has to test what those two will leave <em>written</em>, not what it holds.</p>
 <p><strong>What a zero means is a property of the source, not of the pipeline.</strong> Zero demand in a heat network is impossible; zero wind is an ordinary calm hour. So the pipeline takes no position, and each source's page states its own rule. The input Excel's side of the same question, where an empty cell and a zero become one: <a href="input-excel.html#zero-is-not-a-number-here">Zero is not a number here</a>.</p>
@@ -421,7 +446,7 @@
 <section id="what-is-cached-and-what-forces-a-rebuild" data-cited="docs/vre-timeseries.html, docs/ev-charging-timeseries.html, docs/unit-limits-timeseries.html, docs/source-workbook-conventions.html"><h2>What is cached, and what forces a rebuild</h2>
 <p><strong>A processor is rerun when the input it is given changed, or its own code changed.</strong> Otherwise its previous output stands. Its input is what it is handed: the source data it reads, narrowed to the columns it declares, the spec and config values it is called with, and the files it says it opens. An edit to anything else leaves it alone. Each output folder, one a scenario, scenario year and build, has a cache of its own in <code>cache/</code>, and nothing is shared between folders.</p>
 <p><strong>Some changes rerun every processor and every phase</strong>, from an empty cache: <code>force_full_rerun = True</code>; the first build of a folder; <code>country_codes</code>, <code>exclude_grids</code> or <code>exclude_nodes</code>; <code>climate_data</code>, <code>bb_timeseries_start</code>, <code>bb_timeseries_length</code> or <code>bb_horizon_weeks</code>; <code>energy_quantiles</code>, <code>forecast_weights</code> or a branch's <code>length_days</code>; this build's choice of variant options; the code of the build, of the source data phase or of the shared time series pipeline, every <code>base_*.py</code> among it; and an error logged in the source data or time series phase of the last build. <strong>And any processor that runs</strong> makes the input Excel rebuild, since what it contributes reaches the workbook.</p>
-<p>An example, from <code>config_NT2026.ini</code>. Seven of its specs read <code>unitdata</code>, each given a few of its columns: the four capacity factor specs, for one, get its <code>flow</code> and node columns and nothing else. Edit a <code>vomCosts</code> cell of the shipped workbook's <code>unitdata</code> sheet, and the build says:</p>
+<p>An example, from <code>config_NT2026-ERA5-1980-2025.ini</code>. Seven of its specs read <code>unitdata</code>, each given a few of its columns: the four capacity factor specs, for one, get its <code>flow</code> and node columns and nothing else. Edit a <code>vomCosts</code> cell of the shipped workbook's <code>unitdata</code> sheet, and the build says:</p>
 <div class="says">
 <div class="msg"><span class="lvl">line</span><code>This run will reread the source excel data, run 7 of 12 timeseries processor(s) and rebuild the Backbone input excel.</code></div>
 <div class="msg"><span class="lvl">line</span><code>Timeseries reruns -- unitdata changed and they read it: EV fleet chargers, PV, solar_thermal_power and 4 more.</code></div>
@@ -481,14 +506,14 @@
 <li><strong>Write the processor</strong><p><code>src/timeseries/processors/&lt;Name&gt;.py</code> with a class <code>&lt;Name&gt;</code>: the file and the class share the name. It subclasses <code>BaseProcessor</code>, or the base class of its family (<a href="#code-that-several-processors-share">shared code</a>).</p></li>
 <li><strong>Implement <code>process()</code></strong><p>Return a long table of the spec's dimensions, without <code>t</code> and <code>f</code>, plus <code>time</code> and <code>value</code>, with a row for every hour from 1 January of the first climate year to 31 December 23:00 of the last: a value the source lacks is NaN, not a missing row. A climate year with no rows at all gets no file, and nothing says so. Read files through <code>read_input_csv</code> and <code>read_input_excel</code>, which refuse input whose numbers or field count are wrong. Set <code>self.nothing_to_build</code> before returning an empty table on purpose, having said why.</p></li>
 <li id="what-a-processor-declares" data-cited="docs/identified-gaps.html"><strong>Declare what the output must always be, and what it reads</strong><p><code>value_range</code> and <code>value_sign</code>, checked against the written data on every run, after rounding and cut-off: a breach is a warning, not a refusal, since a value out of range may be a real feature of the source. <code>requires_source_data</code> for the merged source data tables it needs, and the columns of each: what it is given, and what the cache compares; a table named without columns is given, and compared, whole. <code>reads_input_files</code> for every file it opens: the cache watches those files and no others. A processor that declares none reruns every build, and one that reads a file it did not name, through <code>read_input_csv</code> or <code>read_input_excel</code>, is warned about, because a replaced copy of that file would go unseen and its old series stand. A file opened with code of your own is not seen by that check: declare it all the same. A workbook column it reads by name that is not a Backbone parameter goes in <code>reads_source_columns</code> and in <code>DERIVATION_INPUTS</code> of <code>src/source_workbook_shape.py</code>, or the source data phase reports it as read by nothing. Fill <code>self.frames</code> only if the input Excel needs to be told something the source workbooks cannot say: the next section.</p></li>
-<li><strong>Add an entry to <code>timeseries_specs</code></strong><p>In the config, with a <code>gdx_name_suffix</code> of its own. The comment block above it in <code>src_files/config_NT2026.ini</code> documents every field.</p></li>
+<li><strong>Add an entry to <code>timeseries_specs</code></strong><p>In the config, with a <code>gdx_name_suffix</code> of its own: <a href="#a-spec-in-the-config">A spec in the config</a>.</p></li>
 <li><strong>Write its page</strong><p>A page in <code>docs/</code>, a line for it in <code>PAGES</code> in <code>docs/assets/docs.js</code>, and a card in <a href="#the-pages-for-individual-sources">The processors in git</a> on this page.</p></li>
 </ol>
 <div class="callout"><p><strong>Report a problem with a node; do not raise.</strong> An exception is caught for the whole processor, so one bad cell that raises costs every node in the run its time series. The same cell reported costs one node, and names it.</p></div>
 </section>
 
 <section id="what-a-processor-contributes-besides-the-series" data-cited="docs/input-excel.html, docs/source-data.html"><h2>What a processor contributes besides the series</h2>
-<p>Most processors return the time series and nothing else: a node, grid or flow the model already has is in the source workbooks, which is how the processor found it. What does need saying is a fact only the time series phase knows, which the input Excel has to carry. Without the first two below, Backbone uses the node's or the unit's constant and never reads the series. In <code>config_NT2026.ini</code> there are three:</p>
+<p>Most processors return the time series and nothing else: a node, grid or flow the model already has is in the source workbooks, which is how the processor found it. What does need saying is a fact only the time series phase knows, which the input Excel has to carry. Without the first two below, Backbone uses the node's or the unit's constant and never reads the series. In <code>config_NT2026-ERA5-1980-2025.ini</code> there are three:</p>
 <div class="tw"><table><thead><tr><th>From</th><th>Adds to</th><th>The fact</th></tr></thead><tbody>
 <tr><td><code>hydro_storage_limits_shares</code></td><td><code>boundarydata</code>, <code>useTimeseries</code></td><td>a storage's <code>upwardLimit</code> and <code>downwardLimit</code> are a series, not the node's constant</td></tr>
 <tr><td><code>unit_limits_monthly</code>, the <code>availability</code> spec, and <code>EV_fleet_availability</code></td><td><code>unitdata</code>, <code>useTimeseriesAvailability</code></td><td>a unit's availability is a series; Backbone ignores the series without it</td></tr>

@@ -11,13 +11,13 @@
      its options are ev-fleets.html's to explain.
      Keep in step:
      - The figure draws Finland's 2030 rows of demanddata in src_files/data_files/TYNDP-2026_National_Trends.xlsx,
-       its variantdata rows for ev, and the two builds of src_files/config_NT2026.ini. Its badge numbers
+       its variantdata rows for ev, and the two builds of src_files/config_NT2026-ERA5-1980-2025.ini. Its badge numbers
        are the rule cards under it, in order: renumber both together. The body follows the same order.
      - The lines quoted in "Choosing in the config" and "What a build says" are the shipped config's for
        2030, as src/source_data/source_data_variants.py and build_input_data.py print them.
      - Code names the page: config_reader.py's refusal of scenario_alternatives sends its reader here
        (answered in #choosing-in-the-config), and so do the module docstring of source_data_variants.py,
-       config_NT2026.ini's comment on variants, and tests/expectations/variants.md.
+       config_NT2026-ERA5-1980-2025.ini's comment on variants, and tests/expectations/variants.md.
      Sections with data-cited are linked or quoted from the files named: keep the id, and keep the title
      word for word. Shared looks and behaviour, and the list of pages: assets/docs.css and assets/docs.js. -->
 <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -37,12 +37,12 @@
 <p class="lede">One source workbook can hold several versions of the same data, and each build of a config takes one of them per country. A <strong>variant</strong> is such a family and an <strong>option</strong> one member of it: <code>ev</code> holds a zone's vehicles as one flexible fleet or on a charging profile. A <strong>build</strong>, one entry of the config's <code>variants</code>, says which option each country takes and becomes an output folder of its own.</p></header>
 
 <section id="abstract" class="abstract"><span id="one-minute-summary"></span>
-<figure class="fig"><div class="fig-box"><svg viewBox="0 0 790 284" style="--min:640px; --max:900px" role="img" aria-label="Finland's 2030 rows of the demanddata sheet in TYNDP-2026_National_Trends.xlsx: an untagged elec row, an EV row tagged ev:timeseries, and two EV rows, fixed and fleet, tagged ev:1fleet. Below them the same workbook's variantdata sheet declares the variant ev with the options timeseries and 1fleet, 1fleet the default, check none. On the right, the two builds of config_NT2026.ini. The build '' chooses nothing, so Finland takes 1fleet, the default: it reads the elec row in pass 1 and the two 1fleet rows in pass 2, and writes the folder input_tyndp2026_NationalTrends2026_2030. The build ev-timeseries chooses timeseries: it reads the elec row in pass 1 and the timeseries row in pass 2, and writes input_tyndp2026_NationalTrends2026_2030_ev-timeseries.">
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 790 284" style="--min:640px; --max:900px" role="img" aria-label="Finland's 2030 rows of the demanddata sheet in TYNDP-2026_National_Trends.xlsx: an untagged elec row, an EV row tagged ev:timeseries, and two EV rows, fixed and fleet, tagged ev:1fleet. Below them the same workbook's variantdata sheet declares the variant ev with the options timeseries and 1fleet, 1fleet the default, check none. On the right, the two builds of config_NT2026-ERA5-1980-2025.ini. The build '' chooses nothing, so Finland takes 1fleet, the default: it reads the elec row in pass 1 and the two 1fleet rows in pass 2, and writes the folder input-ERA5_NationalTrends2026_2030. The build ev-timeseries chooses timeseries: it reads the elec row in pass 1 and the timeseries row in pass 2, and writes input-ERA5_NationalTrends2026_2030_ev-timeseries.">
 <defs><marker id="ah-var" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head" d="M0 0 L10 5 L0 10 z"/></marker></defs>
 <text class="dg-h" x="0" y="13">A DATA SHEET</text><text class="dg-m" x="96" y="13">demanddata</text>
 <text class="dg-m" x="0" y="40">TYNDP-2026_National_Trends.xlsx</text>
 <text class="dg-s" x="0" y="58">Finland in 2030, some columns left out</text>
-<text class="dg-h" x="384" y="13">TWO BUILDS OF</text><text class="dg-m" x="482" y="13">config_NT2026.ini</text>
+<text class="dg-h" x="384" y="13">TWO BUILDS OF</text><text class="dg-m" x="482" y="13">config_NT2026-ERA5-1980-2025.ini</text>
 <rect class="dg-box" x="384" y="24" width="190" height="44" rx="6"/>
 <text class="dg-mb" x="394" y="42">'': {}</text>
 <text class="dg-s" x="394" y="59">chooses nothing</text>
@@ -100,10 +100,10 @@
 <path class="dg-l" d="M479 192 V208" marker-end="url(#ah-var)"/>
 <path class="dg-l" d="M683 192 V208" marker-end="url(#ah-var)"/>
 <rect class="dg-store" x="384" y="212" width="190" height="58" rx="6"/>
-<text class="dg-m" x="394" y="232">input_tyndp2026_</text>
+<text class="dg-m" x="394" y="232">input-ERA5_</text>
 <text class="dg-m" x="394" y="247">NationalTrends2026_2030/</text>
 <rect class="dg-store" x="588" y="212" width="190" height="58" rx="6"/>
-<text class="dg-m" x="598" y="232">input_tyndp2026_</text>
+<text class="dg-m" x="598" y="232">input-ERA5_</text>
 <text class="dg-m" x="598" y="247">NationalTrends2026_2030</text>
 <text class="dg-m" x="598" y="262">_ev-timeseries/</text>
 <g class="dg-badge"><circle cx="764" cy="227" r="9"/><text x="764" y="230.5">3</text></g>
@@ -124,7 +124,7 @@
 <rect class="dg-cell-hi" x="146" y="258" width="60" height="22"/><text class="dg-m" x="151" y="273">yes</text>
 <rect class="dg-cell" x="206" y="258" width="56" height="22"/><text class="dg-m" x="211" y="273">none</text>
 </svg></div>
-<figcaption>Finland's rows of <code>demanddata</code> for 2030 in the shipped workbook, as the two builds of <code>src_files/config_NT2026.ini</code> read them; the <code>Scenario</code> and <code>Year</code> columns, the workbook's other rows and the <code>description</code> of the declaration are left out. Dashed: a row that build does not read. The choice holds in every sheet: the vehicles' rows of <code>nodedata_demand</code> and <code>unitdata_EV</code> follow it too. The numbers are the rule cards below.</figcaption></figure>
+<figcaption>Finland's rows of <code>demanddata</code> for 2030 in the shipped workbook, as the two builds of <code>src_files/config_NT2026-ERA5-1980-2025.ini</code> read them; the <code>Scenario</code> and <code>Year</code> columns, the workbook's other rows and the <code>description</code> of the declaration are left out. Dashed: a row that build does not read. The choice holds in every sheet: the vehicles' rows of <code>nodedata_demand</code> and <code>unitdata_EV</code> follow it too. The numbers are the rule cards below.</figcaption></figure>
 <ol class="rules">
 <li><strong>A build chooses an option per country</strong><p>In the config's <code>variants</code>: one option for every country, or a dict keyed by country code, two-letter prefix or <code>all</code>. <code>all</code> reaches only the countries that have rows of that option. A country the build does not name takes the default.</p><p class="if"><b>If</b> a country is named for an option it has no rows of, it takes the default, and the build is PARTIAL.</p><p class="by"><span class="badge ok">the build</span> warns, naming the country. <a href="#choosing-in-the-config">Choosing in the config</a></p></li>
 <li><strong>The base merges first, the chosen option after it</strong><p>Pass 1 is the untagged rows and the variant's <code>:all</code> rows, which are in every option; pass 2 the chosen option's rows. An option therefore overrides the base whatever file it sits in, and its <code>add</code> or <code>multiply</code> acts on the base.</p><p class="if"><b>If</b> an untagged row and an option describe one plant under two names, the build has both.</p><p class="by"><span class="badge warn">yours</span> untagged rows are never checked. <a href="#base-first-options-after">Base first, options after</a></p></li>
@@ -138,7 +138,7 @@
 <section id="variants-in-git"><h2>The variants in git</h2>
 <p>More detail costs solve time, so the data can carry every level of detail while each build takes, country by country, the one it can afford. Alternatives, such as another start for the storages, live in the data too, where the build checks them against each other; the config only says which one a build takes. Three variants are declared in workbooks of this repository, and the shipped config reads the first two:</p>
 <div class="tw"><table class="kv">
-<thead><tr><th>Variant and check</th><th>Its options</th><th>Its rows</th><th>In <code>config_NT2026.ini</code></th></tr></thead>
+<thead><tr><th>Variant and check</th><th>Its options</th><th>Its rows</th><th>In <code>config_NT2026-ERA5-1980-2025.ini</code></th></tr></thead>
 <tbody>
 <tr><td><a href="ev-fleets.html#options"><code>ev</code></a><br>check <code>none</code></td><td><code>1fleet</code> <span class="badge ok">default</span> a fixed share and one flexible fleet a zone; <code>timeseries</code> every car on one charging profile</td><td><code>TYNDP-2026_National_Trends.xlsx</code>: <code>demanddata</code>, <code>nodedata_demand</code>, <code>unitdata_EV</code></td><td>the build <code>''</code> takes <code>1fleet</code>, the build <code>ev-timeseries</code> takes <code>timeseries</code></td></tr>
 <tr><td><a href="tyndp2026-scenario.html"><code>hydro-start</code></a><br>check <code>coverage</code></td><td><code>typical</code> <span class="badge ok">default</span> a storage starts where its measured filling typically stands on 1 January; <code>half</code> at half the storage, as TYNDP 2026 starts</td><td>the same workbook: <code>nodedata_plants</code>, <code>userconstraintdata</code></td><td><code>typical</code> in both builds; no build chooses <code>half</code></td></tr>
@@ -158,11 +158,11 @@
 <p>Builds one build of the config, for every scenario and year. <code>--variant ""</code> builds the build <code>''</code> alone.</p>
 <p class="sd">Default: every build, in the order written</p></div>
 </div>
-<p>From <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a>:</p>
+<p>From <a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a>:</p>
 <pre><code>variants = {'': {},
             'ev-timeseries': {'ev': 'timeseries'}
             }</code></pre>
-<div class="cmd"><code>python build_input_data.py src_files config_NT2026.ini --variant ev-timeseries</code></div>
+<div class="cmd"><code>python build_input_data.py src_files config_NT2026-ERA5-1980-2025.ini --variant ev-timeseries</code></div>
 <p><strong>Per variant, a build gives one option for every country, or a dict keyed by country.</strong> <code>{'ev': 'timeseries'}</code> is short for <code>{'ev': {'all': 'timeseries'}}</code>. In a dict the most specific key wins, whatever order the keys are written in: an exact code such as <code>'FI00'</code>, then a two-letter prefix such as <code>'SE'</code>, which stands for every code it starts (<code>SE01</code> to <code>SE04</code> in the shipped config), then <code>'all'</code>. A country no key reaches takes the declared default, or, where the variant has none, none of its rows: there the variant is dormant. So <code>{'bio-price': {'all': 'low', 'SE': 'high', 'SE02': 'ref'}}</code> gives <code>SE02</code> the option <code>ref</code>, the other Swedish zones <code>high</code>, and <code>low</code> to every other country that has rows of it.</p>
 <p><strong><code>all</code> never means every code in <code>country_codes</code>.</strong> It reaches the countries that have rows of the option, and the others keep the default without a warning. The build <code>ev-timeseries</code> chooses <code>timeseries</code> for all, and says where that reached (23 zones, shortened here):</p>
 <div class="says"><div class="msg" id="msg-all-reached" data-level="info"><span class="lvl">info</span><code>Variant 'ev': 'all' reached AT00, BE00, CH00, … SE04 with 'timeseries'; LV00, NOS1, NOS2, NOS3, NOM1, NON1, UK00 took the default '1fleet'. 'all' reaches the countries that have rows for the option.</code><p>The seven that took the default have no vehicles of their own in the workbook: no rows in either option.</p></div></div>
@@ -196,11 +196,16 @@
 <section id="folders-and-add_scen_tags"><h2>A folder for each build</h2>
 <p><strong>A build writes <code>&lt;output_folder_prefix&gt;_&lt;scenario&gt;_&lt;year&gt;_&lt;build&gt;</code></strong>, with any spaces taken out of each part; the build <code>''</code> adds no suffix. The shipped config writes, for 2030:</p>
 <ul class="tree">
-<li><code>input_tyndp2026_NationalTrends2026_2030/</code><span class="c">the build <code>''</code></span></li>
-<li><code>input_tyndp2026_NationalTrends2026_2030_ev-timeseries/</code><span class="c">the build <code>ev-timeseries</code></span></li>
+<li><code>input-ERA5_NationalTrends2026_2030/</code><span class="c">the build <code>''</code></span></li>
+<li><code>input-ERA5_NationalTrends2026_2030_ev-timeseries/</code><span class="c">the build <code>ev-timeseries</code></span></li>
 </ul>
+<div class="settings">
+<div class="setting" id="set-output-folder-prefix"><div class="sk"><code class="sn">output_folder_prefix</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p>The first part of every folder the config writes. <code>{climate_source}</code> in it is the config's <a href="climate-sources.html#choosing-the-weather">climate source</a>, so that configs on different weather write different folders.</p>
+<p class="sd">Default <code>output</code></p></div>
+</div>
 <p><strong>Each folder has its own cache.</strong> Changing one build's choice rebuilds that build from scratch, and the other builds' folders are not touched. A run takes the folder, as <a href="running-the-model.html">Running the model</a> describes:</p>
-<div class="cmd"><code>python run_model.py input_tyndp2026_NationalTrends2026_2030_ev-timeseries --year 1982 --days 364</code></div>
+<div class="cmd"><code>python run_model.py input-ERA5_NationalTrends2026_2030_ev-timeseries --year 1982 --days 364</code></div>
 <p>Inside it, <code>inputData.xlsx</code> names the build on its <code>add_scen_tags</code> sheet, which Spine Toolbox workflows read by cell position (<a href="input-excel.html#the-builds-own-row">the build's own row</a>).</p>
 </section>
 

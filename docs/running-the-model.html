@@ -117,15 +117,15 @@
 <figcaption>Who does what. <code>run_model.py</code> builds no <code>gams</code> command line of its own; its module docstring lists what it does that a hand-written one would not.</figcaption>
 </figure>
 <pre><code>python run_model.py --list
-python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 7 --show
-python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 7
-python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364
-python run_model.py input_tyndp2026_NationalTrends2026_2030_ev-timeseries --year 1982 --days 364</code></pre>
+python run_model.py input-ERA5_NationalTrends2026_2030 --year 1982 --days 7 --show
+python run_model.py input-ERA5_NationalTrends2026_2030 --year 1982 --days 7
+python run_model.py input-ERA5_NationalTrends2026_2030 --year 1982 --days 364
+python run_model.py input-ERA5_NationalTrends2026_2030_ev-timeseries --year 1982 --days 364</code></pre>
 <p class="note">Commands run from the model folder, and paths on this page are written from there.</p>
 <p>In order: the built folders; the command a one-week run would start, with nothing solved; that run, one solve and the cheapest check that the whole chain works; a year; a year of the other build. Each is a schedule run, the default (<a href="#schedule-runs-and-investment-runs">Schedule runs and investment runs</a>); <a href="tyndp2026-scenario.html#building-and-running">the scenario page</a> runs its year with <code>--tracker</code> (<a href="#a-planned-year">A planned year</a>).</p>
-<p>The argument is the input folder a build wrote, <code>&lt;output_folder_prefix&gt;_&lt;scenario&gt;_&lt;year&gt;[_&lt;build&gt;]</code>: one for each scenario, year and build of a config's <a href="variants.html#folders-and-add_scen_tags">variants</a>. <code>src_files/config_NT2026.ini</code>, the config in git, writes the two above, and its folders take <code>--year 1982</code> (<a href="tyndp2026-weather-timeseries.html#water-of-the-same-year">the year a run takes is a label</a>). A full path works too, if it is inside the Backbone checkout, which Backbone reads its input relative to. <code>--list</code> prints every built folder, whether a run holds it, and which config and build wrote it:</p>
-<pre><code>input_tyndp2026_NationalTrends2026_2030      BUSY (input_tyndp2026_NationalTrends2026_2030-1982-364d) config_NT2026.ini
-input_tyndp2026_NationalTrends2026_2030_ev-timeseries free                   config_NT2026.ini, build 'ev-timeseries'</code></pre>
+<p>The argument is the input folder a build wrote, <code>&lt;output_folder_prefix&gt;_&lt;scenario&gt;_&lt;year&gt;[_&lt;build&gt;]</code>: one for each scenario, year and build of a config's <a href="variants.html#folders-and-add_scen_tags">variants</a>. <code>src_files/config_NT2026-ERA5-1980-2025.ini</code>, the config in git, writes the two above, and its folders take <code>--year 1982</code> (<a href="tyndp2026-weather-timeseries.html#water-of-the-same-year">the year a run takes is a label</a>). A full path works too, if it is inside the Backbone checkout, which Backbone reads its input relative to. <code>--list</code> prints every built folder, whether a run holds it, and which config and build wrote it:</p>
+<pre><code>input-ERA5_NationalTrends2026_2030      BUSY (input-ERA5_NationalTrends2026_2030-1982-364d) config_NT2026-ERA5-1980-2025.ini
+input-ERA5_NationalTrends2026_2030_ev-timeseries free                   config_NT2026-ERA5-1980-2025.ini, build 'ev-timeseries'</code></pre>
 <ul class="rules trap" id="traps-that-have-already-cost-time-here">
 <li><strong>A year the folder was not built with</strong><p class="looks"><b>Looks like</b> a run that finished.</p><p><code>run_model.py</code> takes <code>--year 1998</code> when none is given, and nothing checks the year against the folder. A run loads the time series files of its own year, so in a folder built for other years it finds none of those the build wrote by year.</p><p class="by"><span class="badge warn">yours</span> <code>--year 1982</code> for the folders of the shipped config.</p></li>
 <li><strong>A misspelled Backbone parameter</strong><p class="looks"><b>Looks like</b> the run the command reads.</p><p>Not an error: GAMS takes any <code>--name=value</code>, Backbone reads only the names it knows, and the run gets the default.</p><p class="by"><span class="badge warn">yours</span> read the line <code>--show</code> prints before trusting a batch of it.</p></li>
@@ -134,13 +134,13 @@ input_tyndp2026_NationalTrends2026_2030_ev-timeseries free                   con
 <div class="settings">
 <div class="setting" id="set-year"><div class="sk"><code class="sn">--year</code><span class="scope item">per run</span><span class="sf"><code>run_model.py</code>, passed as <code>--climateYear</code></span></div>
 <p>The climate year to run: one the folder was built with. Nothing checks it (the first trap above); the years a folder holds end the names of the files in its <code>timeseries/</code> folder, such as <code>ts_influx_elec_1982.gdx</code>. <code>--climate-year</code> is the same flag.</p>
-<p class="sd">Default <code>1998</code>. The folders of <code>config_NT2026.ini</code> take <code>1982</code>.</p></div>
+<p class="sd">Default <code>1998</code>. The folders of <code>config_NT2026-ERA5-1980-2025.ini</code> take a year of its <code>climate_data</code>, those of <code>config_NT2026-validation.ini</code> <code>1982</code>.</p></div>
 <div class="setting" id="set-days"><div class="sk"><code class="sn">--days</code><span class="scope item">per run</span><span class="sf"><code>run_model.py</code>, passed as <code>--modelledDays</code></span></div>
 <p>How many days to model, cut down to whole solve steps, and to at least one: <a href="#a-day-or-a-week-a-solve">A day or a week a solve</a>.</p>
-<p class="sd">Default <code>1</code>: one solve step, a week on the folders of <code>config_NT2026.ini</code>. A year there is <code>364</code>.</p></div>
+<p class="sd">Default <code>1</code>: one solve step, a week on the folders of <code>config_NT2026-ERA5-1980-2025.ini</code>. A year there is <code>364</code>.</p></div>
 <div class="setting" id="set-tag"><div class="sk"><code class="sn">--tag</code><span class="scope item">per run</span><span class="sf"><code>run_model.py</code></span></div>
 <p>The name of the run's folder under <code>results/</code>. A tag used again writes into the same folder, and nothing clears it first: a run that stops early leaves the last run's <code>results.gdx</code> there.</p>
-<p class="sd">Default <code>&lt;input folder&gt;-&lt;year&gt;-&lt;days&gt;d</code>, such as <code>input_tyndp2026_NationalTrends2026_2030-1982-364d</code></p></div>
+<p class="sd">Default <code>&lt;input folder&gt;-&lt;year&gt;-&lt;days&gt;d</code>, such as <code>input-ERA5_NationalTrends2026_2030-1982-364d</code></p></div>
 <div class="setting" id="set-show"><div class="sk"><code class="sn">--show</code><span class="scope item">per run</span><span class="sf"><code>run_model.py</code></span></div>
 <p>Prints the command that would run, both with <code>--tracker</code>, and exits: nothing is solved, written or locked. GAMS starts only to find a usable solver, in a temporary folder.</p>
 <p class="sd">Default off</p></div>
@@ -276,7 +276,7 @@ python ../scripts/compare_gdx.py results/base results/variant   # do two runs ag
 <div class="pair choice">
 <div class="hi"><span class="fk">The default · <code>scheduleInit.gms</code></span><strong>Schedule run</strong>
 <p>One day or one week after another, each solve looking a horizon ahead.</p>
-<div class="cmd"><code>python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364</code></div>
+<div class="cmd"><code>python run_model.py input-ERA5_NationalTrends2026_2030 --year 1982 --days 364</code></div>
 <ul>
 <li><code>--days</code>, the solve step, the horizon and its discount, and the forecast branches are set or read by <code>scheduleInit.gms</code>.</li>
 <li>This page is about this one, where the two differ.</li>
@@ -302,7 +302,7 @@ python ../scripts/compare_gdx.py results/base results/variant   # do two runs ag
 <div class="settings">
 <div class="setting" id="set-bb-horizon-weeks"><div class="sk"><code class="sn">bb_horizon_weeks</code><span class="scope global">per folder</span><span class="sf"><code>src_files/config_*.ini</code>, written into <code>scheduleInit.gms</code></span></div>
 <p>How far each solve looks ahead, in whole weeks: 3 to 156, and long enough for a week of weekly steps after a solve's finer ones, 4 at a week a solve. A build with too short a horizon stops and names the weeks it needs. It also sizes the model's <code>t</code> set, so a change rebuilds the folder in full.</p>
-<p class="sd">Default <code>52</code>. Horizons shorter than a year have worked poorly in year runs, and <code>config_NT2026.ini</code> keeps 52, which its storage end levels need (<a href="tyndp2026-scenario.html#storages-end-where-they-start">Storages end where they start</a>).</p></div>
+<p class="sd">Default <code>52</code>. Horizons shorter than a year have worked poorly in year runs, and <code>config_NT2026-ERA5-1980-2025.ini</code> keeps 52, which its storage end levels need (<a href="tyndp2026-scenario.html#storages-end-where-they-start">Storages end where they start</a>).</p></div>
 <div class="setting" id="set-horizon-discount"><div class="sk"><code class="sn">horizonDiscount…</code><span class="scope global">per folder</span><span class="sf"><code>src_files/GAMS_files/scheduleInit.gms</code>, copied into every built folder</span></div>
 <p>How the objective weighs the hours of one solve: 1 on the realized hours and the three days after them, then less, falling linearly to <code>horizonDiscountFloor</code> at the horizon's end.</p>
 <p class="sd">Default: flat for three days past the realized hours, down to <code>0.95</code></p></div>
@@ -320,7 +320,7 @@ python ../scripts/compare_gdx.py results/base results/variant   # do two runs ag
 <div class="settings">
 <div class="setting" id="set-bb-t-jump"><div class="sk"><code class="sn">bb_t_jump</code><span class="scope global">per folder</span><span class="sf"><code>src_files/config_*.ini</code>, written into <code>scheduleInit.gms</code></span></div>
 <p>How many hours a solve realizes before the next one starts: <code>24</code>, a day, or <code>168</code>, a week. Any whole number of days up to a week is accepted.</p>
-<p class="sd">Default <code>24</code>. <code>config_NT2026.ini</code> sets <code>168</code>.</p></div>
+<p class="sd">Default <code>24</code>. <code>config_NT2026-ERA5-1980-2025.ini</code> sets <code>168</code>.</p></div>
 </div>
 <p><code>scheduleInit.gms</code> lays each solve's time steps out from it, the hour where each length of step ends:</p>
 <div class="tw"><table class="kv"><thead><tr><th>Steps</th><th>A day a solve (24)</th><th>A week a solve (168)</th></tr></thead><tbody>
@@ -330,7 +330,7 @@ python ../scripts/compare_gdx.py results/base results/variant   # do two runs ag
 <tr><td>a day</td><td>to 336</td><td>to 504</td></tr>
 <tr><td>a week</td><td>to the horizon's end</td><td>to the horizon's end</td></tr>
 </tbody></table></div>
-<p><strong>At a week a solve, every week from a solve's start ends on a step edge.</strong> So a constraint on the state at the last hour of a whole week, such as a storage held at its start level at <code>t008736</code>, is built on exactly that hour in every solve. At a day a solve the weekly steps slide a day per solve, and the step that holds a given hour ends up to six days after it. That is why <code>config_NT2026.ini</code>, whose storages are held at <code>t008736</code>, solves a week at a time.</p>
+<p><strong>At a week a solve, every week from a solve's start ends on a step edge.</strong> So a constraint on the state at the last hour of a whole week, such as a storage held at its start level at <code>t008736</code>, is built on exactly that hour in every solve. At a day a solve the weekly steps slide a day per solve, and the step that holds a given hour ends up to six days after it. That is why <code>config_NT2026-ERA5-1980-2025.ini</code>, whose storages are held at <code>t008736</code>, solves a week at a time.</p>
 <p><strong>A run models whole jumps, at least one.</strong> Backbone stops a run that is not a whole number of jumps, so <code>scheduleInit.gms</code> cuts <code>--days</code> down to them. At a week a solve <code>--days 365</code> models 364 days and leaves out 31 December, and a run of fewer than seven days models one week. With a 52-week horizon a weekly solve has 259 time steps against a daily one's 112, by the layout above, and a year needs 52 of them instead of 364.</p>
 </section>
 
@@ -341,11 +341,11 @@ python ../scripts/compare_gdx.py results/base results/variant   # do two runs ag
 <p>Makes the run two, the plan into <code>results/&lt;tag&gt;-plan/</code> and the run held to it into <code>results/&lt;tag&gt;/</code>, under one lock. Without it the mod is not loaded. The mod's own settings go after the bare <code>--</code>, such as <code>-- --trk_cost=60</code>.</p>
 <p class="sd">Default off</p></div>
 </div>
-<div class="cmd"><code>python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364 --tracker</code></div>
+<div class="cmd"><code>python run_model.py input-ERA5_NationalTrends2026_2030 --year 1982 --days 364 --tracker</code></div>
 </section>
 
 <section id="forecast-branches"><h3>Forecast branches</h3>
-<p>How many branches a folder has, how long each lasts and how it ends come from the config and are written into the folder when it is built: <a href="timeseries.html#forecast-branches">Forecast branches</a> has the settings and what they cost. <code>config_NT2026.ini</code> builds none (<code>energy_quantiles = {}</code>), so its runs see the realized weather alone.</p>
+<p>How many branches a folder has, how long each lasts and how it ends come from the config and are written into the folder when it is built: <a href="timeseries.html#forecast-branches">Forecast branches</a> has the settings and what they cost. <code>config_NT2026-ERA5-1980-2025.ini</code> builds none (<code>energy_quantiles = {}</code>), so its runs see the realized weather alone.</p>
 <div class="settings">
 <div class="setting" id="set-forecasts"><div class="sk"><code class="sn">--forecasts=&lt;n&gt;</code><span class="scope item">per run</span><span class="sf">after the bare <code>--</code>; declared in <code>src_files/GAMS_files/changes.inc</code></span></div>
 <p>Runs the first <code>n</code> of the branches built, and rescales the remaining probabilities to sum to one. <code>-- --forecasts=3</code> on a four-branch folder drops <code>f04</code> and nothing else.</p>
@@ -359,13 +359,13 @@ python ../scripts/compare_gdx.py results/base results/variant   # do two runs ag
 <div class="settings">
 <div class="setting" id="set-bb-penalty"><div class="sk"><code class="sn">bb_penalty</code><span class="scope global">per folder</span><span class="sf"><code>src_files/config_*.ini</code>, written into <code>changes.inc</code></span></div>
 <p>The base for every run of the folder. <code>changes.inc</code> is read before Backbone sets its penalties. Left out, the folder keeps Backbone's own.</p>
-<p class="sd">Default: Backbone's, <code>1e4</code> in a schedule run. <code>config_NT2026.ini</code> sets <code>3010</code>.</p></div>
+<p class="sd">Default: Backbone's, <code>1e4</code> in a schedule run. <code>config_NT2026-ERA5-1980-2025.ini</code> sets <code>3010</code>.</p></div>
 <div class="setting" id="set-penalty"><div class="sk"><code class="sn">--penalty=&lt;value&gt;</code><span class="scope item">per run</span><span class="sf">after the bare <code>--</code>; Backbone's own</span></div>
 <p>The base for this run, over <code>bb_penalty</code>.</p>
 <p class="sd">Default: <code>bb_penalty</code>, else Backbone's: <code>1e4</code> for a schedule run, <code>1e6</code> for an investment run</p></div>
 </div>
 <p><strong>A lower base narrows the range of the numbers in each solve.</strong> It stays above every real cost, or a dummy becomes cheaper than running a plant.</p>
-<p><strong>Backbone writes a node's dummy or a user constraint's as a warning when its price is at or above the base, and as a note when it is under it.</strong> Every other kind of dummy is a warning whatever its price. That is how a price of lost load reads: <code>config_NT2026.ini</code> sets the base to 3,010 and its workbook gives electricity and hydrogen nodes 3,000, so demand a run cannot meet is a note, and energy added to any other node is a warning, a fault. <a href="tyndp2026-scenario.html#shortfalls-and-penalties">Shortfalls and penalties</a> has every price of the scenario.</p>
+<p><strong>Backbone writes a node's dummy or a user constraint's as a warning when its price is at or above the base, and as a note when it is under it.</strong> Every other kind of dummy is a warning whatever its price. That is how a price of lost load reads: <code>config_NT2026-ERA5-1980-2025.ini</code> sets the base to 3,010 and its workbook gives electricity and hydrogen nodes 3,000, so demand a run cannot meet is a note, and energy added to any other node is a warning, a fault. <a href="tyndp2026-scenario.html#shortfalls-and-penalties">Shortfalls and penalties</a> has every price of the scenario.</p>
 </section>
 </section>
 
@@ -405,7 +405,7 @@ python ../scripts/compare_gdx.py results/base results/variant   # do two runs ag
 </section>
 
 <section id="simplifying-for-speed" data-cited="docs/mod-simplifying-NEBB.html"><h3>Simplifying for speed</h3>
-<p><code>mod-simplify-NEBB/</code> writes each solve of a schedule run with fewer equations and variables, for production runs at a day a solve on data that already runs cleanly without it. <strong>It stops on every folder <code>config_NT2026.ini</code> builds</strong>: their Polish hydro, their week a solve and their user constraints each stop it. <a href="mod-simplifying-NEBB.html">Simplifying for speed</a> says which folders it is for, and what each part moves in the results.</p>
+<p><code>mod-simplify-NEBB/</code> writes each solve of a schedule run with fewer equations and variables, for production runs at a day a solve on data that already runs cleanly without it. <strong>It stops on every folder <code>config_NT2026-ERA5-1980-2025.ini</code> builds</strong>: their Polish hydro, their week a solve and their user constraints each stop it. <a href="mod-simplifying-NEBB.html">Simplifying for speed</a> says which folders it is for, and what each part moves in the results.</p>
 <div class="settings">
 <div class="setting" id="set-mod-simplify"><div class="sk"><code class="sn">--mod1_dir=&lt;mod&gt;</code><span class="scope item">per run</span><span class="sf">after the bare <code>--</code>; the path is from the Backbone checkout</span></div>
 <p><code>-- --mod1_dir=north_european_model/mod-simplify-NEBB</code> loads the mod. Everything it does is on whenever it is loaded; its own settings, such as <code>--msn_keepDummies=yes</code>, are on its page.</p>
@@ -423,7 +423,7 @@ python ../scripts/compare_gdx.py results/base results/variant   # do two runs ag
 <div><dt><a class="ref" href="../src_files/GAMS_files/modelsInit.gms"><code>src_files/GAMS_files/modelsInit.gms</code></a>, <a class="ref" href="../src_files/GAMS_files/1_options.gms"><code>1_options.gms</code></a></dt><dd><code>init_file</code>; <code>threads</code> and the other solver options</dd></div>
 <div><dt><a class="ref" href="../build_input_data.py"><code>build_input_data.py</code></a></dt><dd>the config's keys written into the GAMS files: <code>_patch_gams_file_content</code>, and <code>_log_gams_settings</code> for the log's <em>GAMS settings written</em></dd></div>
 <div><dt><a class="ref" href="../src/infrastructure/config_reader.py"><code>src/infrastructure/config_reader.py</code></a></dt><dd>the checks on <code>bb_horizon_weeks</code>, <code>bb_t_jump</code> and <code>bb_penalty</code>; <code>schedule_step_blocks</code></dd></div>
-<div><dt><a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a></dt><dd>the shipped values, each key explained in its comment block</dd></div>
+<div><dt><a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a></dt><dd>the shipped values</dd></div>
 <div><dt><a class="ref" href="../mod-storage-tracker/README.md"><code>mod-storage-tracker/</code></a>, <a class="ref" href="../mod-simplify-NEBB/README.md"><code>mod-simplify-NEBB/</code></a></dt><dd>the two mods; their pages are <a href="mod-storage-tracker.html">A planned year</a> and <a href="mod-simplifying-NEBB.html">Simplifying for speed</a></dd></div>
 </dl>
 

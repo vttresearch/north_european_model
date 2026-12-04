@@ -15,7 +15,7 @@
      few messages about one that need more than their own words, belong to source-workbook-conventions.html, and variants to variants.html: link, never
      copy. This page owns a remove that matches nothing and what excluding a grid or a node removes.
      Sections with data-cited are linked or quoted from the files named: keep the id, and keep the
-     title word for word. The examples are from src_files/config_NT2026.ini and its workbooks
+     title word for word. The examples are from src_files/config_NT2026-ERA5-1980-2025.ini and its workbooks
      TYNDP-2026_National_Trends.xlsx and unittypedata_compilation.xlsx; an example marked made up is
      made up. Shared looks and behaviour, and the list of pages: assets/docs.css and assets/docs.js. -->
 <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -147,13 +147,13 @@
 <div class="settings">
 <div class="setting" id="set-scenarios"><div class="sk"><code class="sn">scenarios</code>, <code class="sn">scenario_years</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
 <p>The scenarios and years built, each pair its own build. A row is kept when its <code>scenario</code> is the build's or <code>all</code>, and its <code>year</code> the build's or <code>1</code>.</p>
-<p class="sd">Required. <code>config_NT2026.ini</code>: <code>['NationalTrends2026']</code> and <code>[2030]</code></p></div>
+<p class="sd">Required. <code>config_NT2026-ERA5-1980-2025.ini</code>: <code>['NationalTrends2026']</code> and <code>[2030]</code></p></div>
 <div class="setting" id="set-country-codes"><div class="sk"><code class="sn">country_codes</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
 <p>The countries and zones the model has. A row is kept when its country is one of them; <code>country = all</code> is copied to each.</p>
-<p class="sd">Required. <code>config_NT2026.ini</code>: 30 zones</p></div>
+<p class="sd">Required. <code>config_NT2026-ERA5-1980-2025.ini</code>: 30 zones</p></div>
 <div class="setting" id="set-variants"><div class="sk"><code class="sn">variants</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
 <p>The builds, each choosing an option of each variant for each country: <a href="variants.html#choosing-in-the-config">Choosing in the config</a>.</p>
-<p class="sd">Default <code>{'': {}}</code>, every default. <code>config_NT2026.ini</code>: the builds <code>''</code> and <code>ev-timeseries</code></p></div>
+<p class="sd">Default <code>{'': {}}</code>, every default. <code>config_NT2026-ERA5-1980-2025.ini</code>: the builds <code>''</code> and <code>ev-timeseries</code></p></div>
 </div>
 <p>A row you expected and do not find left at one of these points, in the order the phase meets them:</p>
 <div class="tw"><table>
@@ -187,7 +187,7 @@
 <div class="settings">
 <div class="setting" id="set-exclude"><div class="sk"><code class="sn">exclude_grids</code>, <code class="sn">exclude_nodes</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
 <p>Grids, and nodes by name such as <code>EE00_dheat</code>, that the model leaves out. Matched in any case.</p>
-<p class="sd">Default <code>[]</code>, which is what <code>config_NT2026.ini</code> has: it excludes nothing</p></div>
+<p class="sd">Default <code>[]</code>, which is what <code>config_NT2026-ERA5-1980-2025.ini</code> has: it excludes nothing</p></div>
 </div>
 <p>The exclusions run after <code>country = all</code> is copied and the names are built, and before the scenario, year and country filter. What each table loses:</p>
 <div class="tw"><table class="kv"><thead><tr><th>Data type</th><th>An excluded grid or node takes out</th></tr></thead><tbody>
@@ -214,6 +214,11 @@
 <tr><td><code>availability</code></td><td></td><td>0.852</td><td>0.852</td></tr>
 </tbody></table></div>
 <p>Had the later row's <code>method</code> been empty, which is <code>replace</code>, it would have taken the earlier row's place whole, empty cells included, and <code>eff00</code> would be empty.</p>
+<div class="settings">
+<div class="setting" id="set-data-files"><div class="sk"><code class="sn">&lt;table&gt;_files</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p>The workbooks of <code>src_files/data_files/</code> each table is read from, in order: <code>unittypedata_files</code>, <code>emissiondata_files</code>, <code>unitdata_files</code>, <code>nodedata_files</code>, <code>demanddata_files</code>, <code>transferdata_files</code> and <code>userconstraintdata_files</code>. A workbook may be in several lists; each list reads the sheets of its own table.</p>
+<p class="sd">Default an empty list: no rows of that table</p></div>
+</div>
 <ul class="rules trap">
 <li id="all-rows-merge-last"><strong>A <code>country = all</code> row beats its own sheet's country rows</strong><p class="looks"><b>Looks like</b> a country's own row that has no effect, and a warning that its key is written twice in the same sheet.</p><p>The copies of an <code>all</code> row go after the sheet's other rows, wherever the <code>all</code> row sat, so within one sheet a country's own row is always the earlier of the two, and the copy replaces it.</p><p class="by"><span class="badge warn">yours</span> write a country's own value in a later sheet or a later file than its <code>all</code> row.</p></li>
 <li id="order-alone-does-not-rebuild"><strong>A new order alone does not rebuild</strong><p class="looks"><b>Looks like</b> a build that skips this phase, or every phase, after you moved a tab or reordered a <code>*_files</code> list, and tables that keep the old winner.</p><p>The cache compares each listed workbook's sheets by name and content, and the set of files in each list. The order of files in a list, and of tabs in a workbook, is not part of it.</p><p class="by"><span class="badge warn">yours</span> set <code>force_full_rerun = True</code> in the config for the next build, and back to <code>False</code> after it.</p></li>
@@ -254,6 +259,9 @@
 <div class="settings">
 <div class="setting" id="set-force-full-rerun"><div class="sk"><code class="sn">force_full_rerun</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
 <p><code>True</code> runs every phase again from an empty cache, this one included.</p>
+<p class="sd">Default <code>False</code></p></div>
+<div class="setting" id="set-print-all-elapsed-times"><div class="sk"><code class="sn">print_all_elapsed_times</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
+<p><code>True</code> starts every line the build prints with the time since the build of that folder began.</p>
 <p class="sd">Default <code>False</code></p></div>
 </div>
 </section>

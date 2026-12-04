@@ -15,9 +15,9 @@
      Keep in step:
      - The figure's numbered circles are the key's items, in order: renumber both together. Its grid
        and the three weights are TYNDP 2026's methodology tables 32, 33 and 35; its blocks are the
-       blocks of the five files in src_files/timeseries/; the small charts are the daily mean of the
+       blocks of the five files in TYNDP2026-scenario/validation-oracle/; the small charts are the daily mean of the
        30 zones' demand in WS003 of 2030, from elec_demand_TYNDP2026.csv: redraw them if it changes.
-     - #which-weather: weights from TYNDP's table 35 (also in PECD42-hydro-projection/weather_scenarios.csv);
+     - #which-weather: weights from TYNDP's table 35 (also in validation-oracle/PECD42-hydro-projection/weather_scenarios.csv);
        the demand column is the file's yearly sum over the 30 zones against demanddata's elec rows of
        src_files/data_files/TYNDP-2026_National_Trends.xlsx.
      - #what-a-build-says quotes base_TYNDP2026.py, VRE_TYNDP2026.py and elec_demand_TYNDP2026.py word for
@@ -43,7 +43,7 @@
 <div><dt>Reads</dt><dd>one file a technology and one of demand, hour by hour and zone by zone; the units of <code>unitdata</code> and the rows of <code>demanddata</code></dd></div>
 <div><dt>Data in git</dt><dd>the workbook rows <span class="badge ok">in git</span><br>the five files <span class="badge warn">not yet</span> <a href="#getting-the-files">where they come from</a></dd></div>
 <div><dt>Weather years</dt><dd>one weather scenario of the scenario year, the same 8760 hours under every label. The files hold three for each of 2030, 2035, 2040 and 2050</dd></div>
-<div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026.ini</code>: five specs on <code>WS003</code> of 2030, under the labels 1982 and 1983</dd></div>
+<div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026-validation.ini</code>: five specs on each scenario year's weather scenario, <code>WS003</code> for 2030, under the labels 1982 and 1983. <code>config_NT2026-ERA5-1980-2025.ini</code> builds its demand from temperature: <a href="#demand-from-temperature">below</a></dd></div>
 <div><dt>A zero means</dt><dd>no output from the flow's units that hour; the shipped specs write a capacity factor below 0.01 as zero. <a href="#zeros">What a zero means here</a></dd></div>
 </dl>
 </header>
@@ -124,7 +124,7 @@
 <text class="dg-mb" x="660" y="212">--year 1982</text><text class="dg-s" x="748" y="212">reads the 1982 files, no others</text>
 <a href="#water-of-the-same-year"><g class="dg-badge"><circle cx="932" cy="208" r="9"/><text x="932" y="211.5">6</text></g></a>
 </svg></div>
-<figcaption>TYNDP 2026's weather for the target year 2030, and the build of <code>src_files/config_NT2026.ini</code>. The grid is TYNDP's thirty candidates, a row a climate model and a column a year, from its methodology's tables 32 to 35; the three marked are the ones TYNDP runs. The small chart in each label is the demand of the 30 zones in <code>WS003</code>, a day's mean over the year, as the shipped build writes it: the same under both labels. Each number leads to its part.</figcaption></figure>
+<figcaption>TYNDP 2026's weather for the target year 2030, and the build of <code>src_files/config_NT2026-ERA5-1980-2025.ini</code>. The grid is TYNDP's thirty candidates, a row a climate model and a column a year, from its methodology's tables 32 to 35; the three marked are the ones TYNDP runs. The small chart in each label is the demand of the 30 zones in <code>WS003</code>, a day's mean over the year, as the shipped build writes it: the same under both labels. Each number leads to its part.</figcaption></figure>
 <ol class="key">
 <li><a href="#what-a-weather-scenario-is">Thirty candidate years for each target year</a>: three climate models of PECD 4.2's projections, under the emission scenario SSP2-4.5, and the ten years around the target year from each. A weather scenario is one of them, a code such as <code>WS003</code> that belongs to one target year.</li>
 <li><a href="#what-a-weather-scenario-is">Three are run, each with a weight</a>: TYNDP groups the thirty into three clusters and runs one year of each, weighted by the share of the thirty its cluster holds. TYNDP's yearly results are the weighted mean of the three runs.</li>
@@ -170,7 +170,7 @@
 </section>
 
 <section id="water-of-the-same-year" data-cited="docs/hydro-pecd42.html docs/timeseries.html docs/running-the-model.html docs/tyndp2026-scenario.html docs/identified-gaps.html"><h2>The year a run takes is a label</h2>
-<p>A weather scenario has 8760 hours and no calendar year. A build writes those hours under every climate year that <code>climate_data</code> names (global, in <code>src_files/config_*.ini</code>), one GDX file a label, and a run takes one label with <code>--year</code>. The year names the files, not the weather: <code>src_files/config_NT2026.ini</code> writes <code>WS003</code>, CMR5's 2027, under 1982 and 1983. The weather's own year cannot be the label, because the config reader takes climate years from 1980 to 2025 only; any year of that range carries the same hours.</p>
+<p>A weather scenario has 8760 hours and no calendar year. A build writes those hours under every climate year that <code>climate_data</code> names (global, in <code>src_files/config_*.ini</code>), one GDX file a label, and a run takes one label with <code>--year</code>. The year names the files, not the weather: <code>src_files/config_NT2026-ERA5-1980-2025.ini</code> writes <code>WS003</code>, CMR5's 2027, under 1982 and 1983. The weather's own year cannot be the label, because the config reader takes climate years from 1980 to 2025 only; any year of that range carries the same hours.</p>
 <ul class="rules">
 <li><strong>Start a run with a label the build wrote</strong><p>A run loads the files of its label and no others.</p><p class="if"><b>If not</b> the run finds none of the build's time series, and nothing checks the year before GAMS starts. <code>run_model.py</code> takes 1998 when <code>--year</code> is left out.</p><p class="by"><span class="badge warn">yours</span> <code>--year 1982</code> for the folders of the shipped config: <a href="running-the-model.html#set-year"><code>--year</code></a>.</p></li>
 </ul>
@@ -196,25 +196,25 @@
 <ul><li>Each build needs a prefix of its own: the trap below.</li></ul></div>
 </div>
 <p>A single run set beside the weighted figure has the table's demand, scaled to it, and differs by its wind, sun and water. Set beside TYNDP's run of the same weather scenario, its demand differs by that scaling: −0.13, +0.15, +0.44 and −0.11 % over the 30 zones in the default scenarios of 2030, 2035, 2040 and 2050, a zone's by up to 3.1 % (<code>NOS1</code>, 2040), measured on the shipped files.</p>
-<div class="callout trap"><p><strong>Two weather scenarios of one year share a folder unless their prefixes differ.</strong> A build's folder is named from <code>output_folder_prefix</code> (global, in the config), the scenario, the year and the build, never from the weather scenario. The shipped config rebuilt on <code>WS029</code> rewrites <code>input_tyndp2026_NationalTrends2026_2030</code> in place, under a name that says nothing of its weather.</p></div>
+<div class="callout trap"><p><strong>Two weather scenarios of one year share a folder unless their prefixes differ.</strong> A build's folder is named from <code>output_folder_prefix</code> (global, in the config), the scenario, the year and the build, never from the weather scenario. The validation config rebuilt on <code>WS029</code> rewrites <code>input-validation_NationalTrends2026_2030</code> in place, under a name that says nothing of its weather.</p></div>
 </section>
 
 <p class="group-h" data-toc="Building it"><b>Building it</b> · the files, what the processors write, the specs</p>
 
 <section id="getting-the-files" data-cited="docs/tyndp2026-scenario.html"><h2>The files, and where they come from</h2>
-<p>Five CSV files in <code>src_files/timeseries/</code>, 94 MB together, each with the twelve blocks. They are not in git, and a build of the shipped config cannot run without them.</p>
+<p>Five CSV files, 94 MB together, each with the twelve blocks, in the validation oracle: TYNDP's own series, which only the validation build reads. They are not in git, and a build of <code>config_NT2026-validation.ini</code> cannot run without them.</p>
 <ul class="tree">
-<li><code>src_files/timeseries/</code>
+<li><code>TYNDP2026-scenario/validation-oracle/</code>
 <ul>
 <li><code>TYNDP2026-onshore-fleet/capacity_factors.csv</code><span class="c">onshore wind, flow <code>onshore</code>, 30 zones</span></li>
 <li><code>TYNDP2026-offshore-fleet/capacity_factors.csv</code><span class="c">offshore wind, flow <code>offshore</code>, 25 zones</span></li>
 <li><code>TYNDP2026-PV-fleet/capacity_factors.csv</code><span class="c">solar, flow <code>PV</code>, 30 zones</span></li>
 <li><code>TYNDP2026-CSP-noStorage/capacity_factors.csv</code><span class="c">solar thermal power without storage, flow <code>CSP</code>, 4 zones</span></li>
-<li><code>elec_demand_TYNDP2026.csv</code><span class="c">electricity demand in MW, 30 zones</span></li>
+<li><code>TYNDP2026-demand/elec_demand_TYNDP2026.csv</code><span class="c">electricity demand in MW, 30 zones</span></li>
 </ul></li>
 </ul>
 <p>A row is one hour of one block: <code>target_year</code>, <code>weather_scenario</code>, <code>hour</code> from 1 to 8760, then a column a zone, named as in <code>country_codes</code> in either case, holding a capacity factor from 0 to 1 or demand in MW. The processors know nothing of TYNDP beyond these columns, so a file of this shape from another source, cut to the model's zones, is a folder and a spec.</p>
-<p><strong>Two scripts write them from ENTSO-E and ENTSOG's TYNDP 2026 package</strong>: <code>extract_weather.py</code> the capacity factors, <code>extract_demand_profiles.py</code> the demand. Both are in <code>TYNDP2026-scenario/</code>, the scenario's working folder, which is not in the repository; the shipped config's header says the series are to be published with them. README's <a href="../README.md#downloading-required-time-series-files">Downloading required time series files</a> and the scenario page's <a href="tyndp2026-scenario.html#building-and-running">Building and running</a> list what a build needs.</p>
+<p><strong>Two scripts write them from ENTSO-E and ENTSOG's TYNDP 2026 package</strong>: <code>extract_weather.py</code> the capacity factors, <code>extract_demand_profiles.py</code> the demand. Both are in <code>TYNDP2026-scenario/</code>, the scenario's working folder, which is not in the repository, and write into its <code>validation-oracle/</code>; a spec reaches it from <code>src_files/timeseries/</code> as <code>../../TYNDP2026-scenario/validation-oracle/&lt;folder&gt;/</code>. README's <a href="../README.md#downloading-required-time-series-files">Downloading required time series files</a> and the scenario page's <a href="tyndp2026-scenario.html#building-and-running">Building and running</a> list what a build needs.</p>
 </section>
 
 <section id="what-the-processors-do"><h2>What the processors write</h2>
@@ -243,21 +243,36 @@
 <ul>
 <li><strong>It is what TYNDP's yearly demand of a zone is made of</strong>: native demand on the market zone and on its household zone, the market zone's fixed demand, and the electricity of hybrid heat pumps. Vehicles' net charging is in it only where they have no demand node of their own, as in the United Kingdom, Latvia and Norway's five zones in the shipped workbook; elsewhere they are another series: <a href="ev-fleets.html">Electric vehicle fleets</a>, the default, or <a href="ev-charging-timeseries.html">EV charging</a>.</li>
 <li><strong>The hours give the shape, the demand table the energy.</strong> The mean calendar year of the config's climate years carries each node's <code>TWh/year</code>, as for vehicles: the same rule for one weather scenario and for many climate years. The workbook's <code>TWh/year</code> is the three weather scenarios of the target year weighted as TYNDP weights them, so a run of one weather scenario has 0.1 to 0.4 % more or less demand than TYNDP's run of it, the largest in 2040, +18 TWh over the 30 zones (<a href="#beside-tyndp">beside TYNDP</a>).</li>
-<li><strong>Or a block a climate year.</strong> With <code>'weather_scenario': 'history'</code> the file holds a block <code>CY&lt;year&gt;</code> for each history climate year, that calendar year's hours, 8784 in a leap year, and each climate year reads its own; a cold year carries more energy than a mild one, their mean the table's. <code>TYNDP2026-scenario/extract_demand_history.py</code> writes it: the largest-weight weather scenario's hours, with each zone's response to temperature, measured between TYNDP's three weather scenarios, laid on the climate year's own temperature.</li>
+<li><strong>Or a block a climate year.</strong> With <code>'weather_scenario': 'history'</code> the file holds a block <code>CY&lt;year&gt;</code> for each climate year, that calendar year's hours, 8784 in a leap year, and each climate year reads its own; a cold year carries more energy than a mild one, their mean the table's.</li>
 <li><strong>The demand table says which nodes there are.</strong> The rows of <code>demanddata</code> for the spec's <code>demand_grid</code> are the nodes; a zone with several shares its demand by their <code>twh/year</code>. Every zone of the shipped workbook has one.</li>
+</ul>
+</section>
+
+<section id="demand-from-temperature" data-cited="src/timeseries/processors/elec_demand_fromTemperature.py"><h3>Demand from temperature</h3>
+<p><code>elec_demand_fromTemperature</code> gives every climate year its own demand, of any <a href="climate-sources.html">climate source</a>, history or a model's projection: <strong>TYNDP's hours of the scenario year's main weather scenario, moved hour by hour by how much colder or warmer the climate year is</strong>. <code>config_NT2026-ERA5-1980-2025.ini</code> builds its demand this way.</p>
+<ul>
+<li><strong>How demand follows temperature is TYNDP's own.</strong> TYNDP's three weather scenarios of a target year share one calendar, so their difference, hour by hour, is weather alone. <code>TYNDP2026-scenario/extract_demand_history.py</code> measures it zone by zone: a heating response to each degree of the 24-hour mean under a threshold between 10 and 18 °C, a cooling one over 20 °C, one coefficient for each hour of the day. A zone whose cooling response comes out negative, the Nordic ones, is fitted on heating alone.</li>
+<li><strong>The temperature is each zone's population-weighted one</strong>, PECD 4.2's, of the build's climate source; a model zone made of several TYNDP nodes weighs theirs by native demand, and Norway's three southern zones read PECD's one zone for them.</li>
+<li><strong>Day d of a climate year takes the base's day d</strong>, 29 February the base's 28th, so the weekdays are TYNDP's. A climate year as warm as the base, hour by hour, is the base: CMR5's own 2027 gives back <code>WS003</code>, the base of 2030, to within a megawatt after its first day.</li>
+<li><strong>No hour falls below a twentieth of the base's mean</strong>, and the mean climate year carries the demand table's energy, as above.</li>
+</ul>
+<p>The spec reads two folders: <code>input_sub_folder</code>, the measured response of each target year, which the script writes into <code>src_files/timeseries/TYNDP2026-demand-response/</code>, and <code>temperature_sub_folder</code>, the temperature, <code>PECD42-temperature-populationWeighted-{climate_source}/</code>.</p>
+<ul class="rules trap">
+<li><strong>A cold spell colder than TYNDP's</strong><p class="looks"><b>Looks like</b> an ordinary year, with a higher peak.</p><p>The response is measured on three weather scenarios a year, and a history or projected cold spell can lie beyond any of them: the response is carried on as a straight line. Finland's coldest history day is the case to look at.</p></li>
 </ul>
 </section>
 </section>
 
 <section id="in-the-config" data-cited="docs/vre-timeseries.html docs/identified-gaps.html"><h2>In the config</h2>
-<p>Five entries of <code>timeseries_specs</code> in <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a>, whose comment block above <code>timeseries_specs</code> says what each key does. Two of them, as written there:</p>
+<p>Five entries of <code>timeseries_specs</code> in <a class="ref" href="../src_files/config_NT2026-validation.ini"><code>src_files/config_NT2026-validation.ini</code></a>; each key: <a href="timeseries.html#a-spec-in-the-config">A spec in the config</a>. Two of them, as written there:</p>
 <pre><code>'electricity demand': {
     'processor_name': 'elec_demand_TYNDP2026',
     'bb_parameter': 'ts_influx',
     'bb_parameter_dimensions': ['grid', 'node', 'f', 't'],
     'demand_grid': 'elec',
     'gdx_name_suffix': 'elec',
-    'weather_scenario': 'WS003',
+    'input_sub_folder': '../../TYNDP2026-scenario/validation-oracle/TYNDP2026-demand/',
+    'weather_scenario': {2030: 'WS003', 2035: 'WS037', 2040: 'WS077', 2050: 'WS092'},
     },
 'PV': {
     'processor_name': 'VRE_TYNDP2026',
@@ -267,21 +282,21 @@
     'gdx_name_suffix': 'PV',
     'rounding_precision': 5,
     'cutoff_below': 0.01,
-    'input_sub_folder': 'TYNDP2026-PV-fleet/',
+    'input_sub_folder': '../../TYNDP2026-scenario/validation-oracle/TYNDP2026-PV-fleet/',
     'attached_grid': 'elec',
-    'weather_scenario': 'WS003',
+    'weather_scenario': {2030: 'WS003', 2035: 'WS037', 2040: 'WS077', 2050: 'WS092'},
     },</code></pre>
 <p><code>solar_thermal_power</code>, <code>wind_onshore</code> and <code>wind_offshore</code> differ from <code>PV</code> in their flow, folder and <code>gdx_name_suffix</code> only. Two settings are a choice, and they go together:</p>
 <div class="settings">
 <div class="setting" id="set-scenario-years"><div class="sk"><code class="sn">scenario_years</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
-<p>The target year whose blocks are read. A code belongs to one target year, so with these specs a config builds one, and another year needs its own code in every spec: the config's header names each year's default, 2035 <code>WS037</code>, 2040 <code>WS077</code>, 2050 <code>WS092</code>. A code of another year builds nothing, and the build warns.</p>
-<p class="sd">NationalTrends2026: <code>[2030]</code></p></div>
+<p>The target years whose blocks are read. A code belongs to one target year, so a spec names one for each scenario year of the config, and one config builds them all. A code of another year builds nothing, and the build warns.</p>
+<p class="sd">The validation build: <code>[2030, 2035, 2040, 2050]</code></p></div>
 <div class="setting" id="set-weather-scenario"><div class="sk"><code class="sn">weather_scenario</code><span class="scope item">per spec</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
-<p>Which block a spec reads: one code of the scenario year (<a href="#which-weather">the twelve</a>).</p>
-<p class="sd">Default none: the file's first code of the year by name, with a warning when it holds several. That is <code>WS003</code> for 2030 but <code>WS032</code> for 2035, not the year's largest weight, and the hydro inflow without one reads history. NationalTrends2026: <code>'WS003'</code></p></div>
+<p>Which block a spec reads (<a href="#which-weather">the twelve</a>): one code for every scenario year, <code>'WS003'</code>, or one a scenario year, <code>{2030: 'WS003', 2035: 'WS037'}</code>. A scenario year the dict does not name stops the build before it starts.</p>
+<p class="sd">Default none: the file's first code of the year by name, with a warning when it holds several. That is <code>WS003</code> for 2030 but <code>WS032</code> for 2035, not the year's largest weight, and the hydro inflow without one reads its folder on the calendar. The validation build: each year's largest weight, <code>WS003</code>, <code>WS037</code>, <code>WS077</code>, <code>WS092</code></p></div>
 </div>
 <ul class="rules">
-<li><strong>Name one weather scenario in every spec</strong><p>The four capacity factor specs, the demand spec, and the hydro inflow's and EV charging's: <code>'weather_scenario': 'WS003'</code> in all seven of the shipped config.</p><p class="if"><b>If not</b> a run's wind is of one weather and its demand or water of another, and no line says so.</p><p class="by"><span class="badge warn">yours</span> nothing compares the specs.</p></li>
+<li><strong>Name the same weather scenario in every spec</strong><p>The four capacity factor specs, the demand spec, and the hydro inflow's and EV charging's: the same dict in all seven of the validation build.</p><p class="if"><b>If not</b> a run's wind is of one weather and its demand or water of another, and no line says so.</p><p class="by"><span class="badge warn">yours</span> nothing compares the specs.</p></li>
 </ul>
 </section>
 
@@ -328,9 +343,11 @@
 <div><dt><a class="ref" href="../src/timeseries/timeseries_helpers.py"><code>src/timeseries/timeseries_helpers.py</code></a></dt><dd><code>nodes_needing_flow</code>: which nodes have a unit of a flow; <code>find_time_axis_defects</code>: the hours checked before anything is written</dd></div>
 <div><dt><a class="ref" href="../src/timeseries/timeseries_processor.py"><code>src/timeseries/timeseries_processor.py</code></a></dt><dd><code>ProcessorRunner</code>: rounds to <code>rounding_precision</code>, applies <code>cutoff_below</code>, writes one GDX a climate window</dd></div>
 <div><dt><a class="ref" href="../src/infrastructure/config_reader.py"><code>src/infrastructure/config_reader.py</code></a></dt><dd><code>_parse_climate_data</code>: climate years from 1980 to 2025</dd></div>
-<div><dt><a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a></dt><dd>the five specs; the comment block above <code>timeseries_specs</code>, what each key of a spec does; each scenario year's weather scenario, in its header</dd></div>
+<div><dt><a class="ref" href="../src_files/config_NT2026-validation.ini"><code>src_files/config_NT2026-validation.ini</code></a></dt><dd>the five specs, and each scenario year's weather scenario in their <code>weather_scenario</code></dd></div>
 <div><dt><a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>src_files/data_files/TYNDP-2026_National_Trends.xlsx</code></a></dt><dd>the units of each flow, in <code>unitdata</code>; the yearly demand, in <code>demanddata</code></dd></div>
-<div><dt><code>src_files/timeseries/TYNDP2026-*/capacity_factors.csv</code>, <code>src_files/timeseries/elec_demand_TYNDP2026.csv</code></dt><dd>the five files <span class="badge warn">not in git yet</span></dd></div>
+<div><dt><code>TYNDP2026-scenario/validation-oracle/</code></dt><dd>the five files <span class="badge warn">not in git</span></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/processors/elec_demand_fromTemperature.py"><code>src/timeseries/processors/elec_demand_fromTemperature.py</code></a></dt><dd>demand from temperature: <code>read_profiles</code>, <code>base_day_index</code>, <code>SMOOTHING_HOURS</code></dd></div>
+<div><dt><code>src_files/timeseries/TYNDP2026-demand-response/</code></dt><dd>the measured response of each target year: <code>demand_base.csv</code>, <code>temperature_base.csv</code>, <code>demand_response.csv</code>, <code>temperature_zones.csv</code> <span class="badge warn">not in git</span></dd></div>
 <div><dt><code>TYNDP2026-scenario/extract_weather.py</code>, <code>extract_demand_profiles.py</code></dt><dd>write the files from the TYNDP 2026 package; the folder is not in the repository</dd></div>
 <div><dt><a class="ref" href="../tests/unit/timeseries/processors/test_vre_tyndp2026.py"><code>tests/unit/timeseries/processors/test_vre_tyndp2026.py</code></a>, <a class="ref" href="../tests/unit/timeseries/processors/test_elec_demand_tyndp2026.py"><code>test_elec_demand_tyndp2026.py</code></a></dt><dd>what the tests pin</dd></div>
 </dl>

@@ -3,11 +3,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TYNDP 2026 scenario · North European model docs</title>
 <!-- Edited by hand: the scenario page of NationalTrends2026, TYNDP 2026 National Trends+ as built by
-     src_files/config_NT2026.ini. It is the one place the scenario's choices are written down: what it
+     src_files/config_NT2026-ERA5-1980-2025.ini. It is the one place the scenario's choices are written down: what it
      covers, what it carries from TYNDP as it is, and every difference with its reason. The page holds what
      a person reads; each mechanism is one line and a link to the page that owns it, and the code holds the
      rest, with "Where the scenario is defined" as the index into it.
-     Cited: src_files/config_NT2026.ini (the page; the time series list in #building-and-running; the pins in
+     Cited: src_files/config_NT2026-ERA5-1980-2025.ini (the page; the time series list in #building-and-running; the pins in
      #storages-end-where-they-start), tools/prepare_zone_geometry.py ("Scenario years and zones" word for
      word, and its fold table), README.md (#building-and-running names the time series), ATTRIBUTION.md (the
      page: every difference from TYNDP is listed here, so the lookup stays complete).
@@ -39,10 +39,10 @@
 <h1>The TYNDP 2026 scenario</h1>
 <p class="lede"><code>NationalTrends2026</code> is ENTSO-E and ENTSOG's TYNDP 2026 National Trends+ scenario as this model's input: capacities, demands, grids, prices and weather for 2030 to 2050 in 30 zones, with hydrogen and electric vehicles. Most of it is <strong>carried as TYNDP states it</strong>; <strong>each difference is a row below, with one of four reasons</strong>, so that a run can be set beside TYNDP's own results.</p>
 <dl class="strip" id="one-minute-summary">
-<div><dt>Scenario years</dt><dd>2030, 2035, 2040 and 2050 in the workbook; the shipped config builds 2030. <a href="#changing-the-build">Another year</a></dd></div>
+<div><dt>Scenario years</dt><dd>2030, 2035, 2040 and 2050 in the workbook; the validation build builds all four, the Copernicus build 2030. <a href="#changing-the-build">Another year</a></dd></div>
 <div><dt>Zones</dt><dd>30 in 20 countries: TYNDP's nodes folded into the model's zones, Norway as TYNDP's five. <a href="#scenario-years-and-zones">The fold</a></dd></div>
-<div><dt>Weather</dt><dd>TYNDP's own: weather scenario <code>WS003</code> for 2030, run as climate year 1982; no forecast branches. <a href="#weather">Weather</a></dd></div>
-<div><dt>Builds</dt><dd>two in one config: vehicles as a fixed share and one flexible fleet <span class="badge ok">default</span>, and every car on TYNDP's charging profile, <code>ev-timeseries</code></dd></div>
+<div><dt>Weather</dt><dd>two configs: TYNDP's own weather scenarios, <code>config_NT2026-validation.ini</code>, or every climate year of Copernicus's data, <code>config_NT2026-ERA5-1980-2025.ini</code>; no forecast branches. <a href="#weather">Weather</a></dd></div>
+<div><dt>Builds</dt><dd>two in each config: vehicles as a fixed share and one flexible fleet <span class="badge ok">default</span>, and every car on TYNDP's charging profile, <code>ev-timeseries</code></dd></div>
 <div><dt>Data in git</dt><dd>the workbook and the config <span class="badge ok">in git</span><br>the time series they read <span class="badge warn">not yet</span> <a href="#building-and-running">which, and from where</a></dd></div>
 <div><dt>Source</dt><dd>ENTSO-E and ENTSOG, TYNDP 2026 Scenarios, June 2026 draft, CC BY 4.0; hydro inflow from Copernicus's PECD 4.2. <a href="#where-the-scenario-is-defined">Data</a></dd></div>
 </dl>
@@ -125,7 +125,7 @@
 <text class="dg-m dg-mid" x="307" y="217">SE03</text>
 <text class="dg-m dg-mid" x="358" y="276">SE04</text>
 <text class="dg-m dg-mid" x="143" y="330">UK00</text>
-<text class="dg-h" x="0" y="8">THE 30 ZONES OF config_NT2026.ini</text>
+<text class="dg-h" x="0" y="8">THE 30 ZONES OF config_NT2026-ERA5-1980-2025.ini</text>
 <rect class="dg-cell" x="0" y="20" width="16" height="11" rx="2"/><text class="dg-s" x="23" y="29.5">a zone of the model</text>
 <rect class="dg-cell-hi" x="0" y="39" width="16" height="11" rx="2"/><text class="dg-s" x="23" y="48.5">folded from several TYNDP nodes</text>
 <rect class="dg-kept" x="0" y="58" width="16" height="11" rx="2"/><text class="dg-s" x="23" y="67.5">outside the model</text>
@@ -138,7 +138,7 @@
 <a href="#scenario-years-and-zones"><g class="dg-badge"><circle cx="204" cy="292" r="9"/><text x="204" y="295.5">5</text></g></a>
 <a href="#left-out"><g class="dg-badge"><circle cx="421" cy="438" r="9"/><text x="421" y="441.5">6</text></g></a>
 </svg></div>
-<figcaption>The 30 zones of <code>src_files/config_NT2026.ini</code>, its <code>country_codes</code>. The shapes are <code>tools/maps/zone_shapes.geojson</code>: borders from Natural Earth, zones from ENTSO-E's bidding zones as Mopo carries them (<a class="ref" href="../ATTRIBUTION.md"><code>ATTRIBUTION.md</code></a>), projected and simplified for this page. Land beyond the grey countries is not drawn. Each number leads to its part.</figcaption></figure>
+<figcaption>The 30 zones of <code>src_files/config_NT2026-ERA5-1980-2025.ini</code>, its <code>country_codes</code>. The shapes are <code>tools/maps/zone_shapes.geojson</code>: borders from Natural Earth, zones from ENTSO-E's bidding zones as Mopo carries them (<a class="ref" href="../ATTRIBUTION.md"><code>ATTRIBUTION.md</code></a>), projected and simplified for this page. Land beyond the grey countries is not drawn. Each number leads to its part.</figcaption></figure>
 <ol class="key">
 <li><a href="#scenario-years-and-zones"><code>ITS0</code> is five of TYNDP's Italian nodes</a>: the southern mainland with Sicily and Sardinia. <code>ITN1</code> and <code>ITCN</code> are TYNDP's own.</li>
 <li><a href="#scenario-years-and-zones">Northern Ireland is in <code>UK00</code></a>: TYNDP's <code>UKNI</code>.</li>
@@ -154,7 +154,7 @@
 <p class="group-h" data-toc="The scenario"><b>The scenario</b> · what it covers, what it carries from TYNDP 2026, and what differs</p>
 
 <section id="scenario-years-and-zones" data-cited="tools/prepare_zone_geometry.py"><h2>Scenario years and zones</h2>
-<p>The workbook holds TYNDP 2026's four target years, 2030, 2035, 2040 and 2050, and a build reads those of its config's <code>scenario_years</code>: <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a> builds 2030 (<a href="#changing-the-build">another year</a>).</p>
+<p>The workbook holds TYNDP 2026's four target years, 2030, 2035, 2040 and 2050, and a build reads those of its config's <code>scenario_years</code>: <a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a> builds 2030 (<a href="#changing-the-build">another year</a>).</p>
 <p>TYNDP has more nodes than the model has zones, so nodes are folded:</p>
 <div class="tw"><table class="kv">
 <thead><tr><th>TYNDP 2026 nodes</th><th>Model zone</th></tr></thead>
@@ -175,20 +175,41 @@
 </section>
 
 <section id="weather"><h2>Weather</h2>
-<p>A build stands on one of TYNDP 2026's own weather scenarios: its wind, solar and demand, and the hydro inflow of the projected year it is. TYNDP runs three a target year, with weights; a year's default here is the one with the largest weight (<a href="tyndp2026-weather-timeseries.html#which-weather">the twelve in the files</a>).</p>
+<p>The scenario is built on two weathers, one config each, for two questions.</p>
+<div class="pair choice">
+<div><span class="fk"><code>config_NT2026-validation.ini</code></span><strong>TYNDP's own weather scenarios</strong>
+<p>Wind, solar, demand and EV charging as TYNDP published them, and the hydro inflow of the projected year each weather scenario is. A run is set beside TYNDP's results of the same weather scenario, so the two differ by the model and the data, not by the weather (<a href="tyndp2026-weather-timeseries.html#beside-tyndp">setting a run beside TYNDP's results</a>). It builds all four scenario years.</p></div>
+<div class="hi"><span class="fk"><code>config_NT2026-ERA5-1980-2025.ini</code></span><strong>Every climate year of Copernicus's data</strong>
+<p>The same system on the weather of many years: PECD 4.2's history, 1980-2025, or a climate model's projection, any year from 2015 to 2100 (<a href="climate-sources.html">Climate sources</a>). Made from data anyone can download, by rules as simple as come close to TYNDP's own weather.</p></div>
+</div>
+<p>TYNDP runs three weather scenarios a target year, with weights; the validation build takes the one with the largest weight (<a href="tyndp2026-weather-timeseries.html#which-weather">the twelve in the files</a>):</p>
 <div class="tw"><table class="kv">
 <thead><tr><th>Scenario year</th><th>Weather scenario</th></tr></thead>
 <tbody>
-<tr><td>2030</td><td><code>WS003</code> <span class="badge ok">shipped</span></td></tr>
+<tr><td>2030</td><td><code>WS003</code></td></tr>
 <tr><td>2035</td><td><code>WS037</code></td></tr>
 <tr><td>2040</td><td><code>WS077</code></td></tr>
 <tr><td>2050</td><td><code>WS092</code></td></tr>
 </tbody></table></div>
 <ul>
-<li><strong>The year a run takes is a label.</strong> The build writes a weather scenario under the climate years of <code>climate_data</code>, 1982 and 1983, so a run takes <code>--year 1982</code> whichever it is (<a href="tyndp2026-weather-timeseries.html#water-of-the-same-year">the year a run takes is a label</a>).</li>
-<li><strong>No forecast branches.</strong> TYNDP 2026 runs on perfect foresight, so the config's <code>energy_quantiles</code>, <code>forecast_weights</code> and <code>forecast_branches</code> are empty, and every solve sees the realized weather to the end of its horizon (<a href="timeseries.html#what-you-set">what you set</a>).</li>
-<li><strong>A run is set beside TYNDP's results of the same weather scenario</strong>, so the two differ by the model and the data, not by the weather (<a href="tyndp2026-weather-timeseries.html#beside-tyndp">setting a run beside TYNDP's results</a>). The scenario has no weather beyond TYNDP's three a year (<a href="identified-gaps.html">Identified gaps</a>).</li>
+<li><strong>On TYNDP's weather, the year a run takes is a label.</strong> The build writes a weather scenario under the climate years of <code>climate_data</code>, 1982 and 1983, so a run takes <code>--year 1982</code> whichever it is (<a href="tyndp2026-weather-timeseries.html#water-of-the-same-year">the year a run takes is a label</a>). On Copernicus's data, a climate year is that year's weather.</li>
+<li><strong>No forecast branches.</strong> TYNDP 2026 runs on perfect foresight, so every config's <code>energy_quantiles</code>, <code>forecast_weights</code> and <code>forecast_branches</code> are empty, and every solve sees the realized weather to the end of its horizon (<a href="timeseries.html#what-you-set">what you set</a>).</li>
 </ul>
+<section id="close-to-tyndp"><h3>Close to TYNDP's weather, from Copernicus's data</h3>
+<p>TYNDP's wind series is a capacity-weighted mix of PECD 4.2's own turbines on PECD's own areas, a different mix in each zone. The Copernicus build takes the simplest rules that come close, and the same rules for every scenario a reader may build:</p>
+<div class="tw"><table class="kv">
+<thead><tr><th>Series</th><th>Rule</th><th>Against TYNDP, 2030</th></tr></thead>
+<tbody>
+<tr><td>onshore wind</td><td>half today's fleet, half one new turbine, 277 W/m² at 100 m, each on its own best area (<a href="vre-timeseries.html#a-mix-of-turbines">a mix of turbines</a>)</td><td>−0.8 % in total; a zone 12 % off, on the mean</td></tr>
+<tr><td>offshore wind</td><td>one turbine everywhere, 370 W/m² at 155 m</td><td>+5.6 % in total; a zone 5.9 % off, on the mean</td></tr>
+<tr><td>solar</td><td>utility-scale fixed panels</td><td>+0.5 % in total</td></tr>
+<tr><td>a zone of several PECD areas</td><td>the best one, its output over the climate years (<a href="vre-timeseries.html#which-zone-a-node-gets">which zone a node gets</a>)</td><td></td></tr>
+<tr><td>electricity demand</td><td>TYNDP's hours, moved by each climate year's temperature (<a href="tyndp2026-weather-timeseries.html#demand-from-temperature">demand from temperature</a>)</td><td>the table's energy in the mean year</td></tr>
+<tr><td>hydro inflow</td><td>PECD 4.2's, each climate year its own</td><td></td></tr>
+<tr><td>vehicles, level limits, unit limits</td><td>the same every climate year</td><td></td></tr>
+</tbody></table></div>
+<p>The build's energy over TYNDP's, measured on CMR5's years 2025-2034, the climate model of <code>WS003</code>, with the build's 2030 capacities and areas on the zones TYNDP has a node for. A zone's error is weighed by its capacity, so a small zone can be further off.</p>
+</section>
 </section>
 
 <section id="what-is-carried-from-tyndp-2026" data-cited="docs/unit-limits-timeseries.html"><h2>What is carried from TYNDP 2026</h2>
@@ -373,7 +394,7 @@
 <p><strong>Vehicles do not follow the weather</strong> in <code>1fleet</code>: a fleet drives the same week all year, and the fixed share's shape is the same in a year's three weather scenarios. <strong>The United Kingdom and Norway have no vehicle node</strong>: TYNDP's results hold no charging for them.</p>
 </section>
 
-<section id="storages-end-where-they-start" data-cited="src_files/config_NT2026.ini docs/hydro-pecd42.html"><h2>Storages end where they start</h2>
+<section id="storages-end-where-they-start" data-cited="src_files/config_NT2026-ERA5-1980-2025.ini docs/hydro-pecd42.html"><h2>Storages end where they start</h2>
 <p>A hydrogen storage, a hydro storage that holds a week or more of its turbines' output, and an other non-renewable band's node end the year at the level they start from, as in TYNDP's own run, where a reservoir's generation of a year is its inflow of the year and a band's is at most its yearly energy. Each is a user constraint on <code>userconstraintdata</code>: the state at <code>t008736</code>, the last hour of 52 weeks, equals the start level (in 2030, 5 hydrogen storages, 19 reservoirs, 8 open-loop pumped storages and 24 band nodes). <strong>It is soft</strong>, at 250 EUR per MWh missed, so that a storage that cannot refill from the year's water shows a missed end level instead of water bought at its node's balance penalty.</p>
 <ul class="rules">
 <li><strong>Solve a week at a time: <code>bb_t_jump = 168</code></strong><p>Then <code>t008736</code> is a step edge in every solve, and Backbone holds the end level on exactly that hour.</p><p class="if"><b>If not</b> at a day a solve, the step that holds <code>t008736</code> ends up to six days after it, and a storage reaches its level in a plan that counts inflow the year never gets, or the opposite.</p><p class="by"><span class="badge warn">yours</span> <a href="running-the-model.html#a-day-or-a-week-a-solve">a day or a week a solve</a></p></li>
@@ -400,37 +421,44 @@
 
 <p class="group-h" data-toc="Building, running, checking"><b>Building, running, checking</b> · for whoever builds it</p>
 
-<section id="building-and-running" data-cited="README.md src_files/config_NT2026.ini docs/ev-fleets.html docs/hydro-pecd42.html docs/tyndp2026-weather-timeseries.html docs/unit-limits-timeseries.html, src_files/config_NT2026.ini"><h2>Building and running</h2>
-<p>The workbook and the config, 2030 on <code>WS003</code>, are in the repository; the time series the config reads are not.</p>
+<section id="building-and-running" data-cited="README.md src_files/config_NT2026-ERA5-1980-2025.ini docs/ev-fleets.html docs/hydro-pecd42.html docs/tyndp2026-weather-timeseries.html docs/unit-limits-timeseries.html, src_files/config_NT2026-ERA5-1980-2025.ini"><h2>Building and running</h2>
+<p>Four configs build the scenario, the same in everything but their weather. The workbook and the configs are in the repository; most of the time series they read are not.</p>
+<div class="tw"><table class="kv">
+<thead><tr><th>Config</th><th>Weather</th><th>Writes, for 2030</th></tr></thead>
+<tbody>
+<tr><td><code>config_NT2026-ERA5-1980-2025.ini</code></td><td>PECD 4.2's history, climate years 1980-2025</td><td><code>input-ERA5_NationalTrends2026_2030</code></td></tr>
+<tr><td><code>config_NT2026-CMR5-2025-2050.ini</code></td><td>climate model CMR5 under SSP2-4.5, 2025-2050</td><td><code>input-CMR5-SSP245_NationalTrends2026_2030</code></td></tr>
+<tr><td><code>config_NT2026-ECE3-2025-2050.ini</code></td><td>climate model EC-Earth3 under SSP2-4.5, 2025-2050</td><td><code>input-ECE3-SSP245_NationalTrends2026_2030</code></td></tr>
+<tr><td><code>config_NT2026-validation.ini</code></td><td>TYNDP 2026's own weather scenario of each scenario year, its series as published</td><td><code>input-validation_NationalTrends2026_2030</code>, and the same for 2035, 2040 and 2050</td></tr>
+</tbody></table></div>
+<p>The three on Copernicus's data apply the same rules to their climate source (<a href="#close-to-tyndp">close to TYNDP's weather</a>), and each writes the build <code>ev-timeseries</code> beside the default.</p>
 <ol class="steps">
 <li><strong>Put the time series in place</strong>
-<p>Eight folders and two files in <code>src_files/timeseries/</code>, about 120 MB, each named in a spec of the config:</p>
+<p>Every config reads these, in <code>src_files/timeseries/</code>, each named in a spec:</p>
 <ul class="tree">
 <li><code>src_files/timeseries/</code>
 <ul>
-<li><code>TYNDP2026-onshore-fleet/</code>, <code>TYNDP2026-offshore-fleet/</code>, <code>TYNDP2026-PV-fleet/</code>, <code>TYNDP2026-CSP-noStorage/</code><span class="c">wind and solar capacity factors: <a href="tyndp2026-weather-timeseries.html#getting-the-files">TYNDP 2026 weather</a></span></li>
-<li><code>elec_demand_TYNDP2026.csv</code><span class="c">electricity demand, the same page</span></li>
 <li><code>EV_charging_TYNDP2026.csv</code><span class="c">the charging profile of the build <code>ev-timeseries</code>: <a href="ev-charging-timeseries.html">EV charging</a></span></li>
 <li><code>TYNDP2026-EV/</code><span class="c">the fixed share's shape and the fleet's week: <a href="ev-fleets.html#files">Electric vehicle fleets</a></span></li>
 <li><code>TYNDP2026-hydro-levels/</code><span class="c">the level limits as shares: <a href="hydro-pecd42.html#level-limits-from-shares">Hydro</a></span></li>
 <li><code>TYNDP2026-unit-limits/</code><span class="c">thermal availability and must-run by month: <a href="unit-limits-timeseries.html#the-shipped-table">Unit limits by month</a></span></li>
-<li><code>PECD42-hydro-projection/</code><span class="c">Copernicus's projected inflow: <a href="hydro-pecd42.html#fetching">Hydro, fetching</a></span></li>
 </ul></li>
 </ul>
-<p>Anyone can fetch <code>PECD42-hydro-projection/</code> from Copernicus with <code>copernicusAPI/</code>, which is in the repository, and put beside it a small table of which projected year each weather scenario is (<a href="hydro-pecd42.html#fetching">fetching</a>). The others are made from ENTSO-E and ENTSOG's TYNDP 2026 package by scripts not in the repository, to be published with them; until then the shipped config cannot be built from the repository alone.</p></li>
+<p>The three on Copernicus's data read besides <code>TYNDP2026-demand-response/</code>, how TYNDP's demand follows temperature (<a href="tyndp2026-weather-timeseries.html#demand-from-temperature">demand from temperature</a>), and the Copernicus folders of their climate source, which the build fetches after asking (<a href="climate-sources.html#when-a-folder-is-missing">Climate sources</a>). <code>config_NT2026-validation.ini</code> reads TYNDP's own weather series from <code>TYNDP2026-scenario/validation-oracle/</code> (<a href="tyndp2026-weather-timeseries.html#getting-the-files">TYNDP 2026 weather</a>). The files that are not Copernicus's are made from ENTSO-E and ENTSOG's TYNDP 2026 package by scripts not in the repository, to be published with them; until then no config can be built from the repository alone.</p></li>
 <li><strong>Build, from the model folder</strong>
-<div class="cmd"><code>python build_input_data.py src_files config_NT2026.ini</code></div>
-<p>It writes both builds of the config's <code>variants</code>: <code>input_tyndp2026_NationalTrends2026_2030</code>, the default, and <code>input_tyndp2026_NationalTrends2026_2030_ev-timeseries</code>. <code>--variant ev-timeseries</code> after the config's name builds that one alone, and <code>--variant ""</code> the default alone.</p></li>
+<div class="cmd"><code>python build_input_data.py src_files config_NT2026-ERA5-1980-2025.ini</code></div>
+<p>It writes both builds of the config's <code>variants</code>: <code>input-ERA5_NationalTrends2026_2030</code>, the default, and the same with <code>_ev-timeseries</code>; the other configs write the folders of the table above. <code>--variant ev-timeseries</code> after the config's name builds that one alone, and <code>--variant ""</code> the default alone. <code>config_NT2026-validation.ini</code> writes <code>input-validation_NationalTrends2026_&lt;year&gt;</code> for each of the four years.</p></li>
 <li><strong>Run a year</strong>
-<div class="cmd"><code>python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364 --tracker</code></div>
-<p><code>--tracker</code> makes the year two runs, a plan of the whole year and then the rolling run held to it, so that long storages are not left to the rolling run's weekly far horizon (<a href="mod-storage-tracker.html">A planned year</a>). Every folder of this config takes <code>--year 1982</code>; <code>--days 7</code> is one solve, the cheapest check that the chain works (<a href="running-the-model.html#running-one-case">running one case</a>).</p></li>
+<div class="cmd"><code>python run_model.py input-ERA5_NationalTrends2026_2030 --year 1998 --days 364 --tracker</code></div>
+<p><code>--tracker</code> makes the year two runs, a plan of the whole year and then the rolling run held to it, so that long storages are not left to the rolling run's weekly far horizon (<a href="mod-storage-tracker.html">A planned year</a>). A folder of the validation build takes <code>--year 1982</code>; one of Copernicus's data any of its climate years. <code>--days 7</code> is one solve, the cheapest check that the chain works (<a href="running-the-model.html#running-one-case">running one case</a>).</p></li>
 </ol>
 <p id="changing-the-build">To build something else, change the config, or a copy of it:</p>
 <div class="tw"><table class="kv">
 <thead><tr><th>To build</th><th>Change</th></tr></thead>
 <tbody>
-<tr><td>another scenario year</td><td><code>scenario_years</code>, and the <code>weather_scenario</code> of all seven specs that name one, to the year's (<a href="#weather">Weather</a>)</td></tr>
-<tr><td>another weather scenario of the year</td><td><code>weather_scenario</code> in the seven specs, and an <code>output_folder_prefix</code> of its own, or the build rewrites the shipped folder (<a href="tyndp2026-weather-timeseries.html#beside-tyndp">the trap</a>)</td></tr>
+<tr><td>another scenario year on Copernicus's data</td><td><code>scenario_years</code> of <code>config_NT2026-ERA5-1980-2025.ini</code>; its wind and solar <code>zone_folding</code> weights are 2030's</td></tr>
+<tr><td>another climate source</td><td><code>climate_source</code> and <code>climate_data</code> of a copy of <code>config_NT2026-ERA5-1980-2025.ini</code>, as the CMR5 and ECE3 configs are (<a href="climate-sources.html#choosing-the-weather">Climate sources</a>)</td></tr>
+<tr><td>another weather scenario of a year</td><td>its entry in the <code>weather_scenario</code> of the seven validation specs, and an <code>output_folder_prefix</code> of its own, or the build rewrites the validation folder (<a href="tyndp2026-weather-timeseries.html#beside-tyndp">the trap</a>)</td></tr>
 <tr><td>TYNDP's own hydro start</td><td>a build that chooses <code>half</code> in <code>variants</code> (<a href="#hydro">Hydro</a> has the line)</td></tr>
 <tr><td>vehicles on the profile in some countries</td><td>a build that chooses <code>timeseries</code> for them: <a href="ev-fleets.html#options">the options</a></td></tr>
 </tbody></table></div>
@@ -449,16 +477,17 @@
 <tr><td>How near is a year to TYNDP's own results?</td><td>beside TYNDP's run of the same weather scenario: <a href="tyndp2026-weather-timeseries.html#beside-tyndp">setting a run beside TYNDP's results</a></td></tr>
 </tbody></table></div>
 <p>The result tables cover the hours a run realized. A run made with <code>--diag=yes</code> also records what each solve gave way on further out in its horizon, which no result table shows otherwise:</p>
-<div class="cmd"><code>python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364 --tracker -- --diag=yes</code></div>
+<div class="cmd"><code>python run_model.py input-validation_NationalTrends2026_2030 --year 1982 --days 364 --tracker -- --diag=yes</code></div>
 </section>
 
 <section id="where-the-scenario-is-defined"><h2>Where the scenario is defined</h2>
 <dl class="glance files">
-<div><dt><a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a></dt><dd>the year, <code>scenario_years</code>; the zones, <code>country_codes</code>; the two builds, <code>variants</code>; the twelve specs of <code>timeseries_specs</code>, seven naming a <code>weather_scenario</code>; <code>climate_data</code> and the empty <code>energy_quantiles</code>; the solve step, horizon and base penalty, <code>bb_t_jump</code>, <code>bb_horizon_weeks</code>, <code>bb_penalty</code>. Its header lists each year's weather scenario</dd></div>
+<div><dt><a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a></dt><dd>the year, <code>scenario_years</code>; the zones, <code>country_codes</code>; the two builds, <code>variants</code>; the twelve specs of <code>timeseries_specs</code>, seven naming a <code>weather_scenario</code>; <code>climate_data</code> and the empty <code>energy_quantiles</code>; the solve step, horizon and base penalty, <code>bb_t_jump</code>, <code>bb_horizon_weeks</code>, <code>bb_penalty</code>. Its header lists each year's weather scenario</dd></div>
 <div><dt><a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>src_files/data_files/TYNDP-2026_National_Trends.xlsx</code></a></dt><dd>TYNDP's data for all four years. <code>readme</code> names the sheets a build reads; among them <code>userconstraintdata</code>, with the groups <code>storageEnd_*</code> and <code>bioCO2synthesis</code>, and <code>variantdata</code>, with <code>hydro-start</code> and <code>ev</code>. The check sheets: <code>check capacity</code>, <code>check demand</code>, <code>check lines</code>, <code>check hydrogen</code>, <code>check unit types</code>, <code>left out</code>; <code>cost spread</code> has each zone's cost multiplier</dd></div>
 <div><dt><a class="ref" href="../src_files/data_files/unittypedata_compilation.xlsx"><code>src_files/data_files/unittypedata_compilation.xlsx</code></a></dt><dd>the unit types the scenario's workbook builds on, with the <code>Electrolyser</code> rows for 2035 on</dd></div>
 <div><dt><code>src/timeseries/processors/</code></dt><dd>the processors the specs name: <a class="ref" href="../src/timeseries/processors/VRE_TYNDP2026.py"><code>VRE_TYNDP2026.py</code></a>, <a class="ref" href="../src/timeseries/processors/elec_demand_TYNDP2026.py"><code>elec_demand_TYNDP2026.py</code></a> and <a class="ref" href="../src/timeseries/processors/EV_charging_TYNDP2026.py"><code>EV_charging_TYNDP2026.py</code></a> on <code>WeatherScenarioProcessor</code> in <a class="ref" href="../src/timeseries/processors/base_TYNDP2026.py"><code>base_TYNDP2026.py</code></a>; <a class="ref" href="../src/timeseries/processors/EV_fleet_demand.py"><code>EV_fleet_demand.py</code></a>, <a class="ref" href="../src/timeseries/processors/EV_fleet_availability.py"><code>EV_fleet_availability.py</code></a>, <a class="ref" href="../src/timeseries/processors/hydro_inflow_PECD42.py"><code>hydro_inflow_PECD42.py</code></a>, <a class="ref" href="../src/timeseries/processors/hydro_storage_limits_shares.py"><code>hydro_storage_limits_shares.py</code></a> and <a class="ref" href="../src/timeseries/processors/unit_limits_monthly.py"><code>unit_limits_monthly.py</code></a></dd></div>
-<div><dt><code>src_files/timeseries/TYNDP2026-*/</code>, <code>PECD42-hydro-projection/</code>, <code>elec_demand_TYNDP2026.csv</code>, <code>EV_charging_TYNDP2026.csv</code></dt><dd>the time series the config reads <span class="badge warn">not in git yet</span> (<a href="#building-and-running">building and running</a>)</dd></div>
+<div><dt><code>src_files/timeseries/TYNDP2026-*/</code>, <code>EV_charging_TYNDP2026.csv</code>, <code>TYNDP2026-scenario/validation-oracle/</code></dt><dd>the time series the configs read <span class="badge warn">not in git yet</span> (<a href="#building-and-running">building and running</a>)</dd></div>
+<div><dt><a class="ref" href="../src_files/config_NT2026-validation.ini"><code>src_files/config_NT2026-validation.ini</code></a></dt><dd>the validation build: TYNDP's weather scenario of each scenario year</dd></div>
 <div><dt><code>TYNDP2026-scenario/</code></dt><dd>the scripts that write the workbook and the time series from TYNDP's package; the workbook's <code>readme</code> names its script. Not in the repository</dd></div>
 <div><dt><a class="ref" href="../tools/check_marginal_costs.py"><code>tools/check_marginal_costs.py</code></a>, <a class="ref" href="../build_input_summary.py"><code>build_input_summary.py</code></a></dt><dd>two checks on a built folder: unit types that share a marginal cost, and the summary report</dd></div>
 <div><dt><a class="ref" href="../mod-storage-tracker/README.md"><code>mod-storage-tracker/</code></a></dt><dd>the Backbone mod that <code>--tracker</code> loads</dd></div>

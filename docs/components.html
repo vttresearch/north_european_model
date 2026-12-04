@@ -102,7 +102,7 @@
 </section>
 
 <section id="strip"><h2>Strip: a source page at a glance</h2>
-<p>The facts a reader of a source page checks before reading on, straight after the lede: which processors and parameters, what they read, whether the data is in git or downloaded, the weather years it holds, and whether <code>src_files/config_NT2026.ini</code> runs it. Five or six cells, each a label and a line or two; a cell may link to the section with the detail. Not a place for rules.</p>
+<p>The facts a reader of a source page checks before reading on, straight after the lede: which processors and parameters, what they read, whether the data is in git or downloaded, the weather years it holds, and whether <code>src_files/config_NT2026-ERA5-1980-2025.ini</code> runs it. Five or six cells, each a label and a line or two; a cell may link to the section with the detail. Not a place for rules.</p>
 <div class="demo wide"><div class="demo-live">
   <dl class="strip">
   <div><dt>Processors</dt><dd><code>unit_limits_monthly</code> <span class="badge param">ts_unit</span> <span class="badge param">ts_gnu_io</span></dd></div>
@@ -242,7 +242,7 @@
 <p>Inline <code>code</code> for names. A file of this repository links with <code>a.ref</code>. A block gets a copy button; <code>div.cmd</code> is one command to copy.</p>
 <p><strong>A file of the Backbone checkout above is named, not linked</strong>, written from the model folder: <code>../docs/dictionary.md</code>. A link that leaves this repository works from a clone and breaks online, through htmlpreview or on GitHub. Local things, such as <code>local-setup.txt</code> or a gitignored folder, are named too. Linking the checkout's files to Backbone's public <code>master</code> online is planned.</p>
 <div class="demo"><div class="demo-live">
-  <p>Set <code>rounding_precision</code> in <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a>.</p>
+  <p>Set <code>rounding_precision</code> in <a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a>.</p>
   <div class="cmd"><code>python tools/forecast_branch_energy.py &lt;built_folder&gt;</code></div>
   <pre><code>'zone_folding': {'ITS0': ['ITCS', 'ITS1']}</code></pre>
 </div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
@@ -284,7 +284,7 @@
 <div class="demo"><div class="demo-live">
   <ol class="steps">
   <li><strong>Write the processor</strong><p><code>src/timeseries/processors/&lt;Name&gt;.py</code>, with a class of the same name.</p></li>
-  <li><strong>Add an entry to <code>timeseries_specs</code></strong><p>The comment block above it documents every field.</p></li>
+  <li><strong>Add an entry to <code>timeseries_specs</code></strong><p>Its keys: <a href="timeseries.html#a-spec-in-the-config">A spec in the config</a>.</p></li>
   </ol>
 </div><div class="demo-code"><p class="nojs">The markup shows here with scripts on; otherwise read the page source.</p></div></div>
 </section>
@@ -307,7 +307,7 @@
   <p>Every solve sees the climate's average and a low and a high of it.</p>
   <div class="cmd"><code>energy_quantiles = {'f01': 0.5, 'f02': 0.1, 'f03': 0.9}</code></div>
   <ul><li>Needs two climate windows or more.</li></ul></div>
-  <div><span class="fk"><code>config_NT2026.ini</code></span><strong>Without forecasts</strong>
+  <div><span class="fk"><code>config_NT2026-ERA5-1980-2025.ini</code></span><strong>Without forecasts</strong>
   <p>Every solve sees the realized weather to the end of its horizon.</p>
   <div class="cmd"><code>energy_quantiles = {}</code></div>
   <ul><li>No branches and no forecast file.</li></ul></div>
@@ -386,7 +386,7 @@
 <li><strong>Every list has a purpose its form shows</strong><p>Rules are rules, traps are traps, words are a glossary. Things that matter never sit in a term-and-line list where they look like everything else.</p></li>
 <li><strong>Mechanisms, not one build's numbers</strong><p>What a thing is for, what each setting means, one generic example, the exact rule at the end, in a fold. A number from one build says which build; explorations belong in <code>results/</code>.</p></li>
 <li><strong>What is true now</strong><p>Never what something used to do, and nothing about a source the project no longer keeps. The changelog is the only place for transitions.</p></li>
-<li><strong>Name the setting and the file</strong><p>At each point of use, and whether it is global or per item: the <a href="#setting">setting reference</a>. Only the settings a reader chooses between, not every key the config reader accepts: the keys every time series spec shares are documented once, in the comment block above <code>timeseries_specs</code> in <code>src_files/config_NT2026.ini</code>.</p></li>
+<li><strong>Name the setting and the file</strong><p>At each point of use, and whether it is global or per item: the <a href="#setting">setting reference</a>. Only the settings a reader chooses between, not every key the config reader accepts: the keys every time series spec shares are documented once, in <a href="timeseries.html#a-spec-in-the-config">A spec in the config</a> on the time series page.</p></li>
 <li><strong>Numbers are measured</strong><p>Never estimated, and they say where they were measured.</p></li>
 <li><strong>No machine specifics</strong><p>No interpreter paths, environment names, GAMS versions, solver choices or one laptop's timings.</p></li>
 <li><strong>What a build says</strong><p>A warning asks the reader to change something; absence is not a defect. The log is terse on purpose, so a page holds what it leaves out: what a healthy build's counts stand for, and the few warnings that need more than their own words. Never a list of every message.</p></li>

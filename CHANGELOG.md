@@ -36,6 +36,14 @@ not build and why, and has a documentation page of its own.
   lacks (`--download`, `download_timeseries.py`); `copernicusAPI/fetch-model-weather.py`
   is removed. [docs/climate-sources.html](docs/climate-sources.html)
 - `weather_scenario` may be one a scenario year, `{2030: 'WS003', 2035: 'WS037'}`.
+- Four NT2026 configs, alike but for their weather: `config_NT2026-ERA5-1980-2025.ini`
+  (PECD 4.2's history), `config_NT2026-CMR5-2025-2050.ini` and
+  `config_NT2026-ECE3-2025-2050.ini` (two climate models under SSP2-4.5), all three with
+  onshore wind half today's fleet and half one new turbine, offshore one turbine
+  everywhere; and `config_NT2026-validation.ini`, all four years on TYNDP's own weather.
+  `config_NT2026.ini` is now `config_NT2026-ERA5-1980-2025.ini`. A config's comments
+  name the docs pages its keys are described in.
+  [docs/tyndp2026-scenario.html](docs/tyndp2026-scenario.html#building-and-running)
 - `elec_demand_fromTemperature`: each climate year's demand from its temperature.
   [docs/tyndp2026-weather-timeseries.html](docs/tyndp2026-weather-timeseries.html#demand-from-temperature)
 - `hydro_inflow_PECD42` reads a projection's folder on the calendar, and refuses a
@@ -129,10 +137,10 @@ not build and why, and has a documentation page of its own.
   `config_OT2030.ini`, `config_OT2030-continuous5y.ini`, `config_NT2030.ini`,
   `config_NT2040.ini`, `ObservedTrends.xlsx` and its electricity demand workbook,
   `TYNDP-2024_National_Trends.xlsx` with `process_tyndp2024_input.py`, and the four
-  `run-*.cmd`. `config_NT2026.ini` is the one shared config.
+  `run-*.cmd`. The NT2026 configs are the shared ones.
 - `NationalTrends2026`: TYNDP 2026 National Trends+ for 2030, 2035, 2040 and 2050 in
   30 zones, with hydrogen and electric vehicles, on TYNDP's data and weather, a week a
-  solve. Config `src_files/config_NT2026.ini` (2030); its data is the generated
+  solve. Config `src_files/config_NT2026-ERA5-1980-2025.ini` (2030); its data is the generated
   `TYNDP-2026_National_Trends.xlsx`. Hydro storages start at their measured typical
   filling; the variant `hydro-start: half` starts them as TYNDP does. Other
   non-renewables store a year of their energy, pinned at the year's end; France's
@@ -369,7 +377,7 @@ not build and why, and has a documentation page of its own.
 - The map assets carry the NationalTrends2026 zones: five in Norway, three in Italy,
   Czechia, Ireland, and Northern Ireland inside `UK00`. The zone table moved from the
   TYNDP 2020 transfer workbook into `prepare_zone_geometry.py`, and a test holds it to
-  `config_NT2026.ini`.
+  `config_NT2026-ERA5-1980-2025.ini`.
 - `tools/forecast_branch_energy.py`: each forecast branch's energy over its own
   length against the climate years, and the per-hour quantile that gives a stated
   energy.

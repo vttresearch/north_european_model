@@ -10,7 +10,7 @@
      message and check included; "Where it is defined" is the index into it.
      Code names this page and quotes two section titles word for word, so keep their words:
      "Which nodes get built" (src/timeseries/timeseries_helpers.py) and "Zone factors"
-     (src_files/config_NT2026.ini).
+     (src_files/config_NT2026-ERA5-1980-2025.ini).
      Other pages and CHANGELOG.md link #the-four-types, #inflow-is-electricity, #start-levels,
      #minimum-generation, #fetching, #history-and-weather-scenarios, #zone-factors,
      #what-is-not-done-to-the-inflow (a paragraph in #what-this-does-not-model),
@@ -21,7 +21,7 @@
      together. Both are drawn from NationalTrends2026's data for Austria: the small bands of the
      first and the whole of the second are AT00's rows of TYNDP2026-hydro-levels/hydro_level_limits.csv,
      the water of the second is AT00's HRI files of CMR5 for 2027 and 2028 in
-     PECD42-hydro-projection/, the start share is nodedata_plants' relative. Redraw them if those
+     TYNDP2026-scenario/validation-oracle/PECD42-hydro-projection/, the start share is nodedata_plants' relative. Redraw them if those
      files change. Shared looks and behaviour, and the list of pages: assets/docs.css and
      assets/docs.js. -->
 <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -43,8 +43,8 @@
 <div><dt>Processors</dt><dd><code>hydro_inflow_PECD42</code> <span class="badge param">ts_influx</span><br><code>hydro_storage_limits_shares</code> <span class="badge param">ts_node</span></dd></div>
 <div><dt>Reads</dt><dd>Copernicus's weekly inflow files; <code>hydro_level_limits.csv</code>, a table of weekly shares; the hydro rows of <code>nodedata</code></dd></div>
 <div><dt>Data in git</dt><dd>the workbook rows <span class="badge ok">in git</span><br>the inflow files <span class="badge warn">downloaded</span> <a href="#fetching">how</a>; the share table <span class="badge warn">not yet</span></dd></div>
-<div><dt>Weather years</dt><dd>history: the config's climate years; a weather scenario: one projected year under every label. The band: the same 52 weeks in every year</dd></div>
-<div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026.ini</code> runs both: the water of <code>WS003</code>, and <a href="#zone-factors">Norway's five zone factors</a></dd></div>
+<div><dt>Weather years</dt><dd>the config's <a href="climate-sources.html">climate source</a> on the calendar, history or a projection; a weather scenario: one projected year under every label. The band: the same 52 weeks in every year</dd></div>
+<div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026-ERA5-1980-2025.ini</code> runs both, with <a href="#zone-factors">Norway's five zone factors</a>; <code>config_NT2026-validation.ini</code> the water of each year's weather scenario</dd></div>
 <div><dt>A zero means</dt><dd>a dry week, as the source says it: written as it is. <a href="#zeros">What a zero means here</a></dd></div>
 </dl>
 </header>
@@ -272,13 +272,13 @@
 <p><strong>The zones are Copernicus's</strong>, one column each. A model zone the files know as several is their sum, by the spec's <code>zone_folding</code> (<a href="timeseries.html#a-model-zone-made-of-several-source-zones">a model zone made of several source zones</a>): the shipped config folds five Italian zones into <code>ITS0</code>, and Luxembourg into <code>DE00</code>. A week is summed over the zones that report it, so a zone with no plant of a kind does not blank the sum.</p>
 
 <section id="fetching"><h3>Fetching them</h3>
-<p>The files are not in git: <code>copernicusAPI/</code> fetches them with a free Climate Data Store key, and <a class="ref" href="../copernicusAPI/README.md"><code>copernicusAPI/README.md</code></a> has the account, the licence and every option. One request brings all four series. From <code>copernicusAPI/</code>, history for every year you will build:</p>
-<div class="cmd"><code>python -I query-pecd.py hydro_inflow - szon 1980-2025 &lt;out_dir&gt;</code></div>
-<p>Or a climate model's year, for a weather scenario (<code>WS003</code> of 2030 is CMR5's 2027), with <code>weather_scenarios.csv</code> beside the files:</p>
-<div class="cmd"><code>python -I query-pecd.py hydro_inflow - szon 2027 &lt;out_dir&gt; --model CMR5</code></div>
-<p>Put the folder in <code>src_files/timeseries/</code> and name it in the spec's <code>input_sub_folder</code>. On Windows keep the path short: a file's name alone is 125 characters, and a path stops at 260.</p>
+<p>The files are not in git. A build that reads a folder this machine lacks asks, and a yes fetches it: <a href="climate-sources.html#when-a-folder-is-missing">Climate sources</a>. The folder is named for its climate source, <code>PECD42-hydro-inflow-ERA5</code> for history, <code>PECD42-hydro-inflow-CMR5-SSP245</code> for a model's projection, and one request a folder brings all four series. <code>download_timeseries.py</code> fetches the same without a build:</p>
+<div class="cmd"><code>python download_timeseries.py src_files --folder PECD42-hydro-inflow-ERA5 --years 1980-2025</code></div>
+<p>A weather scenario reads one model's year from a folder of its own, with <code>weather_scenarios.csv</code> beside the files (<code>WS003</code> of 2030 is CMR5's 2027); <code>copernicusAPI/query-pecd.py</code> fetches such a year:</p>
+<div class="cmd"><code>python -I copernicusAPI/query-pecd.py hydro_inflow - szon 2027 &lt;out_dir&gt; --model CMR5</code></div>
 <ul class="rules">
-<li><strong>One folder may hold several streams; never one series and year twice</strong><p>A file's name says its stream: <code>H_</code> for history, <code>P_</code> for a projection, with the climate model as the fourth part, <code>CMR5</code> in <code>P_CMI6_CMCC_CMR5_HRI_…</code>. So history and several models can share a folder.</p><p class="if"><b>If not</b> two files of the same series and year, a second download say, are both read and added: twice the water, and no line says so.</p><p class="by"><span class="badge warn">yours</span> one download a year.</p></li>
+<li><strong>On the calendar, a folder holds one climate source</strong><p>A file's name says its stream: <code>H_</code> for history, <code>P_</code> for a projection, with the climate model as the fourth part, <code>CMR5</code> in <code>P_CMI6_CMCC_CMR5_HRI_…</code>, and its emission scenario. Read on the calendar, a year of one source would follow a year of another.</p><p class="by"><span class="badge ok">build</span> refuses a folder of two sources, and writes no inflow.</p></li>
+<li><strong>Never one series and year twice</strong><p>Two files of the same series and year, a second download say, are both read and added: twice the water, and no line says so.</p><p class="by"><span class="badge warn">yours</span> one download a year.</p></li>
 </ul>
 <ul class="rules trap">
 <li><strong>A folder that lacks one series of one year</strong><p class="looks"><b>Looks like</b> a build that ran: the ordinary line and no warning.</p><p>A series missing for a year takes the week before for its first week, and then has no water to the end of that year: its nodes get none. The build names a climate year only when it has no file at all.</p><p class="by"><span class="badge warn">yours</span> count the files: four for every year of history, four for every projected year.</p></li>
@@ -286,18 +286,18 @@
 </section>
 
 <section id="history-and-weather-scenarios"><h3>History or a weather scenario</h3>
-<p>The spec's <code>weather_scenario</code>, per spec in its entry of <code>timeseries_specs</code>, says which stream the processor reads.</p>
+<p>The spec's <code>weather_scenario</code>, per spec in its entry of <code>timeseries_specs</code>, says how the processor reads its folder.</p>
 <div class="pair choice">
-<div class="hi"><span class="fk">The default · no <code>weather_scenario</code></span><strong>History</strong>
-<p>The reanalysis files laid on the calendar for the config's climate years, 1980 to 2025 at most: climate year 1996 holds the weeks of 1996, and a leap year its 366 days.</p></div>
-<div><span class="fk"><code>config_NT2026.ini</code></span><strong>A weather scenario</strong>
+<div class="hi"><span class="fk">The default · no <code>weather_scenario</code> · <code>config_NT2026-ERA5-1980-2025.ini</code></span><strong>On the calendar</strong>
+<p>The folder's files laid on the calendar for the config's climate years: climate year 1996 holds the weeks of 1996, and a leap year its 366 days. History and a model's projection are read alike; the folder is the config's <a href="climate-sources.html">climate source</a>.</p></div>
+<div><span class="fk"><code>config_NT2026-validation.ini</code></span><strong>A weather scenario</strong>
 <p>A weather scenario such as <code>'WS003'</code> is one projected year of one climate model, written for every climate year of the config; a leap climate year takes the last day twice. A climate year is then a label: <a href="tyndp2026-weather-timeseries.html#water-of-the-same-year">TYNDP 2026 weather</a>.</p></div>
 </div>
 <p><strong><code>weather_scenarios.csv</code></strong>, beside the files, names the model and year: one row must match the spec's <code>weather_scenario</code> and the scenario year, in the columns <code>target_year</code> (<code>2030</code>), <code>weather_scenario</code> (<code>WS003</code>), <code>climate_model</code> as in the file names (<code>CMR5</code>) and <code>year</code> (<code>2027</code>). NationalTrends2026's table travels with its folder.</p>
 </section>
 </section>
 
-<section id="zone-factors" data-cited="src_files/config_NT2026.ini, CHANGELOG.md, docs/tyndp2026-scenario.html"><h2>Zone factors</h2>
+<section id="zone-factors" data-cited="src_files/config_NT2026-ERA5-1980-2025.ini, CHANGELOG.md, docs/tyndp2026-scenario.html"><h2>Zone factors</h2>
 <p><strong>A spec may give a zone of the files one factor</strong>, in <a href="#set-zone-factors"><code>zone_factors</code></a> on the inflow's entry of <code>timeseries_specs</code>. It multiplies everything the files hold for that zone, as the files name it: every kind, week and year, history and weather scenarios alike, before any folding. A zone without a factor is as served.</p>
 <p><strong>It is for water booked in another zone than the plants that use it.</strong> Copernicus places water where it falls, and a mountain plateau's water can run through tunnels to plants in the next zone: one zone then has more water than its plants can pass, and its neighbour too little for its storage, in every year alike. A factor moves the zone's mean and keeps the source's weeks and its wet and dry years. <strong>It cannot change the timing within a year</strong>: water the source places in summer instead of winter stays in summer, and the zone's storage carries it.</p>
 <p><strong>A factor is the zone's observed water over Copernicus's, over the same years.</strong> The observed water of a zone and year is what its plants used:</p>
@@ -353,16 +353,15 @@
 <p class="group-h" data-toc="Building it"><b>Building it</b> · the two specs, and whether a fleet, its water and its band fit</p>
 
 <section id="in-the-config"><h2>In the config</h2>
-<p>Two entries of <code>timeseries_specs</code> in <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a>, whose comment block above <code>timeseries_specs</code> says what every key does:</p>
+<p>Two entries of <code>timeseries_specs</code> in <a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a> (each key: <a href="timeseries.html#a-spec-in-the-config">A spec in the config</a>):</p>
 <pre><code>'hydro inflow': {
     'processor_name': 'hydro_inflow_PECD42',
     'bb_parameter': 'ts_influx',
     'bb_parameter_dimensions': ['grid', 'node', 'f', 't'],
     'gdx_name_suffix': 'hydro',
-    'input_sub_folder': 'PECD42-hydro-projection/',
+    'input_sub_folder': 'PECD42-hydro-inflow-{climate_source}/',
     'zone_folding': {'ITS0': ['ITCS', 'ITS1', 'ITCA', 'ITSI', 'ITSA'], 'DE00': ['DE00', 'LU00']},
     'zone_factors': {'NOS1': 0.746, 'NOS2': 1.029, 'NOS3': 1.380, 'NOM1': 1.211, 'NON1': 1.023},
-    'weather_scenario': 'WS003',
     },
 'hydro_storage_limits': {
     'processor_name': 'hydro_storage_limits_shares',
@@ -392,7 +391,7 @@
 <div class="pair choice">
 <div class="hi"><span class="fk">A built folder</span><strong>The Hydro chapter of the summary</strong>
 <p>Per kind and country, or bidding zone: storage, turbines, pumps, full-load hours, and two checks on every storage, the turbines' minimum against the floor and a full storage against its ceiling.</p>
-<div class="cmd"><code>python build_input_summary.py input_tyndp2026_NationalTrends2026_2030</code></div></div>
+<div class="cmd"><code>python build_input_summary.py input-ERA5_NationalTrends2026_2030</code></div></div>
 <div><span class="fk">Source files, before a build</span><strong><code>tools/check_hydro_sources.py</code></strong>
 <p>A fleet, a water and a set of limits from named sources, against each other. It reads the files as served, one stream a folder, and neither the share table nor the shipped workbook's hydro sheets: for the shipped build, read the summary.</p>
 <div class="cmd"><code>python tools/check_hydro_sources.py --capacities &lt;src&gt; --inflow pecd42 --pecd42 &lt;folder&gt;</code></div></div>
@@ -447,8 +446,9 @@
 <div><dt><a class="ref" href="../src_files/GAMS_files/changes.inc"><code>src_files/GAMS_files/changes.inc</code></a></dt><dd>a band the same all year, made a constant again when the run starts: "Converting constant timeseries to actual constants"</dd></div>
 <div><dt><a class="ref" href="../src_files/data_files/unittypedata_compilation.xlsx"><code>src_files/data_files/unittypedata_compilation.xlsx</code></a></dt><dd>the hydro unit types: their grids and <code>eff00</code></dd></div>
 <div><dt><a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>src_files/data_files/TYNDP-2026_National_Trends.xlsx</code></a></dt><dd>NationalTrends2026's fleet on <code>unitdata_hydro</code> and <code>nodedata_plants</code>, the variant <code>hydro-start</code>, and the sheet <code>hydro</code>: every zone's kinds, sizes, start shares and end pins side by side, for reading</dd></div>
-<div><dt><a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a></dt><dd>the two specs; the comment block above <code>timeseries_specs</code>: what each key does, and where Norway's factors come from</dd></div>
-<div><dt><code>src_files/timeseries/PECD42-hydro-projection/</code></dt><dd>the inflow files of TYNDP 2026's climate models, and <code>weather_scenarios.csv</code> <span class="badge warn">downloaded</span></dd></div>
+<div><dt><a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a></dt><dd>the two specs</dd></div>
+<div><dt><code>src_files/timeseries/PECD42-hydro-inflow-*/</code></dt><dd>the inflow files of a climate source</dd></div>
+<div><dt><code>TYNDP2026-scenario/validation-oracle/PECD42-hydro-projection/</code></dt><dd>the inflow files of TYNDP 2026's climate models, and <code>weather_scenarios.csv</code>, for the validation build <span class="badge warn">downloaded</span></dd></div>
 <div><dt><code>src_files/timeseries/TYNDP2026-hydro-levels/</code></dt><dd><code>hydro_level_limits.csv</code> and <code>hydro_start_shares.csv</code> <span class="badge warn">not in git yet</span></dd></div>
 <div><dt><a class="ref" href="../copernicusAPI/query-pecd.py"><code>copernicusAPI/query-pecd.py</code></a></dt><dd>fetches the inflow files</dd></div>
 <div><dt><a class="ref" href="../build_input_summary.py"><code>build_input_summary.py</code></a>, <a class="ref" href="../tools/input_data_summary.py"><code>tools/input_data_summary.py</code></a></dt><dd>a built folder's report. Its Hydro chapter: <code>_hydro_chapter</code>, <code>hydro_characteristics</code>; its two checks: <code>hydro_checks</code></dd></div>

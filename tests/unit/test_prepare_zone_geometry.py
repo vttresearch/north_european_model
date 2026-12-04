@@ -82,7 +82,7 @@ def model_areas(asset) -> dict:
 
 
 #: The config whose zones the maps are drawn for.
-SCENARIO_CONFIG = "config_NT2026.ini"
+SCENARIO_CONFIG = "config_NT2026-ERA5-1980-2025.ini"
 
 
 def scenario_zones(src_files_dir) -> set:

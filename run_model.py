@@ -1,8 +1,8 @@
 """
 Run one built input folder through the Backbone checkout this model is installed in.
 
-    python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 7
-    python run_model.py input_tyndp2026_NationalTrends2026_2030_ev-timeseries --year 1982 --days 7 --show
+    python run_model.py input-ERA5_NationalTrends2026_2030 --year 1982 --days 7
+    python run_model.py input-ERA5_NationalTrends2026_2030_ev-timeseries --year 1982 --days 7 --show
     python run_model.py --list
 
 The argument is the folder `build_input_data.py` wrote, so every build of a config
@@ -66,7 +66,7 @@ defaults and this one deliberately does not repeat them, because a second copy
 goes stale without anyone noticing. `--year` and `--days` are surfaced here
 because every run sets them; anything else goes through after a bare `--`:
 
-    python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 7 -- --debug=2 --diag=yes
+    python run_model.py input-ERA5_NationalTrends2026_2030 --year 1982 --days 7 -- --debug=2 --diag=yes
 
 `../.claude/skills/backbone-scenario-runner/` covers the four ways a Backbone run
 can be varied, and `../docs/running-backbone/command-line-parameters.md` the
@@ -81,8 +81,8 @@ the whole run in one coarse solve, into results/<tag>-plan, then the run itself
 into results/<tag>, its long storages held to the levels the plan wrote at each
 week's end. The mod's own settings go after the bare --:
 
-    python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364 --tracker
-    python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364 --tracker -- --trk_cost=60
+    python run_model.py input-ERA5_NationalTrends2026_2030 --year 1982 --days 364 --tracker
+    python run_model.py input-ERA5_NationalTrends2026_2030 --year 1982 --days 364 --tracker -- --trk_cost=60
 
 Without the flag nothing of the mod is loaded, and the run is the ordinary one.
 `mod-storage-tracker/README.md` says what the two runs do, and how to run them
@@ -490,7 +490,7 @@ def main(argv=None) -> int:
     )
     parser.add_argument("input_folder", nargs="?",
                         help="The built input folder to run, e.g. "
-                             "input_tyndp2026_NationalTrends2026_2030: "
+                             "input-ERA5_NationalTrends2026_2030: "
                              "a name in this project, or a path inside the Backbone checkout")
     parser.add_argument("--year", "--climate-year", dest="year", type=int, default=1998,
                         help="Climate year, passed as --climateYear (default: 1998)")

@@ -17,7 +17,7 @@
      #what-to-look-for, #maintaining-it, and #one-minute-summary as an anchor in the abstract. Other
      pages link #which-storages-are-held (ev-fleets) and #what-it-needs (identified-gaps: nothing
      checks that the plan and the run model the same days).
-     Both figures are drawn from one run of the 2030 folder that src_files/config_NT2026.ini builds,
+     Both figures are drawn from one run of the 2030 folder that src_files/config_NT2026-ERA5-1980-2025.ini builds,
      with --year 1982 --days 364 --tracker and the defaults (the local folders
      results/nt2026-1fleet-2030-WS003-364d and its -plan, built from the same content): the first is
      DE00_H2StorL's r_state_gnft in the plan and in the run and its p_trk_level; the second is every
@@ -239,7 +239,7 @@
 <line class="dg-tick" x1="118.0" y1="310" x2="118.0" y2="314"/><line class="dg-tick" x1="181.4" y1="310" x2="181.4" y2="314"/><line class="dg-tick" x1="238.6" y1="310" x2="238.6" y2="314"/><line class="dg-tick" x1="302.0" y1="310" x2="302.0" y2="314"/><line class="dg-tick" x1="363.3" y1="310" x2="363.3" y2="314"/><line class="dg-tick" x1="426.6" y1="310" x2="426.6" y2="314"/><line class="dg-tick" x1="488.0" y1="310" x2="488.0" y2="314"/><line class="dg-tick" x1="551.3" y1="310" x2="551.3" y2="314"/><line class="dg-tick" x1="614.7" y1="310" x2="614.7" y2="314"/><line class="dg-tick" x1="676.0" y1="310" x2="676.0" y2="314"/><line class="dg-tick" x1="739.4" y1="310" x2="739.4" y2="314"/><line class="dg-tick" x1="800.7" y1="310" x2="800.7" y2="314"/>
 <text class="dg-a dg-mid" x="149.7" y="327">Jan</text><text class="dg-a dg-mid" x="210.0" y="327">Feb</text><text class="dg-a dg-mid" x="270.3" y="327">Mar</text><text class="dg-a dg-mid" x="332.6" y="327">Apr</text><text class="dg-a dg-mid" x="395.0" y="327">May</text><text class="dg-a dg-mid" x="457.3" y="327">Jun</text><text class="dg-a dg-mid" x="519.6" y="327">Jul</text><text class="dg-a dg-mid" x="583.0" y="327">Aug</text><text class="dg-a dg-mid" x="645.3" y="327">Sep</text><text class="dg-a dg-mid" x="707.7" y="327">Oct</text><text class="dg-a dg-mid" x="770.0" y="327">Nov</text><text class="dg-a dg-mid" x="831.3" y="327">Dec</text>
 </svg></div>
-<figcaption><code>DE00_H2StorL</code>, a hydrogen storage, in the 2030 folder that <code>src_files/config_NT2026.ini</code> builds, run with <code>--tracker</code> and the defaults. Top: the plan's level of it, one solve in 8-hour steps, and the 51 levels the plan wrote, one at each week's end but the last. Middle: four of the run's 52 solves, each its own week hour by hour (blue) and then steps that lengthen to a week (cells), with a dot at every level it holds. Bottom: the run's level, hour by hour, through the plan's dots. Both levels on one scale, 0 to the storage's range of 4.0 TWh. Each number leads to its part.</figcaption></figure>
+<figcaption><code>DE00_H2StorL</code>, a hydrogen storage, in the 2030 folder that <code>src_files/config_NT2026-ERA5-1980-2025.ini</code> builds, run with <code>--tracker</code> and the defaults. Top: the plan's level of it, one solve in 8-hour steps, and the 51 levels the plan wrote, one at each week's end but the last. Middle: four of the run's 52 solves, each its own week hour by hour (blue) and then steps that lengthen to a week (cells), with a dot at every level it holds. Bottom: the run's level, hour by hour, through the plan's dots. Both levels on one scale, 0 to the storage's range of 4.0 TWh. Each number leads to its part.</figcaption></figure>
 <ol class="key">
 <li><a href="#the-plan">The plan solves the whole run at once</a>, in steps of <code>--trk_step</code> hours, 8 by default, with no horizon discount, into <code>results/&lt;tag&gt;-plan/</code>.</li>
 <li><a href="#the-plan">It writes a level for each week's end but the last</a>, every <code>--trk_every</code> hours, for every storage that some unit draws from, into <code>stateTargets.gdx</code>.</li>
@@ -265,7 +265,7 @@
 <li><strong><code>mod-simplify-NEBB</code> on the shipped config's folders.</strong> That mod stops on their user constraints and their week a solve: <a href="mod-simplifying-NEBB.html">Simplifying for speed</a>.</li>
 </ul></div>
 </div>
-<div class="cmd"><code>python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364 --tracker</code></div>
+<div class="cmd"><code>python run_model.py input-ERA5_NationalTrends2026_2030 --year 1982 --days 364 --tracker</code></div>
 <p class="note">From the model folder. The plan goes to <code>results/&lt;tag&gt;-plan/</code>, the run to <code>results/&lt;tag&gt;/</code>; the run is the result to use.</p>
 </section>
 
@@ -274,7 +274,7 @@
 <section id="how-to-run-it"><h2>When and how to run it</h2>
 <p><strong>It pays where a solve sees much of the run in week-long steps: a year above all.</strong> A rolling solve decides what a storage spends this week by what it sees ahead. At a week a solve, each solve sees its first three weeks in steps of a day or less and everything after in steps of a week (<a href="running-the-model.html#a-day-or-a-week-a-solve">A day or a week a solve</a>), and those average away the daily cycle of solar and undervalue what a storage holds there. The plan sees the whole run at once, in steps short enough to keep that cycle. The solves of a run of a few weeks already see it almost as finely as an 8-hour plan does.</p>
 <p>Run it from the model folder like any run (<a href="running-the-model.html#running-one-case">Running one case</a>), with the command at the head of this page. The mod's own settings go last, after the bare <code>--</code>:</p>
-<div class="cmd"><code>python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364 --tracker -- --trk_cost=60</code></div>
+<div class="cmd"><code>python run_model.py input-ERA5_NationalTrends2026_2030 --year 1982 --days 364 --tracker -- --trk_cost=60</code></div>
 <p><code>run_model.py</code> runs the plan, then the run, both with your arguments and with the mod in the lowest <code>--modN_dir</code> slot you left free. The run starts only from a plan that exited cleanly and left <code>stateTargets.gdx</code>. The two count as one run for the input folder's lock (<a href="running-the-model.html#running-more-than-one">Running more than one</a>). <code>--show</code> prints both commands and solves nothing.</p>
 <details class="fold" id="by-hand"><summary>The two runs by hand, with GAMS</summary>
 <p>From the Backbone checkout, the folder above this project; paths are relative to it, or absolute. Give both runs the same days and climate year.</p>
@@ -286,7 +286,7 @@ gams Backbone.gms --input_dir=north_european_model/&lt;input folder&gt; --input_
 <section id="what-it-needs"><h3>What it needs</h3>
 <p>Three things, which the shipped config's folders and <code>run_model.py</code> give. Without one, nothing stops.</p>
 <ul class="rules">
-<li><strong>An end of its own</strong><p>The plan writes no level for the run's last hour, so what the folder says about its end holds there: in <code>config_NT2026.ini</code>, the user constraints that pin each hydrogen and large hydro storage to its start level at <code>t008736</code>.</p><p class="if"><b>If not</b> the storages end the year wherever the last solves leave them.</p></li>
+<li><strong>An end of its own</strong><p>The plan writes no level for the run's last hour, so what the folder says about its end holds there: in <code>config_NT2026-ERA5-1980-2025.ini</code>, the user constraints that pin each hydrogen and large hydro storage to its start level at <code>t008736</code>.</p><p class="if"><b>If not</b> the storages end the year wherever the last solves leave them.</p></li>
 <li><strong>The same days of the same climate year in both runs</strong><p>The run reads the plan's levels by hour. <code>run_model.py</code> gives both runs the same arguments; by hand, give them alike.</p><p class="if"><b>If not</b> the run is held to a plan of other days or another year, without a word.</p></li>
 </ul>
 <ul class="rules trap">
@@ -351,7 +351,7 @@ gams Backbone.gms --input_dir=north_european_model/&lt;input folder&gt; --input_
 <text class="dg-a dg-end" x="470.6" y="138">ITS0_psOpen 117 h</text>
 <text class="dg-a" x="492.8" y="217">ES00_H2StorL 169 h</text>
 </svg></div>
-<figcaption>Every storage of the 2030 folder that <code>src_files/config_NT2026.ini</code> builds, as its plan wrote them in <code>p_trk_hours</code>: a dot a storage, a row a kind, the build's grids <code>battery</code>, <code>DRdaily</code>, <code>psClosed</code>, <code>ror</code>, <code>psOpen</code>, <code>reservoir</code>, <code>H2StorL</code> and <code>nonRES</code>. The line is the default <code>--trk_minHours</code>; filled dots are held. Vehicle fleets have no row.</figcaption></figure>
+<figcaption>Every storage of the 2030 folder that <code>src_files/config_NT2026-ERA5-1980-2025.ini</code> builds, as its plan wrote them in <code>p_trk_hours</code>: a dot a storage, a row a kind, the build's grids <code>battery</code>, <code>DRdaily</code>, <code>psClosed</code>, <code>ror</code>, <code>psOpen</code>, <code>reservoir</code>, <code>H2StorL</code> and <code>nonRES</code>. The line is the default <code>--trk_minHours</code>; filled dots are held. Vehicle fleets have no row.</figcaption></figure>
 <p>The kinds fall into two groups: what cycles within a day or two, under a week, and what carries energy over weeks and seasons, over it. Open-loop pumped storage falls on both sides. Read your own folder's hours from the plan's file, from the model folder:</p>
 <div class="cmd"><code>python ../scripts/print_results.py results/&lt;tag&gt;-plan/stateTargets.gdx -s p_trk_hours</code></div>
 </section>
@@ -407,7 +407,7 @@ v_state − v_trk_above  ≤  level + band × range</code></pre>
 <section id="maintaining-it"><h2>Maintaining it</h2>
 <p><strong>It needs Backbone 3.15.0 or later</strong>, for <code>modInit.inc</code>. The hooks are what Backbone supports across versions. Beyond them the mod reads internal sets and parameters, <code>sft</code>, <code>ft_realizedNoReset</code>, <code>t_startp</code>, <code>df_central_t</code>, <code>p_stepLength</code>, <code>p_stepLengthNoReset</code> and <code>p_scaling_n</code> among them, and copies the range of Backbone's full-cycles result. Those a mod reads at its own risk (<code>../docs/modding.md</code>, <em>What a mod can rely on across versions</em>).</p>
 <p><strong>After a Backbone upgrade, a short tracked run tells whether it still works.</strong> Four weeks give three levels:</p>
-<div class="cmd"><code>python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 28 --tracker --tag trk-check</code></div>
+<div class="cmd"><code>python run_model.py input-ERA5_NationalTrends2026_2030 --year 1982 --days 28 --tracker --tag trk-check</code></div>
 <p>Then the four lines of <a href="#what-to-look-for">How to see that it ran</a>, a first solve that holds <code>held</code> × <code>n</code> levels, and no line that leaves levels out. The Backbone checkout's runner prints the report of <code>scripts/check_hooks.py</code> before every run, which names a hook file Backbone would skip; <code>../docs/modding/verifying.md</code> has the rest.</p>
 <p>Each file, where Backbone reads it (<code>../docs/modding/hooks.md</code>), and the names to search for:</p>
 <dl class="glance files">

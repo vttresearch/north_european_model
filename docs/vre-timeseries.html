@@ -18,11 +18,11 @@
      the file list, #one-minute-summary the strip and #see-also the footer.
      Keep in step:
      - Each figure's numbered circles are its key's items, in order: renumber both together.
-     - The zone figure and the fold under it are measured on PECD42-onshore-current (technology 30,
-       PEON), climate years 1982-2016, with config_NT2026.ini's 30 country codes, through
+     - The zone figure and the fold under it are measured on PECD42-onshore-current-ERA5 (technology 30,
+       PEON), climate years 1982-2016, with config_NT2026-ERA5-1980-2025.ini's 30 country codes, through
        VRE_PECD's own candidate and choice code; the offshore and solar counts likewise on
-       PECD42-offshore-current, -future21 and PECD42-PV-utilityFixed. Redraw if a download changes.
-     - The name in the anatomy figure is the 2013 file of PECD42-onshore-current.
+       PECD42-offshore-current-ERA5, PECD42-offshore-SP316HH155-ERA5 and PECD42-PV-utilityFixed-ERA5. Redraw if a download changes.
+     - The name in the anatomy figure is the 2013 file of PECD42-onshore-current-ERA5.
      - #what-a-build-says quotes VRE_PECD.py, and the trap under "Which technology to fetch" the
        range line of timeseries_processor.py: change them when the code changes. Lines with numbers
        in them are real lines of the downloads above. The section keeps the healthy build and the
@@ -48,14 +48,14 @@
 <div><dt>Reads</dt><dd>a folder of PECD CSV files, a file a year and a column a PECD zone; the <code>flow</code> and node columns of <code>unitdata</code></dd></div>
 <div><dt>Data in git</dt><dd>the workbook rows <span class="badge ok">in git</span><br>the PECD files <span class="badge warn">downloaded</span> <a href="#fetching">how</a></dd></div>
 <div><dt>Weather years</dt><dd>the download's: 1980 to 2025 in each folder, the climate years the config reader accepts</dd></div>
-<div><dt>Shipped config</dt><dd><span class="badge warn">not shipped</span> <code>config_NT2026.ini</code> takes TYNDP 2026's weather instead. <a href="#in-the-config">The spec to write</a></dd></div>
+<div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026-ERA5-1980-2025.ini</code>: one onshore and one offshore turbine everywhere, utility-scale fixed solar. <a href="#in-the-config">Its specs</a></dd></div>
 <div><dt>A zero means</dt><dd>an hour without output, night or calm, written as it is; a zone with no values is not a zone. <a href="#zeros-and-holes">Zeros and holes</a></dd></div>
 </dl>
 </header>
 
 <section id="abstract" class="abstract">
 <div class="anatomy under">
-<figure class="fig"><div class="fig-box"><svg viewBox="0 0 1000 262" style="--min:760px" role="img" aria-label="From a request to a node. A request to the Copernicus store names a technology, 30, the existing onshore fleet; a zone set, PEON; the years 1980 to 2025; resource grade B; and the version PECD 4.2. It is fixed when the files are fetched. The download is one folder in src_files/timeseries, PECD42-onshore-current, 46 files, one a year, each named by PECD; the name is the only record of the request. A spec reads the folder through input_sub_folder and names the flow; fill_sub_folder names a second folder. Each file has a column a PECD zone: France is fifteen, FR01 to FR15. FR00 has no column of its own; its prefix FR0 reaches FR01 to FR09, and the best of them, FR04, wins; FR10 to FR15 are out of reach. Southern Italy's five zones can be folded into ITS0 as a weighted mean. The nodes FR00_elec and ITS0_elec get ts_cf on the flow onshore, one GDX a climate year, and only a node with a unit of the flow gets one.">
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 1000 262" style="--min:760px" role="img" aria-label="From a request to a node. A request to the Copernicus store names a technology, 30, the existing onshore fleet; a zone set, PEON; the years 1980 to 2025; resource grade B; and the version PECD 4.2. It is fixed when the files are fetched. The download is one folder in src_files/timeseries, PECD42-onshore-current-ERA5, 46 files, one a year, each named by PECD; the name is the only record of the request. A spec reads the folder through input_sub_folder and names the flow; fill_sub_folder names a second folder. Each file has a column a PECD zone: France is fifteen, FR01 to FR15. FR00 has no column of its own; its prefix FR0 reaches FR01 to FR09, and the best of them, FR04, wins; FR10 to FR15 are out of reach. Southern Italy's five zones can be folded into ITS0 as a weighted mean. The nodes FR00_elec and ITS0_elec get ts_cf on the flow onshore, one GDX a climate year, and only a node with a unit of the flow gets one.">
 <defs>
 <marker id="ah-vr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head" d="M0 0 L10 5 L0 10 z"/></marker>
 <marker id="ah-vr-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="dg-head-hi" d="M0 0 L10 5 L0 10 z"/></marker>
@@ -77,7 +77,7 @@
 <a href="#one-folder-one-download"><g class="dg-badge"><circle cx="314" cy="10" r="9"/><text x="314" y="13.5">2</text></g></a>
 <text class="dg-m" x="330" y="14">src_files/timeseries/</text>
 <rect class="dg-store" x="240" y="26" width="230" height="150" rx="6"/>
-<text class="dg-mb" x="252" y="46">PECD42-onshore-current/</text>
+<text class="dg-mb" x="252" y="46">PECD42-onshore-current-ERA5/</text>
 <rect class="dg-box" x="252" y="56" width="206" height="22" rx="3"/><text class="dg-m" x="260" y="71">…_WON_…_PEON_S1980…_30_….csv</text>
 <rect class="dg-box" x="252" y="84" width="206" height="22" rx="3"/><text class="dg-m" x="260" y="99">…_WON_…_PEON_S1981…_30_….csv</text>
 <text class="dg-a" x="262" y="125">⋮   46 files, one a year</text>
@@ -136,7 +136,7 @@
 <ol class="key">
 <li><a href="#what-a-download-decides">A request decides the data</a>: the technology, the zone set, the years and, for wind, the resource grade. They are fixed when the files are fetched, and nothing in a build can change them.</li>
 <li><a href="#one-folder-one-download">A folder holds one download</a>, a file a year, each named by PECD. The name is the only record of the request the build reads, so a file keeps its name and two downloads never share a folder.</li>
-<li><a href="#in-the-config">A spec points at the folder</a> with <code>input_sub_folder</code> and names the flow the series is written as. No config in git has one: <code>config_NT2026.ini</code> reads TYNDP 2026's weather instead.</li>
+<li><a href="#in-the-config">A spec points at the folder</a> with <code>input_sub_folder</code>, or at <a href="#a-mix-of-turbines">a mix of folders</a> with a share each, and names the flow the series is written as. <code>config_NT2026-ERA5-1980-2025.ini</code> has one a flow.</li>
 <li><a href="#which-zone-a-node-gets">A node takes its own zone's column</a> or, where PECD splits a country, the best of the zones its code's prefix reaches: <code>FR00</code> takes <code>FR04</code> of <code>FR01</code> to <code>FR09</code>.</li>
 <li><a href="#a-node-made-of-several-zones">Or the mean of zones the spec names</a>, weighted by the capacity in each: <code>ITS0</code> from southern Italy's five.</li>
 <li><a href="#a-second-folder-for-empty-zones">A second folder</a> serves the nodes the first leaves empty: an offshore zone without a park in today's fleet takes a future turbine.</li>
@@ -151,7 +151,7 @@
 <p>A download is a request: a technology, a zone set, years, a resource grade for wind, a version. Nothing inside a file holds the whole request: the rows of two downloads of one kind carry the same columns on the same hours and differ only in their values. <strong>The file name records every choice, and the name is what the build reads.</strong></p>
 <div class="anatomy under">
 <figure class="fig"><div class="fig-box"><svg viewBox="0 0 680 238" style="--min:620px; --max:860px" role="img" aria-label="The name of one PECD 4.2 file, split at its underscores into 22 fields, on two lines. First line: H, ERA5, ECMW, T639, WON, NA---, Pecd, PEON, S201301010000, E201312312300. Second line: CFR, TIM, 01h, COM, noc, org, 30, NA---, ReGrB, PhM04, PECD4.2, fv1, then .csv. Marked as chosen by the request: H the stream, WON the technology, PEON the zones, the S and E fields the hours the file holds, 30 the technology number, ReGrB the resource grade, and PECD4.2 and fv1 the versions. PhM04, the physical model, follows the technology. The other fields are the same in every file of one kind.">
-<text class="dg-h" x="0" y="14">ONE FILE OF PECD42-onshore-current</text>
+<text class="dg-h" x="0" y="14">ONE FILE OF PECD42-onshore-current-ERA5</text>
 <g class="dg-badge"><circle cx="12" cy="30" r="9"/><text x="12" y="33.5">1</text></g>
 <rect class="dg-hi" x="0" y="42" width="24" height="26" rx="4"/><text class="dg-mb dg-mid" x="12" y="60">H</text>
 <text class="dg-a dg-mid" x="30" y="60">_</text>
@@ -219,7 +219,7 @@
 <rect class="dg-cell" x="250" y="196" width="22" height="14" rx="3"/><text class="dg-s" x="280" y="207">the same in every file of one kind, or follows the technology</text>
 <text class="dg-a" x="0" y="230">The build compares every field but the two hours across a folder's files: a field that differs is a second download.</text>
 </svg></div>
-<figcaption>The 2013 file of <code>PECD42-onshore-current</code>, 125 characters, split where its underscores are. The comment block inside the file names the technology and the zones in words; the grade and the model are in the name alone.</figcaption></figure>
+<figcaption>The 2013 file of <code>PECD42-onshore-current-ERA5</code>, 125 characters, split where its underscores are. The comment block inside the file names the technology and the zones in words; the grade and the model are in the name alone.</figcaption></figure>
 <ol class="key">
 <li><strong><code>H</code>, the stream</strong>: history, the ERA5 reanalysis of past weather.</li>
 <li><strong><code>WON</code>, the technology</strong>: <code>WON</code> onshore wind, <code>WOF</code> offshore wind, <code>SPV</code> solar, <code>CSP</code> solar thermal power. The build warns when it is not the spec's flow.</li>
@@ -233,19 +233,19 @@
 <p>The build prints, once a folder and every run, which download it read, so a build can be traced from its log alone: the first line of <a href="#what-a-build-says">what a build says</a>.</p>
 
 <section id="why-it-matters-more-than-a-version-bump"><h3>Which technology to fetch</h3>
-<p>The technology number is the choice that moves the values most. The same hours of the same weather give another series for another fleet or turbine, because a turbine's size and height decide how much of a wind it turns into power. <code>fetch-model-weather.py</code> fetches the folders below into <code>src_files/timeseries/</code>, each 46 files, one for each year from 1980 to 2025; any other number is a request of your own.</p>
+<p>The technology number is the choice that moves the values most. The same hours of the same weather give another series for another fleet or turbine, because a turbine's size and height decide how much of a wind it turns into power. Every number has a folder name, the registry's <a href="climate-sources.html#folder-names">technology and climate source</a>: below, the history's, each 46 files, one for each year from 1980 to 2025.</p>
 <div class="tw"><table><thead><tr><th>Number</th><th>What it is, and its folder</th></tr></thead><tbody>
-<tr><td><code>30</code></td><td>onshore wind, the existing fleet<br><code>PECD42-onshore-current</code></td></tr>
-<tr><td><code>31</code>-<code>39</code></td><td>onshore wind, nine future turbines: specific power 199, 277 or 335 W/m² at hub heights of 100, 150 or 200 m; a request of your own</td></tr>
-<tr><td><code>20</code></td><td>offshore wind, the existing fleet: values only where a park stood in 2020<br><code>PECD42-offshore-current</code></td></tr>
-<tr><td><code>21</code>, <code>22</code></td><td>offshore wind, future turbines of 316 and 370 W/m² at 155 m<br><code>PECD42-offshore-future21</code><br><code>PECD42-offshore-future22</code></td></tr>
-<tr><td><code>60</code>-<code>63</code></td><td>solar: industrial rooftop, residential rooftop, utility-scale fixed, utility-scale on one-axis trackers<br><code>PECD42-PV-rooftopIndustrial</code><br><code>PECD42-PV-rooftopResidential</code><br><code>PECD42-PV-utilityFixed</code><br><code>PECD42-PV-utilityTracking</code></td></tr>
-<tr><td><code>41</code>, <code>43</code></td><td>solar thermal power as PECD dispatches it, without storage and with seven and a half hours of it<br><code>PECD42-CSP-noStorage</code><br><code>PECD42-CSP-storage7h</code></td></tr>
-<tr><td><code>40</code>, <code>42</code></td><td>the same before dispatch: not a capacity factor, the trap below<br><code>PECD42-CSP-noStoragePreDispatch</code><br><code>PECD42-CSP-storage7hPreDispatch</code></td></tr>
+<tr><td><code>30</code></td><td>onshore wind, the existing fleet<br><code>PECD42-onshore-current-ERA5</code></td></tr>
+<tr><td><code>31</code>-<code>39</code></td><td>onshore wind, nine future turbines: specific power 199, 277 or 335 W/m² at hub heights of 100, 150 or 200 m<br><code>PECD42-onshore-SP199HH100-ERA5</code> to <code>PECD42-onshore-SP335HH200-ERA5</code>; <code>config_NT2026-ERA5-1980-2025.ini</code> reads <code>SP277HH100</code></td></tr>
+<tr><td><code>20</code></td><td>offshore wind, the existing fleet: values only where a park stood in 2020<br><code>PECD42-offshore-current-ERA5</code></td></tr>
+<tr><td><code>21</code>, <code>22</code></td><td>offshore wind, future turbines of 316 and 370 W/m² at 155 m<br><code>PECD42-offshore-SP316HH155-ERA5</code><br><code>PECD42-offshore-SP370HH155-ERA5</code>, which <code>config_NT2026-ERA5-1980-2025.ini</code> reads</td></tr>
+<tr><td><code>60</code>-<code>63</code></td><td>solar: industrial rooftop, residential rooftop, utility-scale fixed, utility-scale on one-axis trackers<br><code>PECD42-PV-rooftopIndustrial-ERA5</code><br><code>PECD42-PV-rooftopResidential-ERA5</code><br><code>PECD42-PV-utilityFixed-ERA5</code><br><code>PECD42-PV-utilityTracking-ERA5</code></td></tr>
+<tr><td><code>41</code>, <code>43</code></td><td>solar thermal power as PECD dispatches it, without storage and with seven and a half hours of it<br><code>PECD42-CSP-noStorage-ERA5</code><br><code>PECD42-CSP-storage7h-ERA5</code></td></tr>
+<tr><td><code>40</code>, <code>42</code></td><td>the same before dispatch: not a capacity factor, the trap below<br><code>PECD42-CSP-noStoragePreDispatch-ERA5</code><br><code>PECD42-CSP-storage7hPreDispatch-ERA5</code></td></tr>
 </tbody></table></div>
 <p><strong>Neither the existing fleet nor a future turbine is wrong.</strong> Which is right depends on what the run models: a year of the past or the present wants the fleet that stood, a year ahead wants the turbines that will. The build cannot know which the run wants, so it never judges the values; it says what it read.</p>
 <ul class="rules trap">
-<li><strong>Solar thermal before dispatch is not a capacity factor</strong><p class="looks"><b>Looks like</b> a build that ran, with one warning from the runner: <code>Processor 'VRE_PECD' declares values of at most 1.0 but produced …</code></p><p>The files of <code>40</code> and <code>42</code> go above 1 in every year: up to 1.21 and 1.81 from 1982 to 2016. As <code>ts_cf</code>, a value above 1 lets a unit make more than its capacity. The GDX is written all the same. The dispatched files, <code>41</code> and <code>43</code>, stay at 0.98 or below.</p><p class="by"><span class="badge warn">yours</span> point a <code>CSP</code> spec at <code>PECD42-CSP-noStorage</code> or <code>-storage7h</code>.</p></li>
+<li><strong>Solar thermal before dispatch is not a capacity factor</strong><p class="looks"><b>Looks like</b> a build that ran, with one warning from the runner: <code>Processor 'VRE_PECD' declares values of at most 1.0 but produced …</code></p><p>The files of <code>40</code> and <code>42</code> go above 1 in every year: up to 1.21 and 1.81 from 1982 to 2016. As <code>ts_cf</code>, a value above 1 lets a unit make more than its capacity. The GDX is written all the same. The dispatched files, <code>41</code> and <code>43</code>, stay at 0.98 or below.</p><p class="by"><span class="badge warn">yours</span> point a <code>CSP</code> spec at <code>PECD42-CSP-noStorage-ERA5</code> or <code>-storage7h</code>.</p></li>
 </ul>
 </section>
 </section>
@@ -254,8 +254,8 @@
 <p>The files are not in git: a folder is 160 to 770 MB. <code>copernicusAPI/</code> fetches them from the Copernicus Climate Data Store, and <a class="ref" href="../copernicusAPI/README.md"><code>copernicusAPI/README.md</code></a> has the account, the key, the licence and every option. In short:</p>
 <ol class="steps">
 <li><strong>Get a key</strong><p>A free account on the Climate Data Store, the dataset's licence accepted, and the key in <code>copernicusAPI/API-key/API-key.txt</code>, where git never sees it. The scripts need the packages of <code>copernicusAPI/requirements.txt</code>, which the model's environment does not have.</p></li>
-<li><strong>Fetch the folders</strong><p>From <code>copernicusAPI/</code>, every folder of <a href="#why-it-matters-more-than-a-version-bump">the table above</a>, straight into <code>src_files/timeseries/</code>:</p><div class="cmd"><code>python -I fetch-model-weather.py</code></div><p>A complete folder is skipped, so it can be run again after a stop. <code>--only &lt;folder&gt;</code> fetches one folder, <code>--check</code> says what is there and fetches nothing.</p></li>
-<li><strong>Or fetch a technology of your own</strong><p>Any other technology number, zone set or years, into a new, empty folder:</p><div class="cmd"><code>python -I query-pecd.py onshore 30 peon 1980-2025 &lt;out_dir&gt;</code></div><p>Then move the folder into <code>src_files/timeseries/</code> and name it as the others are, <code>&lt;PECD version&gt;-&lt;main technology&gt;-&lt;sub technology&gt;</code>. On Windows keep the path short: a file's name alone is 125 characters, and a path stops at 260.</p></li>
+<li><strong>Let the build fetch them</strong><p>A build that reads a folder this machine lacks lists it and asks; a yes fetches it, straight into <code>src_files/timeseries/</code>. <code>download_timeseries.py</code> fetches the same without a build: <a href="climate-sources.html#when-a-folder-is-missing">Climate sources</a>.</p><div class="cmd"><code>python download_timeseries.py src_files config_NT2026-ERA5-1980-2025.ini</code></div><p>A folder is named for its technology and its climate source, <code>PECD42-onshore-SP277HH100-ERA5</code>, and only the years a folder lacks are fetched.</p></li>
+<li><strong>Or a folder of your own</strong><p>Any technology number, zone set or years the build has no registry row for, into a new, empty folder:</p><div class="cmd"><code>python -I copernicusAPI/query-pecd.py onshore 30 peon 1980-2025 &lt;out_dir&gt;</code></div><p>Then move the folder into <code>src_files/timeseries/</code>. On Windows keep the path short: a file's name alone is 125 characters, and a path stops at 260.</p></li>
 </ol>
 
 <section id="one-folder-one-download" data-cited="src/timeseries/processors/VRE_PECD.py, src/infrastructure/cache_manager.py, src/infrastructure/processor_input_record.py, docs/identified-gaps.html"><h3>One folder, one download</h3>
@@ -266,13 +266,13 @@
 </ul>
 <p>To change download, replace a folder's files whole, or point the spec at another folder. <strong>A replaced download touches no workbook and no config</strong>, so the build keeps a record of its own, the name, size and modification time of every file in the folders a spec reads, and reruns the spec at the next build when one of them changes.</p>
 <ul class="rules trap">
-<li><strong>A folder that lacks some of the climate years</strong><p class="looks"><b>Looks like</b> an ordinary build. The one line that hints at it is progress: <code>Using &lt;n&gt; of &lt;m&gt; file(s); the rest fall outside 1982-01-01 to 2016-12-31.</code></p><p>The build reads the files it finds. A climate year with no file has no capacity factor in any hour, and is written as zero: units of the flow make nothing in that year. Only a folder with no file in the climate years at all is warned about.</p><p class="by"><span class="badge warn">yours</span> <code>fetch-model-weather.py --check</code>, or count the files: one a year.</p></li>
+<li><strong>A folder that lacks some of the climate years</strong><p class="looks"><b>Looks like</b> an ordinary build. The one line that hints at it is progress: <code>Using &lt;n&gt; of &lt;m&gt; file(s); the rest fall outside 1982-01-01 to 2016-12-31.</code></p><p>The build reads the files it finds. A climate year with no file has no capacity factor in any hour, and is written as zero: units of the flow make nothing in that year. Only a folder with no file in the climate years at all is warned about.</p><p class="by"><span class="badge ok">build</span> a folder of the registry that lacks a climate year is a question before the build starts (<a href="climate-sources.html#when-a-folder-is-missing">Climate sources</a>); for any other folder, <span class="badge warn">yours</span>: count the files, one a year.</p></li>
 </ul>
 </section>
 </section>
 
 <section id="in-the-config"><h2>In the config</h2>
-<p>A spec in <code>timeseries_specs</code> of a config of your own, one a flow; the comment block above <code>timeseries_specs</code> in <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a> documents every key. That config's wind and solar specs read <a href="tyndp2026-weather-timeseries.html#in-the-config">TYNDP 2026 weather</a>, so this one for offshore wind is made up:</p>
+<p>A spec in <code>timeseries_specs</code>, one a flow; each key: <a href="timeseries.html#a-spec-in-the-config">A spec in the config</a>. The offshore wind of <a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a> is one turbine in every zone, in the folder of the config's <a href="climate-sources.html">climate source</a>:</p>
 <pre><code>'wind_offshore': {
     'processor_name': 'VRE_PECD',
     'bb_parameter': 'ts_cf',
@@ -281,14 +281,14 @@
     'gdx_name_suffix': 'wind_offshore',
     'rounding_precision': 5,
     'cutoff_below': 0.01,
-    'input_sub_folder': 'PECD42-offshore-current/',
-    'fill_sub_folder': 'PECD42-offshore-future21/',
+    'input_sub_folder': 'PECD42-offshore-SP370HH155-{climate_source}/',
     'attached_grid': 'elec',
+    'zone_folding': {'ITS0': {'ITS1': 600, 'ITSA': 600, 'ITSI': 600}},
     },</code></pre>
-<p>A spec for onshore wind, solar or solar thermal power differs in its flow, <code>onshore</code>, <code>PV</code> or <code>CSP</code>, its folder and its <code>gdx_name_suffix</code>. Two keys decide how a node gets its series and have parts of their own below: <a href="#a-node-made-of-several-zones"><code>zone_folding</code></a>, for a node made of several PECD zones, and <a href="#a-second-folder-for-empty-zones"><code>fill_sub_folder</code></a>, a second folder for the nodes the first leaves empty. Two more are choices:</p>
+<p>A spec for onshore wind, solar or solar thermal power differs in its flow, <code>onshore</code>, <code>PV</code> or <code>CSP</code>, its folder and its <code>gdx_name_suffix</code>. Two keys decide how a node gets its series and have parts of their own below: <a href="#a-node-made-of-several-zones"><code>zone_folding</code></a>, for a node made of several PECD zones, and <a href="#a-second-folder-for-empty-zones"><code>fill_sub_folder</code></a>, a second folder for the nodes the first leaves empty; <code>input_sub_folder</code> can also name <a href="#a-mix-of-turbines">a mix of folders</a>. Two more are choices:</p>
 <div class="settings">
 <div class="setting" id="set-input-sub-folder"><div class="sk"><code class="sn">input_sub_folder</code><span class="scope item">per spec</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
-<p>The folder in <code>src_files/timeseries/</code> that holds the download, and so <a href="#why-it-matters-more-than-a-version-bump">which technology</a> the series is. The flow in <code>custom_column_value</code> must be the folder's technology; the two are set apart, two lines that each can be edited alone, and the build warns when they disagree.</p>
+<p>The folder in <code>src_files/timeseries/</code> that holds the download, and so <a href="#why-it-matters-more-than-a-version-bump">which technology</a> the series is; or several, each with its share, as <a href="#a-mix-of-turbines">a mix of turbines</a>. The flow in <code>custom_column_value</code> must be the folder's technology; the two are set apart, two lines that each can be edited alone, and the build warns when they disagree.</p>
 <p class="sd">Needed: left out, the spec reads the CSV files of <code>src_files/timeseries/</code> itself, which are not PECD's</p></div>
 <div class="setting" id="set-scaling-factor"><div class="sk"><code class="sn">scaling_factor</code><span class="scope item">per spec</span><span class="sf"><code>VRE_PECD</code>'s entry only</span></div>
 <p>Moves each node's mean over all its climate years by this factor, <code>0.8</code> for four fifths, keeping the hours in their order: the shift is made on the log-odds of each hour, so no value leaves 0 to 1, and an hour at exactly 0 or 1 stays there.</p>
@@ -298,7 +298,7 @@
 <li><strong>Set <code>rounding_precision</code></strong><p>The runner rounds every value to it, after the processor.</p><p class="if"><b>If not</b> at the default, <code>0</code>, every capacity factor is written as 0 or 1.</p><p class="by"><span class="badge warn">yours</span> nothing in a build warns.</p></li>
 </ul>
 <ul class="rules trap">
-<li><strong>Beside the shipped config's other specs, two weathers in one run</strong><p class="looks"><b>Looks like</b> an ordinary build of <code>config_NT2026.ini</code> with its wind and solar specs swapped for these.</p><p>That config writes one projected year of TYNDP 2026 under every label, the demand and the hydro inflow included. <code>VRE_PECD</code> reads history, so its 1982 is the weather of 1982: the run's wind and solar come from another year than its demand and its water.</p><p class="by"><span class="badge warn">yours</span> a config whose every source reads the same years.</p></li>
+<li><strong>Two weathers in one run</strong><p class="looks"><b>Looks like</b> an ordinary build with its wind and solar specs swapped.</p><p><code>config_NT2026-validation.ini</code> writes one projected year of TYNDP 2026 under every label, the demand and the hydro inflow included. <code>VRE_PECD</code> reads its folder's years, so its 1982 is the weather of 1982: wind and solar from another year than the demand and the water.</p><p class="by"><span class="badge warn">yours</span> a config whose every source reads the same years: one <a href="climate-sources.html#choosing-the-weather">climate source</a> for all.</p></li>
 </ul>
 </section>
 
@@ -363,7 +363,7 @@
 <text class="dg-s dg-mid" x="679" y="266">ITS reaches three</text>
 <g class="dg-badge"><circle cx="612" cy="262" r="9"/><text x="612" y="265.5">4</text></g>
 </svg></div>
-<figcaption>Measured on <code>PECD42-onshore-current</code>, the existing onshore fleet, over the climate years 1982 to 2016. Dashed bars are zones no prefix of the node reaches. The fold uses the example weights of <a href="#a-node-made-of-several-zones">a node made of several zones</a>.</figcaption></figure>
+<figcaption>Measured on <code>PECD42-onshore-current-ERA5</code>, the existing onshore fleet, over the climate years 1982 to 2016. Dashed bars are zones no prefix of the node reaches. The fold uses the example weights of <a href="#a-node-made-of-several-zones">a node made of several zones</a>.</figcaption></figure>
 <ol class="key">
 <li><strong>FR00 has no column of its own</strong>, so its first three letters, <code>FR0</code>, find <code>FR01</code> to <code>FR09</code>.</li>
 <li><strong>The zone with the highest total wins</strong>: <code>FR04</code>, 0.271. <code>FR00_elec</code> gets <code>FR04</code>'s hours, and the other eight are not used.</li>
@@ -381,7 +381,7 @@
 <li><strong>A three-letter match can be a neighbour's zone</strong><p class="looks"><b>Looks like</b> an ordinary build: three letters are not warned about.</p><p>On the offshore zones <code>NOS1</code> has no zone of its own, and <code>NOS</code> reaches <code>NOS21_OFF</code>, <code>NOS22_OFF</code> and <code>NOS3_OFF</code>. With a future turbine it takes <code>NOS22_OFF</code>, the zone <code>NOS2</code> takes too, so the two nodes share one series.</p><p class="by"><span class="badge warn">yours</span> <a href="#a-node-made-of-several-zones"><code>zone_folding</code></a> names a node's zones outright.</p></li>
 </ul>
 <details class="fold" id="the-numbers"><summary>The numbers: every node that takes the best of several zones</summary>
-<p>Measured on the downloads with the shipped config's 30 country codes, climate years 1982 to 2016, through the processor's own matching. "Lift" is the chosen zone's mean over the mean of the zones it beat. On <code>PECD42-onshore-current</code>, 12 of the 30 nodes:</p>
+<p>Measured on the downloads with the shipped config's 30 country codes, climate years 1982 to 2016, through the processor's own matching. "Lift" is the chosen zone's mean over the mean of the zones it beat. On <code>PECD42-onshore-current-ERA5</code>, 12 of the 30 nodes:</p>
 <div class="tw"><table><thead><tr><th>Node</th><th>Candidates</th><th>Chosen</th><th>Its mean</th><th>The others'</th><th>Lift</th></tr></thead><tbody>
 <tr><td><code>AT00</code></td><td><code>AT01</code>-<code>AT03</code></td><td><code>AT03</code></td><td>0.265</td><td>0.228</td><td>+16.4 %</td></tr>
 <tr><td><code>BE00</code></td><td><code>BE01</code>-<code>BE03</code></td><td><code>BE02</code></td><td>0.290</td><td>0.272</td><td>+6.5 %</td></tr>
@@ -396,7 +396,7 @@
 <tr><td><code>PT00</code></td><td><code>PT01</code>, <code>PT02</code></td><td><code>PT02</code></td><td>0.288</td><td>0.263</td><td>+9.4 %</td></tr>
 <tr><td><code>UK00</code></td><td><code>UK01</code>-<code>UK05</code></td><td><code>UK02</code></td><td>0.310</td><td>0.278</td><td>+11.6 %</td></tr>
 </tbody></table></div>
-<p>On <code>PECD42-offshore-future21</code>, 14 of 27 nodes, from +3.8 % (<code>PT00</code>) to +44.7 % (<code>ES00</code>, whose <code>ES01_OFF</code> is far windier than its other four); on <code>PECD42-offshore-current</code>, 4 nodes, <code>DE00</code>, <code>DKW1</code>, <code>NL00</code> and <code>UK00</code>; on <code>PECD42-PV-utilityFixed</code>, only <code>ITS0</code>, which takes <code>ITSI</code> at +4.7 %.</p>
+<p>On <code>PECD42-offshore-SP316HH155-ERA5</code>, 14 of 27 nodes, from +3.8 % (<code>PT00</code>) to +44.7 % (<code>ES00</code>, whose <code>ES01_OFF</code> is far windier than its other four); on <code>PECD42-offshore-current-ERA5</code>, 4 nodes, <code>DE00</code>, <code>DKW1</code>, <code>NL00</code> and <code>UK00</code>; on <code>PECD42-PV-utilityFixed-ERA5</code>, only <code>ITS0</code>, which takes <code>ITSI</code> at +4.7 %.</p>
 </details>
 
 <section id="a-node-made-of-several-zones" data-cited="src/timeseries/processors/VRE_PECD.py"><h3>A node made of several zones</h3>
@@ -413,13 +413,27 @@
 
 <section id="a-second-folder-for-empty-zones" data-cited="CHANGELOG.md"><h3>A second folder for empty zones</h3>
 <p>A download is empty where its technology does not stand. The existing offshore fleet, technology <code>20</code>, has values only in the zones that had a park in 2020: <strong>99 of its 124 zones are empty in every hour</strong> of every year from 1980 to 2025. A country that builds its first park in the scenario finds nothing there. <code>fill_sub_folder</code> in the spec names a second folder for those nodes, a future turbine in <a href="#in-the-config">the spec above</a>:</p>
-<pre><code>'input_sub_folder': 'PECD42-offshore-current/',
-'fill_sub_folder': 'PECD42-offshore-future21/',</code></pre>
+<pre><code>'input_sub_folder': 'PECD42-offshore-current-ERA5/',
+'fill_sub_folder': 'PECD42-offshore-SP316HH155-ERA5/',</code></pre>
 <ul>
 <li><strong>A node the first folder serves is never touched.</strong> Only a node with no values there, or with a series that never rises above zero, is read from the second.</li>
 <li><strong>The second folder is read like the first</strong>: the same matching, the same best zone, the same folding. A folded node takes the second folder only when none of its zones has values in the first.</li>
 <li><strong>The model's fleet is then a mix</strong>: today's turbines where a country has a park, the future turbine where it has none. With the shipped config's 30 country codes, the existing fleet serves 15 and the future turbine 12 more.</li>
 </ul>
+</section>
+
+<section id="a-mix-of-turbines" data-cited="src/timeseries/processors/VRE_PECD.py, src/infrastructure/config_reader.py"><h3>A mix of turbines</h3>
+<p>A fleet in a scenario year is the turbines standing today and the ones built since, and a PECD download serves one technology. <code>input_sub_folder</code> written as a dict, each folder with its share of the capacity, reads them all and gives each node <strong>the share-weighted mean of their capacity factors</strong>, hour by hour:</p>
+<pre><code>'input_sub_folder': {'PECD42-onshore-current-{climate_source}/': 0.5,
+                     'PECD42-onshore-SP277HH100-{climate_source}/': 0.5},</code></pre>
+<ul>
+<li><strong>The shares are capacity shares</strong>: each above zero, together one, or the build stops. A mix may hold two folders or more. Only <code>VRE_PECD</code> reads one.</li>
+<li><strong>Each folder is read as it would be alone</strong>: its own checks, its own <a href="#which-zone-a-node-gets">best zone</a>, its own folding. New turbines can so stand in another zone of a node than the old ones, as they do once the best sites are taken.</li>
+<li><strong>A node a folder has no values for takes the rest of the mix</strong>, their shares scaled to sum to one. Today's offshore fleet has no park in most zones, and there the node's capacity is all new. The build counts such nodes for each folder.</li>
+<li><strong>An hour a folder has no value for is an hour the node has none.</strong> Taking the other folder's hour would change the mix in that hour without a word.</li>
+<li><strong>A node no folder of the mix serves</strong> takes <a href="#a-second-folder-for-empty-zones">the second folder</a> when the spec names one, and is warned about otherwise.</li>
+</ul>
+<p>The model keeps one unit a flow and node, on the mixed profile. For Backbone that is the same as a unit for each folder with its share of the capacity and the same costs: a wind unit's output is bounded by its capacity times its capacity factor, so the mix's bound is the sum of the parts'. What it does not give is the fleets apart, in the results or curtailed in an order of their own.</p>
 </section>
 
 <section id="which-countries-can-be-built"><h3>Which countries can be built</h3>
@@ -438,7 +452,7 @@
 <p>Limits of the arrangement, not decisions to defend; each would be worth revisiting with better data or a reason.</p>
 <ul>
 <li><strong>No map of zones to nodes.</strong> A node finds its zones by the letters of its code and takes the best of them, unless the spec <a href="#a-node-made-of-several-zones">folds</a> them by capacity.</li>
-<li><strong>No mix of technologies within a node</strong>, beyond the second folder: one capacity factor for each flow and node, so old and new turbines, rooftop and utility solar, share a profile.</li>
+<li><strong>One profile a flow and node.</strong> <a href="#a-mix-of-turbines">A mix</a> gives old and new turbines, or rooftop and utility solar, one profile together, in shares that stay the same in every scenario year of a config; the fleets cannot be reported or curtailed apart.</li>
 <li><strong>No siting by the grid.</strong> The best zone wins on output alone, wherever the demand or the lines are.</li>
 <li><strong>No check across flows.</strong> Each folder is checked on its own; nothing says whether the folders of solar, onshore and offshore wind are of the same version.</li>
 <li><strong>No projected weather.</strong> Climate years are 1980 to 2025, history. TYNDP 2026's projected years are read by <a href="tyndp2026-weather-timeseries.html">TYNDP 2026 weather</a>.</li>
@@ -451,7 +465,7 @@
 <p>The lines follow the rule for <a href="timeseries.html#what-a-build-says">what a build says</a>. A healthy build prints, for each spec:</p>
 <div class="says">
 <div class="msg" id="msg-selection" data-level="info"><span class="lvl">info</span><code>PECD onshore: PECD4.2, PhM04, variant COM, regrid ReGrB, hub 30 -- 46 file(s), 1980-2025</code><p>Which download each folder holds, in the fields of <a href="#what-a-download-decides">its file names</a>.</p></div>
-<div class="msg" id="msg-best" data-level="info"><span class="lvl">info</span><code>12 node(s) take the best of several PECD zones.</code><p>A count: which zone each node took, and by how much, is in <a href="#the-numbers">the numbers</a>, not in the log. Lines like it count the nodes folded and those that took a second folder; <code>Capacity factors built for 30 of 30 country code(s).</code> counts only the nodes with a unit of the flow.</p></div>
+<div class="msg" id="msg-best" data-level="info"><span class="lvl">info</span><code>12 node(s) take the best of several PECD zones.</code><p>A count: which zone each node took, and by how much, is in <a href="#the-numbers">the numbers</a>, not in the log. Lines like it count the nodes folded, those that took a second folder and those that took the rest of a mix; <code>Capacity factors built for 30 of 30 country code(s).</code> counts only the nodes with a unit of the flow.</p></div>
 </div>
 <p>Three warnings need more than their own words. A match on two letters is answered where it happens, under <a href="#which-zone-a-node-gets">which zone a node gets</a>; the other two:</p>
 <div class="says">
@@ -473,15 +487,15 @@
 
 <section id="where-the-vre-timeseries-is-defined"><h2>Where it is defined</h2>
 <dl class="glance files">
-<div><dt><a class="ref" href="../src/timeseries/processors/VRE_PECD.py"><code>src/timeseries/processors/VRE_PECD.py</code></a></dt><dd>the processor, shared by every spec. The file name: <code>FILENAME_FIELDS</code>, <code>SELECTION_FIELDS</code>, <code>PecdFile</code>, <code>_describe_file</code>; the folder's checks, with their wording: <code>_check_header_agrees_with_name</code>, <code>_warn_blended_selection</code>, <code>_warn_technology_mismatch</code> (<code>TECHNOLOGY_FLOWS</code>), <code>_reject_overlapping_windows</code>, <code>_build_wide</code>, <code>_read_and_compile_input_CSVs</code>; the zone rule: <code>_resolve_candidates</code>, <code>_choose_columns</code>, <code>_report_zone_choices</code>; folding: <code>_assemble</code>; the second folder: <code>_fill_from_second_folder</code>; <code>scaling_factor</code>: <code>_apply_logit_scaling</code>; the isolated hour: <code>_report_isolated_dropouts</code>, <code>ISOLATED_DROPOUT_NEIGHBOUR</code>; the lines of a healthy build: <code>_report_selection</code>, <code>_report_coverage</code>; what it declares: <code>value_range</code>, <code>requires_source_data</code>, <code>reads_input_files</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/processors/VRE_PECD.py"><code>src/timeseries/processors/VRE_PECD.py</code></a></dt><dd>the processor, shared by every spec. The file name: <code>FILENAME_FIELDS</code>, <code>SELECTION_FIELDS</code>, <code>PecdFile</code>, <code>_describe_file</code>; the folder's checks, with their wording: <code>_check_header_agrees_with_name</code>, <code>_warn_blended_selection</code>, <code>_warn_technology_mismatch</code> (<code>TECHNOLOGY_FLOWS</code>), <code>_reject_overlapping_windows</code>, <code>_build_wide</code>, <code>_read_and_compile_input_CSVs</code>; the zone rule: <code>_resolve_candidates</code>, <code>_choose_columns</code>, <code>_report_zone_choices</code>; folding: <code>_assemble</code>; the second folder: <code>_fill_from_second_folder</code>; a mix: <code>_build_mix</code>; <code>scaling_factor</code>: <code>_apply_logit_scaling</code>; the isolated hour: <code>_report_isolated_dropouts</code>, <code>ISOLATED_DROPOUT_NEIGHBOUR</code>; the lines of a healthy build: <code>_report_selection</code>, <code>_report_coverage</code>; what it declares: <code>value_range</code>, <code>requires_source_data</code>, <code>reads_input_files</code></dd></div>
 <div><dt><a class="ref" href="../src/timeseries/timeseries_helpers.py"><code>src/timeseries/timeseries_helpers.py</code></a></dt><dd>which nodes have a unit of a flow: <code>nodes_needing_flow</code>; zone folding: <code>read_zone_folding</code>, <code>fold_zone_series</code></dd></div>
-<div><dt><a class="ref" href="../src/timeseries/timeseries_processor.py"><code>src/timeseries/timeseries_processor.py</code></a></dt><dd><code>ProcessorRunner</code>: both folders joined to <code>src_files/timeseries/</code>, rounding, the cutoff, and the range check, <code>_warn_on_declaration_breaches</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/timeseries_processor.py"><code>src/timeseries/timeseries_processor.py</code></a></dt><dd><code>ProcessorRunner</code>: every folder joined to <code>src_files/timeseries/</code>, rounding, the cutoff, and the range check, <code>_warn_on_declaration_breaches</code></dd></div>
 <div><dt><a class="ref" href="../src/infrastructure/processor_input_record.py"><code>src/infrastructure/processor_input_record.py</code></a></dt><dd>the record of every file a spec reads that lets a replaced download rerun it: <code>file_manifest</code>, <code>files_still_match</code>; used by <code>_detect_processor_input_file_changes</code> in <code>cache_manager.py</code></dd></div>
-<div><dt><a class="ref" href="../src/infrastructure/config_reader.py"><code>src/infrastructure/config_reader.py</code></a></dt><dd>the keys' defaults, <code>_TIMESERIES_SPEC_DEFAULTS</code>; the check of <code>zone_folding</code>, <code>_validate_spec_zone_folding</code>; climate years from 1980 to 2025, <code>_parse_climate_data</code></dd></div>
-<div><dt><a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a></dt><dd>the comment block above <code>timeseries_specs</code>, which documents every key; it runs no spec of this processor</dd></div>
+<div><dt><a class="ref" href="../src/infrastructure/config_reader.py"><code>src/infrastructure/config_reader.py</code></a></dt><dd>the keys' defaults, <code>_TIMESERIES_SPEC_DEFAULTS</code>; the check of <code>zone_folding</code>, <code>_validate_spec_zone_folding</code>; of a mix's shares, <code>_validate_spec_folder_mix</code>; climate years from 1980 to 2025, <code>_parse_climate_data</code></dd></div>
+<div><dt><a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a></dt><dd>the specs of wind and solar</dd></div>
 <div><dt><code>src_files/timeseries/PECD42-*/</code></dt><dd>the downloaded files, used as they are <span class="badge warn">downloaded</span></dd></div>
-<div><dt><a class="ref" href="../copernicusAPI/fetch-model-weather.py"><code>copernicusAPI/fetch-model-weather.py</code></a>, <a class="ref" href="../copernicusAPI/query-pecd.py"><code>query-pecd.py</code></a>, <a class="ref" href="../copernicusAPI/cds.py"><code>cds.py</code></a></dt><dd>fetch the files; the folders fetched by default are listed in <code>fetch-model-weather.py</code>, the technology numbers in <code>cds.TECHNOLOGIES</code></dd></div>
-<div><dt><a class="ref" href="../tests/unit/timeseries/processors/test_vre_pecd.py"><code>tests/unit/timeseries/processors/test_vre_pecd.py</code></a></dt><dd>what the tests pin: one download a folder, the zone choice over the whole window, folding, the second folder</dd></div>
+<div><dt><a class="ref" href="../download_timeseries.py"><code>download_timeseries.py</code></a>, <a class="ref" href="../copernicusAPI/query-pecd.py"><code>query-pecd.py</code></a>, <a class="ref" href="../copernicusAPI/cds.py"><code>cds.py</code></a></dt><dd>fetch the files; the folders a build can fetch are the rows of <code>src_files/timeseries_sources.csv</code>, the technology numbers in <code>cds.TECHNOLOGIES</code></dd></div>
+<div><dt><a class="ref" href="../tests/unit/timeseries/processors/test_vre_pecd.py"><code>tests/unit/timeseries/processors/test_vre_pecd.py</code></a></dt><dd>what the tests pin: one download a folder, the zone choice over the whole window, folding, the second folder, a mix</dd></div>
 </dl>
 </section>
 

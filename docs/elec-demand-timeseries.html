@@ -52,7 +52,7 @@
 <div><dt>Reads</dt><dd><code>elec_2030_National_Trends.xlsx</code>, a sheet a zone and a column a climate year; the energy from <code>TWh/year</code> and <code>Constant_share</code></dd></div>
 <div><dt>Data in git</dt><dd>the processor <span class="badge ok">in git</span><br>the workbook <span class="badge warn">downloaded</span> <a href="#getting-the-workbook">how</a>, and its cache is written beside it</dd></div>
 <div><dt>Weather years</dt><dd>1982 to 2016 in each of the 31 zones it reads: <a href="#which-countries-and-which-climate-years">ragged after 2016</a></dd></div>
-<div><dt>Shipped config</dt><dd><span class="badge warn">not shipped</span> no config in git runs it: <code>config_NT2026.ini</code> reads <code>elec_demand_TYNDP2026</code></dd></div>
+<div><dt>Shipped config</dt><dd><span class="badge warn">not shipped</span> no config in git runs it: <code>config_NT2026-ERA5-1980-2025.ini</code> reads <code>elec_demand_TYNDP2026</code></dd></div>
 <div><dt>A zero means</dt><dd>a fault: electricity demand does not stop, and the build says so of every node with an hour of zero. <a href="#zero-hours">Zero hours</a></dd></div>
 </dl>
 </header>
@@ -207,7 +207,7 @@ B = TWh/year × 10^6 × Constant_share ÷ 8760   the constant share, MW in every
 </section>
 
 <section id="the-spec"><h2>Adding it to a config</h2>
-<p><strong>No config in git runs this processor.</strong> A config of your own adds one entry to <code>timeseries_specs</code>, in the shape of the demand specs of <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a>, whose comment block above <code>timeseries_specs</code> says what each key does:</p>
+<p><strong>No config in git runs this processor.</strong> A config of your own adds one entry to <code>timeseries_specs</code>, in the shape of the demand specs of <a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a> (each key: <a href="timeseries.html#a-spec-in-the-config">A spec in the config</a>):</p>
 <pre><code>'electricity demand': {
     'processor_name': 'elec_demand_TYNDP2024',
     'bb_parameter': 'ts_influx',
@@ -261,7 +261,7 @@ B = TWh/year × 10^6 × Constant_share ÷ 8760   the constant share, MW in every
 <div><dt><a class="ref" href="../src/timeseries/timeseries_processor.py"><code>src/timeseries/timeseries_processor.py</code></a></dt><dd><code>ProcessorRunner</code>: hands the processor its grid's rows, rounds to <code>rounding_precision</code>, and reports a processor that fails (<code>raised an exception during execution</code>)</dd></div>
 <div><dt><code>src_files/timeseries/elec_2030_National_Trends.xlsx</code></dt><dd>the profiles <span class="badge warn">downloaded</span>, not in git: <a href="#getting-the-workbook">where they come from</a></dd></div>
 <div><dt><code>src_files/timeseries/elec_2030_National_Trends.parquet</code></dt><dd>the cache, written by a build, not in git</dd></div>
-<div><dt><a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a></dt><dd>the comment block above <code>timeseries_specs</code>: what each key of a spec does; <code>climate_data</code>. Its own electricity demand spec reads <code>elec_demand_TYNDP2026</code></dd></div>
+<div><dt><a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a></dt><dd><code>climate_data</code>. Its own electricity demand spec reads <code>elec_demand_TYNDP2026</code></dd></div>
 <div><dt>the workbooks of <code>demanddata_files</code></dt><dd>the <code>demanddata</code> rows: a node, its <code>TWh/year</code> and its <code>Constant_share</code></dd></div>
 <div><dt><a class="ref" href="../tests/unit/timeseries/processors/test_elec_demand.py"><code>tests/unit/timeseries/processors/test_elec_demand.py</code></a>, <a class="ref" href="../tests/unit/timeseries/processors/test_elec_demand_leap_years.py"><code>test_elec_demand_leap_years.py</code></a></dt><dd>what the tests pin: the cache, the years, the zeros, the leap days, the shared divisor</dd></div>
 <div><dt><a class="ref" href="../README.md#downloading-required-time-series-files"><code>README.md</code></a></dt><dd>how to download the workbook</dd></div>

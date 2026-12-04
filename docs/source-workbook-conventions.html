@@ -13,7 +13,7 @@
      title word for word. Rules and quoted messages were checked against src/source_data/,
      src/source_workbook_shape.py, src/utils.py and src/bb_excel/: check a change against them
      again, and keep each data-match fragment occurring in its message as the code prints it.
-     Examples name src_files/config_NT2026.ini and its workbooks; the drawn sheet's values are
+     Examples name src_files/config_NT2026-ERA5-1980-2025.ini and its workbooks; the drawn sheet's values are
      made up. Shared looks and behaviour, and the list of pages: assets/docs.css and
      assets/docs.js. -->
 <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -321,7 +321,7 @@
 <p>The workbooks read for one data type, in order, a list for each type; a file may sit in several. In each, every sheet whose name starts with the type's name is read, in any case.</p>
 <p class="sd">A later file wins a key an earlier one also writes: <a href="#which-order-is-later">Which order is "later"</a></p></div>
 </div>
-<p>From <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a>:</p>
+<p>From <a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a>:</p>
 <pre><code>unittypedata_files = ['unittypedata_compilation.xlsx',
                       'TYNDP-2026_National_Trends.xlsx']
 unitdata_files = ['TYNDP-2026_National_Trends.xlsx']</code></pre>
@@ -445,7 +445,7 @@ unitdata_files = ['TYNDP-2026_National_Trends.xlsx']</code></pre>
 <li class="hi"><span class="fk">Within a workbook</span><b>Tab order</b><p>The order its sheets sit in. Nothing on screen suggests it.</p></li>
 <li><span class="fk">Within a sheet</span><b>Row order</b><p>A later row for the same key. <a href="#a-key-written-twice-in-one-sheet">Usually a mistake</a>, and a <code>country = all</code> row counts as the last.</p></li>
 </ol>
-<p><code>config_NT2026.ini</code> lists <code>unittypedata_compilation.xlsx</code> first under <code>unittypedata_files</code>, so where both workbooks describe a unittype, the TYNDP workbook's row wins; and dragging one of that workbook's five <code>unitdata*</code> tabs changes which of them wins a key another also writes. Variants add a pass, not a level: <a href="variants.html#base-first-options-after">Base first, options after</a>.</p>
+<p><code>config_NT2026-ERA5-1980-2025.ini</code> lists <code>unittypedata_compilation.xlsx</code> first under <code>unittypedata_files</code>, so where both workbooks describe a unittype, the TYNDP workbook's row wins; and dragging one of that workbook's five <code>unitdata*</code> tabs changes which of them wins a key another also writes. Variants add a pass, not a level: <a href="variants.html#base-first-options-after">Base first, options after</a>.</p>
 <ul class="rules trap">
 <li id="a-new-order-alone-does-not-rebuild"><strong>A new order alone does not rebuild</strong><p class="looks"><b>Looks like</b> a build that runs no phase after you dragged a tab or reordered a <code>*_files</code> list, and tables that keep the old winner.</p><p>The cache compares each listed workbook's sheets by name and content, and the set of files in each list, never their order (<a href="source-data.html#order-alone-does-not-rebuild">the source data phase</a>).</p><p class="by"><span class="badge warn">yours</span> set <code>force_full_rerun = True</code> in the config for the next build, and back to <code>False</code> after it.</p></li>
 </ul>
@@ -500,7 +500,7 @@ unitdata_files = ['TYNDP-2026_National_Trends.xlsx']</code></pre>
 <div class="settings">
 <div class="setting" id="set-exclude"><div class="sk"><code class="sn">exclude_grids</code>, <code class="sn">exclude_nodes</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
 <p>Grids, and nodes by name such as <code>EE00_dheat</code>, that the model leaves out, matched in any case.</p>
-<p class="sd">Default <code>[]</code>, which is what <code>config_NT2026.ini</code> has</p></div>
+<p class="sd">Default <code>[]</code>, which is what <code>config_NT2026-ERA5-1980-2025.ini</code> has</p></div>
 </div>
 <p><strong>A unit goes whole</strong> when the grid or the node of any of its connections is excluded, so <strong>excluding a heat node takes its CHP plants' electricity with it</strong>. The build counts the units removed: read the count after every change to the exclusions. <a href="source-data.html#what-the-blacklists-remove">What the blacklists remove</a> has the rest.</p>
 <ul class="rules trap">

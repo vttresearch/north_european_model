@@ -24,7 +24,7 @@ The zones are those of TYNDP 2026 National Trends as this model builds it
 ``DK_1``, ``NO_5``, ``IT_CSUD``; the model spells the same places ``DE00``,
 ``DKW1``, ``NOS3``, ``ITS0``, and folds five Italian zones into one. The
 translation is ``CROSSWALK``, and the zone list it has to match is
-``country_codes`` in ``src_files/config_NT2026.ini``; a test holds the two
+``country_codes`` in ``src_files/config_NT2026-ERA5-1980-2025.ini``; a test holds the two
 together. Which Natural Earth *map units* make up a country is hardcoded too,
 in ``COUNTRY_UNITS``: both are decisions rather than data, and every automatic
 alternative for the map units reaches for something else's territory -- see
@@ -124,7 +124,7 @@ DEFAULT_SPLIT_STEP = 0.02
 #: ENTSO-E bidding zone to model zone, for TYNDP 2026 National Trends as this
 #: model builds it: see "Scenario years and zones" in
 #: ``docs/tyndp2026-scenario.html``. The zone list is ``country_codes`` in
-#: ``src_files/config_NT2026.ini``, and a test holds this table to it.
+#: ``src_files/config_NT2026-ERA5-1980-2025.ini``, and a test holds this table to it.
 #:
 #: ``GB`` and ``IE`` have no feature in the ENTSO-E layer. A country of one zone
 #: takes its whole land and needs none; were either ever split, the missing

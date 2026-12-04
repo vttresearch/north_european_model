@@ -11,7 +11,7 @@
      code changes. The figure's numbered circles link to the parts of "What each part
      assumes" (#part-1 to #part-9), and each part's number links back to the figure: renumber both
      together. Linked from other pages: #assumes, #part-9, #options, #files, #set-first-weekday,
-     #not, #zeros. The processors, base_EV_fleets.py and src_files/config_NT2026.ini cite the page
+     #not, #zeros. The processors, base_EV_fleets.py and src_files/config_NT2026-ERA5-1980-2025.ini cite the page
      as a whole.
      The strip carries the old #one-minute, whose job it and the figure now do.
      Every value is NationalTrends2026's and was measured (2026-11-27) on the workbook
@@ -45,7 +45,7 @@
 <div><dt>Reads</dt><dd>rows of <code>demanddata</code> and <code>unitdata</code>; <a href="#files">two files</a>, <code>week_profiles.csv</code> and <code>fixed_charging.csv</code></dd></div>
 <div><dt>Data in git</dt><dd>the workbook rows <span class="badge ok">in git</span><br>the two files <span class="badge warn">not yet</span> <a href="tyndp2026-scenario.html#building-and-running">where they are</a></dd></div>
 <div><dt>Weather years</dt><dd>none of their own: <a href="#files">the same week and shape</a> under every climate year</dd></div>
-<div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026.ini</code> runs both specs; its default build is this option</dd></div>
+<div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026-ERA5-1980-2025.ini</code> runs both specs; its default build is this option</dd></div>
 </dl>
 </header>
 
@@ -351,7 +351,7 @@
 <p>One demand row, one charger and one node a zone: <code>FI00_EV</code>. In NationalTrends2026 the profile is the hours TYNDP's own run chose: <a href="ev-charging-timeseries.html">EV charging</a>.</p></div>
 </div>
 <p>The check of the variant is <code>none</code>: the options hold different nodes, and <code>1fleet</code> carries a little less energy, 137.9 TWh against 138.6 over the 23 zones in 2030. The option <code>timeseries</code> carries TYNDP's net charging, which includes what its cars lose giving back, 6 % on the way in and 6 % on the way out; a fleet that gives nothing back does not need it. In 2050 Italy's three zones differ more: TYNDP's 2050 results hold Italy as one zone, which <code>timeseries</code> shares over the three by native demand, while the fleets are built from TYNDP's cars node by node.</p>
-<p>Three builds of a config: a fleet in every zone, the charging profile in every zone, and the profile in Finland with a fleet everywhere else. <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a> has the first two; the third is an example.</p>
+<p>Three builds of a config: a fleet in every zone, the charging profile in every zone, and the profile in Finland with a fleet everywhere else. <a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a> has the first two; the third is an example.</p>
 <pre><code>variants = {'': {},
             'ev-timeseries': {'ev': 'timeseries'},
             'fi-timeseries': {'ev': {'FI00': 'timeseries'}}
@@ -394,7 +394,7 @@
 <div><strong><code>EV_fleet_demand</code></strong>writes negative <code>ts_influx</code> for both kinds of node: the fixed share's in its zone's shape, the fleet's in the week's driving. A node's yearly energy is its <code>TWh/year</code> in the mean calendar year of the run, as for electricity demand.</div>
 <div><strong><code>EV_fleet_availability</code></strong>writes the connected share as <code>ts_unit</code> availability for every unit on a fleet's node, one that feeds it or one that draws from it, and adds <code>useTimeseriesAvailability = 1</code> to <code>unitdata</code> for each: Backbone ignores an availability series without it. A flag written in a workbook wins (<a href="timeseries.html#what-a-processor-contributes-besides-the-series">what a processor contributes</a>).</div>
 </div>
-<p>The two specs, an entry each in <code>timeseries_specs</code> of <a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a>, whose comment block above <code>timeseries_specs</code> says what each key does:</p>
+<p>The two specs, an entry each in <code>timeseries_specs</code> of <a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a> (each key: <a href="timeseries.html#a-spec-in-the-config">A spec in the config</a>):</p>
 <pre><code>'EV fleets': {
     'processor_name': 'EV_fleet_demand',
     'bb_parameter': 'ts_influx',
@@ -472,7 +472,7 @@
 <div><dt><a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>src_files/data_files/TYNDP-2026_National_Trends.xlsx</code></a></dt><dd>the rows of both options on <code>demanddata</code>, <code>nodedata_demand</code> and <code>unitdata_EV</code>, the chargers' types on <code>unittypedata</code>, the variant on <code>variantdata</code>, and the sheet <code>electric vehicles</code></dd></div>
 <div><dt><code>src_files/timeseries/TYNDP2026-EV/</code></dt><dd><code>week_profiles.csv</code> and <code>fixed_charging.csv</code> of NationalTrends2026 <span class="badge warn">not in git yet</span></dd></div>
 <div><dt><code>TYNDP2026-scenario/extract_ev_fleets.py</code></dt><dd>writes the two files from TYNDP 2026's vehicle tables and hourly results; the scenario's working folder, not in the repository</dd></div>
-<div><dt><a class="ref" href="../src_files/config_NT2026.ini"><code>src_files/config_NT2026.ini</code></a></dt><dd>the specs <code>'EV fleets'</code> and <code>'EV fleet chargers'</code>; the comment block above <code>timeseries_specs</code>, what each key of a spec does, <code>demand_grid</code> and <code>input_sub_folder</code> among them; the build <code>ev-timeseries</code> in <code>variants</code></dd></div>
+<div><dt><a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a></dt><dd>the specs <code>'EV fleets'</code> and <code>'EV fleet chargers'</code>; the build <code>ev-timeseries</code> in <code>variants</code></dd></div>
 <div><dt><a class="ref" href="../tests/unit/timeseries/processors/test_ev_fleets.py"><code>tests/unit/timeseries/processors/test_ev_fleets.py</code></a></dt><dd>what the tests pin: how a node is told apart by its name, the energy, the fixed shape, the week and the share connected</dd></div>
 </dl>
 </section>
