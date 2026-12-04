@@ -101,6 +101,9 @@ not build and why, and has a documentation page of its own.
   `PECD41-PV-single`, `PECD41-onshore-current` and `PECD41-offshore-future21`.
 - `fill_sub_folder` spec key: a second PECD folder for the nodes the first leaves
   empty. [docs/vre-timeseries.html](docs/vre-timeseries.html#a-second-folder-for-empty-zones)
+- `VRE_PECD`: `input_sub_folder` may be a mix, `{folder: share}`; a node takes the
+  share-weighted mean of the folders' capacity factors, e.g. old and new turbines.
+  [docs/vre-timeseries.html](docs/vre-timeseries.html#a-mix-of-turbines)
 - `unit_limits_monthly` processor: unit availability and minimum generation by month,
   from a table of shares. [docs/unit-limits-timeseries.html](docs/unit-limits-timeseries.html)
 - `VRE_TYNDP2026` and `elec_demand_TYNDP2026` processors: wind, solar and demand of

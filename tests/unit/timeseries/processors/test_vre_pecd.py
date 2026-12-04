@@ -146,12 +146,21 @@ def unitdata(*pairs: tuple[str, str]) -> pd.DataFrame:
 
 def build(folder: Path, *, codes=("FI00",), start=2013, end=2013,
           flow="onshore", cutoff=0.01, precision=5, df_unitdata=None, zone_folding=None,
-          fill_folder=None):
+          fill_folder=None, folder_mix=None):
     """Run the processor over a folder and return (result, logger).
 
     ``df_unitdata`` left out means "cannot tell", and every configured code is
     built -- see `VRE_PECD._needed_codes`.
     """
+    return run(folder, codes=codes, start=start, end=end, flow=flow, cutoff=cutoff,
+               precision=precision, df_unitdata=df_unitdata, zone_folding=zone_folding,
+               fill_folder=fill_folder, folder_mix=folder_mix)[:2]
+
+
+def run(folder: Path, *, codes=("FI00",), start=2013, end=2013,
+        flow="onshore", cutoff=0.01, precision=5, df_unitdata=None, zone_folding=None,
+        fill_folder=None, folder_mix=None):
+    """`build`, and the processor too: (result, logger, processor)."""
     logger = FakeLogger()
     processor = VRE_PECD(
         input_folder=str(folder),
@@ -166,9 +175,10 @@ def build(folder: Path, *, codes=("FI00",), start=2013, end=2013,
         df_unitdata=df_unitdata,
         zone_folding=zone_folding,
         fill_folder=str(fill_folder) if fill_folder else None,
+        folder_mix={str(f): share for f, share in folder_mix.items()} if folder_mix else None,
         logger=logger,
     )
-    return processor.process(), logger
+    return processor.process(), logger, processor
 
 
 class TestTheFileNameIsTheOnlyRecord:
@@ -786,3 +796,118 @@ class TestASecondFolderForWhatTheFirstLeavesEmpty:
 
         assert set(result["node"]) == {"DE00_elec"}
         logger.assert_logged("hold no values", level="warn")
+
+
+class TestAMixOfTurbines:
+    """`input_sub_folder` as {folder: share}: every node the share-weighted mean of the
+    folders' series.
+
+    A fleet of one year is today's turbines and the ones built since, and PECD serves
+    one technology a download. Each folder is read as it would be alone, so each takes
+    its own best zone: new turbines need not stand where the old ones do.
+    """
+
+    @staticmethod
+    def mean(result, node):
+        return result.loc[result["node"] == node, "value"].mean()
+
+    def test_a_node_takes_the_share_weighted_mean(self, tmp_path):
+        write_pecd(tmp_path / "old", 2013, {"FI00": 0.2})
+        write_pecd(tmp_path / "new", 2013, {"FI00": 0.6}, hub_height="34")
+        result, logger = build(tmp_path / "old", folder_mix={tmp_path / "old": 0.75, tmp_path / "new": 0.25})
+
+        assert self.mean(result, "FI00_elec") == pytest.approx(0.3)
+        logger.assert_logged("a mix of 2 folder(s) -- old 75 %, new 25 %", level="info")
+        assert not logger.warnings
+
+    def test_each_folder_takes_its_own_best_zone(self, tmp_path):
+        write_pecd(tmp_path / "old", 2013, {"DE01": 0.2, "DE02": 0.4})
+        write_pecd(tmp_path / "new", 2013, {"DE01": 0.9, "DE02": 0.1}, hub_height="34")
+        result, _ = build(tmp_path / "old", codes=["DE00"],
+                          folder_mix={tmp_path / "old": 0.5, tmp_path / "new": 0.5})
+
+        assert self.mean(result, "DE00_elec") == pytest.approx(0.65)
+
+    def test_a_node_one_folder_lacks_takes_the_rest_of_the_mix(self, tmp_path):
+        """Today's offshore fleet has no park in most zones: there the capacity is all new."""
+        write_pecd(tmp_path / "old", 2013, {"EE01": None, "DE01": 0.4})
+        write_pecd(tmp_path / "new", 2013, {"EE01": 0.5, "DE01": 0.8}, hub_height="34")
+        result, logger = build(tmp_path / "old", codes=["EE00", "DE00"],
+                               folder_mix={tmp_path / "old": 0.5, tmp_path / "new": 0.5})
+
+        assert self.mean(result, "EE00_elec") == pytest.approx(0.5)
+        assert self.mean(result, "DE00_elec") == pytest.approx(0.6)
+        logger.assert_logged("1 node(s) have no values in old and take the rest of the mix", level="info")
+        assert not logger.warnings
+
+    def test_a_series_that_never_leaves_zero_counts_as_empty(self, tmp_path):
+        write_pecd(tmp_path / "old", 2013, {"EE01": 0.0})
+        write_pecd(tmp_path / "new", 2013, {"EE01": 0.3}, hub_height="34")
+        result, _ = build(tmp_path / "old", codes=["EE00"],
+                          folder_mix={tmp_path / "old": 0.5, tmp_path / "new": 0.5})
+
+        assert self.mean(result, "EE00_elec") == pytest.approx(0.3)
+
+    def test_a_node_no_folder_serves_is_warned_about_with_every_folder_named(self, tmp_path):
+        write_pecd(tmp_path / "old", 2013, {"EE01": None, "DE01": 0.4})
+        write_pecd(tmp_path / "new", 2013, {"EE01": None, "DE01": 0.8}, hub_height="34")
+        result, logger = build(tmp_path / "old", codes=["EE00", "DE00"],
+                               folder_mix={tmp_path / "old": 0.5, tmp_path / "new": 0.5})
+
+        assert set(result["node"]) == {"DE00_elec"}
+        logger.assert_logged("EE00: no values in the mix (old, new)", level="warn")
+
+    def test_a_second_folder_serves_what_the_mix_leaves_empty(self, tmp_path):
+        write_pecd(tmp_path / "old", 2013, {"EE01": None, "DE01": 0.4})
+        write_pecd(tmp_path / "new", 2013, {"EE01": None, "DE01": 0.8}, hub_height="34")
+        write_pecd(tmp_path / "fill", 2013, {"EE01": 0.7, "DE01": 0.1}, hub_height="31")
+        result, logger = build(tmp_path / "old", codes=["EE00", "DE00"], fill_folder=tmp_path / "fill",
+                               folder_mix={tmp_path / "old": 0.5, tmp_path / "new": 0.5})
+
+        assert self.mean(result, "EE00_elec") == pytest.approx(0.7)
+        assert self.mean(result, "DE00_elec") == pytest.approx(0.6)
+        logger.assert_logged("1 node(s) have no values in the mix (old, new) and take fill", level="info")
+
+    def test_a_gap_in_one_folder_is_a_gap_in_the_node(self, tmp_path):
+        """Taking the other folder's hour would change the mix, unseen, for that hour."""
+        gappy = np.full(8760, 0.2)
+        gappy[100] = np.nan
+        write_pecd(tmp_path / "old", 2013, {"FI00": gappy})
+        write_pecd(tmp_path / "new", 2013, {"FI00": 0.6}, hub_height="34")
+        result, _ = build(tmp_path / "old", folder_mix={tmp_path / "old": 0.5, tmp_path / "new": 0.5})
+
+        assert int(result["value"].isna().sum()) == 1
+
+    def test_a_folded_node_is_folded_in_each_folder(self, tmp_path):
+        folding = {"ITS0": {"ITS1": 1.0, "ITSA": 3.0}}
+        write_pecd(tmp_path / "old", 2013, {"ITS1": 0.2, "ITSA": 0.6})
+        write_pecd(tmp_path / "new", 2013, {"ITS1": 0.4, "ITSA": 0.4}, hub_height="34")
+        result, _ = build(tmp_path / "old", codes=["ITS0"], zone_folding=folding,
+                          folder_mix={tmp_path / "old": 0.5, tmp_path / "new": 0.5})
+
+        assert self.mean(result, "ITS0_elec") == pytest.approx(0.45)
+
+    def test_a_folder_that_gives_nothing_is_warned_about_and_the_rest_carry_the_mix(self, tmp_path):
+        write_pecd(tmp_path / "old", 2013, {"FI00": 0.2})
+        result, logger = build(tmp_path / "old", folder_mix={tmp_path / "old": 0.5, tmp_path / "absent": 0.5})
+
+        assert self.mean(result, "FI00_elec") == pytest.approx(0.2)
+        logger.assert_logged("does not exist", level="warn")
+        logger.assert_logged("absent gives no capacity factors for any node", level="warn")
+
+    def test_every_folder_s_files_are_recorded_as_read(self, tmp_path):
+        """ProcessorRunner holds them against the files the cache watches."""
+        old = write_pecd(tmp_path / "old", 2013, {"FI00": 0.2})
+        new = write_pecd(tmp_path / "new", 2013, {"FI00": 0.6}, hub_height="34")
+        _, _, processor = run(tmp_path / "old", folder_mix={tmp_path / "old": 0.5, tmp_path / "new": 0.5})
+
+        assert {str(old), str(new)} <= set(processor.files_read)
+
+    def test_a_flow_no_unit_uses_reads_nothing_and_says_so_once(self, tmp_path):
+        write_pecd(tmp_path / "old", 2013, {"FI00": 0.2})
+        write_pecd(tmp_path / "new", 2013, {"FI00": 0.6}, hub_height="34")
+        result, logger, processor = run(tmp_path / "old", df_unitdata=unitdata(("PV", "FI00_elec")),
+                                        folder_mix={tmp_path / "old": 0.5, tmp_path / "new": 0.5})
+
+        assert result.empty and processor.nothing_to_build
+        assert not processor.files_read

@@ -60,6 +60,11 @@ FILENAME_STAMP_FORMAT = "%Y%m%d%H%M"
 DATE_COLUMN_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 
+def _name(folder) -> str:
+    """A folder as a log line names it: its last part."""
+    return os.path.basename(os.path.normpath(folder))
+
+
 @dataclass(frozen=True)
 class PecdFile:
     """One PECD CSV, described by everything about it that is not its data.
@@ -134,6 +139,10 @@ class VRE_PECD(BaseProcessor):
         zones' capacity factors, weighted by the capacity each holds, in place of
         the best single zone. See "A node made of several zones" in
         docs/vre-timeseries.html.
+    folder_mix : dict, optional
+        Folder -> share, pre-joined by ProcessorRunner from a spec whose
+        `input_sub_folder` is a mix. Each node takes the share-weighted mean of
+        the folders' series. See "A mix of turbines" in docs/vre-timeseries.html.
     """
 
     #: A capacity factor is a fraction of installed capacity, so it cannot leave
@@ -218,6 +227,8 @@ class VRE_PECD(BaseProcessor):
         #: A second folder, read for the codes this one leaves without a series.
         #: Pre-joined by ProcessorRunner from the spec's `fill_sub_folder`.
         self.fill_folder = kwargs.get('fill_folder')
+        #: Folder -> share, for a spec that reads a mix of folders; empty otherwise.
+        self.folder_mix = dict(kwargs.get('folder_mix') or {})
         self._kwargs = kwargs
 
         self.df_unitdata = kwargs.get('df_unitdata')
@@ -847,7 +858,7 @@ class VRE_PECD(BaseProcessor):
         """
         empty = pd.DataFrame(columns=['flow', 'node', 'time', 'value'])
 
-        summary_df = self._build_wide()
+        summary_df = self._build_mix() if self.folder_mix else self._build_wide()
         if summary_df is None:
             return empty
 
@@ -900,9 +911,12 @@ class VRE_PECD(BaseProcessor):
             **self._kwargs,
             'input_folder': self.fill_folder,
             'fill_folder': None,
+            'folder_mix': None,
             'country_codes': wanted,
         })
         filled = second._build_wide()
+        for path in second.files_read:
+            self._note_read(path)
         if filled is None or filled.empty:
             filled = pd.DataFrame(index=summary_df.index)
         else:
@@ -911,18 +925,92 @@ class VRE_PECD(BaseProcessor):
         taken = list(filled.columns)
         summary_df = pd.concat([summary_df, filled.reindex(summary_df.index)], axis=1)
         self.unbuilt_codes = [
-            (code, f"no values in {os.path.basename(os.path.normpath(self.csv_folder))} or in "
-                   f"{os.path.basename(os.path.normpath(self.fill_folder))}")
+            (code, f"no values in {self._read_from()} or in {_name(self.fill_folder)}")
             for code in wanted if code not in taken
         ]
         if taken:
             self.logger.log_status(
-                f"{len(taken)} node(s) have no values in "
-                f"{os.path.basename(os.path.normpath(self.csv_folder))} and take "
-                f"{os.path.basename(os.path.normpath(self.fill_folder))}.",
+                f"{len(taken)} node(s) have no values in {self._read_from()} and take "
+                f"{_name(self.fill_folder)}.",
                 level="info",
             )
         return summary_df
+
+    def _read_from(self) -> str:
+        """What this spec reads, as a log line names it: its folder, or its mix."""
+        if self.folder_mix:
+            return f"the mix ({', '.join(_name(folder) for folder in self.folder_mix)})"
+        return _name(self.input_folder)
+
+    def _build_mix(self):
+        """One column per country code, the share-weighted mean of `folder_mix`.
+
+        Each folder is read as a spec of its own would read it: its own checks,
+        its own best zone, its own folding. Old and new turbines can so stand in
+        different zones of one node. A node a folder has no values for takes the
+        rest of the mix, their shares scaled to sum to one; an hour a folder has
+        no value for is an hour the node has none. See "A mix of turbines" in
+        docs/vre-timeseries.html.
+        """
+        if not self.needed_codes:
+            return self._build_wide()   # says once that no unit uses the flow
+
+        shown = ", ".join(f"{_name(folder)} {100 * share:g} %"
+                          for folder, share in self.folder_mix.items())
+        self.logger.log_status(
+            f"PECD {self.flow or self.attached_grid}: a mix of {len(self.folder_mix)} "
+            f"folder(s) -- {shown}",
+            level="info",
+        )
+
+        parts, index = [], None
+        for folder, share in self.folder_mix.items():
+            part = VRE_PECD(**{
+                **self._kwargs,
+                'input_folder': folder,
+                'fill_folder': None,
+                'folder_mix': None,
+            })
+            wide = part._build_wide()
+            for path in part.files_read:
+                self._note_read(path)
+            served = {} if wide is None else {
+                code: wide[code] for code in wide.columns if (wide[code] > 0).any()
+            }
+            if wide is not None and index is None:
+                index = wide.index
+            if not served:
+                self.logger.log_status(
+                    f"{_name(folder)} gives no capacity factors for any node, so the mix "
+                    f"is made of the other folder(s) alone.",
+                    level="warn",
+                )
+            parts.append((folder, share, served))
+
+        series, lacking = {}, {}
+        for code in self.needed_codes:
+            serving = [(share, served[code]) for _, share, served in parts if code in served]
+            if not serving:
+                continue
+            total = sum(share for share, _ in serving)
+            series[code] = sum(values * (share / total) for share, values in serving)
+            for folder, _, served in parts:
+                if served and code not in served:
+                    lacking.setdefault(folder, []).append(code)
+
+        for folder, codes in lacking.items():
+            self.logger.log_status(
+                f"{len(codes)} node(s) have no values in {_name(folder)} and take the rest "
+                f"of the mix.",
+                level="info",
+            )
+        self.unbuilt_codes = [
+            (code, f"no values in {self._read_from()}")
+            for code in self.needed_codes if code not in series
+        ]
+        if index is None:
+            return None
+        return pd.DataFrame(series, index=index)
 
     def _build_wide(self):
         """One column per country code this folder can serve, on the hourly index.
