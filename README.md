@@ -1,20 +1,260 @@
 # North European energy system model
 
-This repository contains the North European energy system model. The model is built for the Backbone modelling framework. 
+A model of the European power system, with district heating, hydrogen and electric vehicles,
+for the [Backbone](https://gitlab.vtt.fi/backbone/backbone) modelling framework. This
+repository builds the model's input data: a config names a scenario, its source workbooks and
+its hourly sources, and `build_input_data.py` writes a folder that Backbone runs. The scenario
+shipped is TYNDP 2026 National Trends+, scenario year 2030.
 
-This readme has the following main sections
 - [Documentation](#documentation)
-- [Installing Backbone and the North European Model](#installing-backbone-and-the-north-european-model)
-- [Updating Backbone North European Model](#updating-backbone-and-the-north-european-model)
-- [Installing Miniforge and setting up the environment](#installing-miniforge-and-setting-up-the-environment)
-- [Updating the conda environment](#Updating-the-conda-environment)
-- [Downloading required time series files](#downloading-required-time-series-files)
-- [Building input files for Backbone and running the model](#Building-input-files-for-Backbone-and-running-the-model)
-- [Running Backbone](#running-backbone)
-- [Tool assisted running](#tool-assisted-running)
+- [Installing](#installing) and [updating](#updating)
+- [Time series data](#time-series-data)
+- [Building the input data](#building-the-input-data)
+- [Running the model](#running-the-model)
+- [Spine Toolbox](#spine-toolbox-optional) · [Scripts and assistants](#scripts-and-assistants) · [Tools](#tools)
+- [Authors, licence and citation](#authors)
 
 
-## Authors and acknowledgments
+## Documentation
+
+**[Open the documentation](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/index.html)**
+
+The documentation is a set of HTML pages in [docs/](docs/): how a build works, what to write so
+that it does what you mean, what a build says when it does not, and how to run the result.
+[docs/README.md](docs/README.md) lists the pages. In a clone, open `docs/index.html` in a
+browser: the pages work offline.
+
+Backbone's own parameters are documented in the Backbone repository, `docs/dictionary.md` and
+`docs/features.md`.
+
+
+## Installing
+
+You need GAMS with a solver licence, Git (for example
+[TortoiseGit](https://tortoisegit.org/docs/tortoisegit/tgit-intro-install.html)) and
+[Miniforge](https://github.com/conda-forge/miniforge). These instructions install Backbone to
+`c:\backbone` and this model under it; other folders work as well.
+
+1. **Backbone**: install Backbone's `master` branch to `c:\backbone` by following Backbone's
+   [quick start](https://gitlab.vtt.fi/backbone/backbone/-/blob/master/docs/getting-started/quick-start.md).
+2. **This model**: clone `https://github.com/vttresearch/north_european_model` into
+   `c:\backbone\north_european_model`. With TortoiseGit, right-click the Backbone folder, choose
+   *Git Clone*, and check that the directory is not `...\north_european_model\north_european_model`.
+3. **The Python environment**: open the Miniforge Prompt and type
+
+   ```
+   cd /d c:\backbone\north_european_model
+   conda env create -f environment.yml
+   conda activate northEuropeanModel
+   pip install gamsapi[transfer]==xx.y.z
+   ```
+
+   where `xx.y.z` is your GAMS version (GAMS Studio: *Help* → *GAMS Licensing* → GAMS
+   Distribution). `gamsapi` exists for GAMS 45 and newer; with an older GAMS, install a GAMS 45 or
+   newer beside it for reading and writing GDX files, which needs no licence. The build uses the
+   GAMS whose major version matches the `gamsapi` you installed.
+
+Miniforge is recommended because it uses conda-forge alone, as `environment.yml` asks. Miniconda
+and Anaconda stop `conda env create` at a Terms of Service prompt for Anaconda's own channels.
+
+### Updating
+
+- Pull Backbone's `master` and this repository's `main` (TortoiseGit: right-click → *Pull*). A
+  pull stops on local edits to tracked files: revert them first, keeping copies of what you
+  need. That is why your own configs belong in copies (see below).
+- Update the environment in the Miniforge Prompt:
+  `conda env update -n northEuropeanModel --file environment.yml`. If
+  `conda list -n northEuropeanModel numpy` does not say `conda-forge`, the environment came from
+  Anaconda's channels: remove it (`conda env remove -n northEuropeanModel`) and create it again
+  as above.
+
+
+## Time series data
+
+**At the moment, the input data cannot be built from the files in git alone.** Some of the
+time series it needs are not available yet; see [The other time series](#the-other-time-series)
+below.
+
+The model needs hourly data, called time series: how strongly the wind blows and the sun
+shines in each hour, how much water flows into the hydro reservoirs, how warm it is outside
+(which changes electricity demand), and more. These files are too large to keep in git, so they
+are downloaded separately into the folder `src_files/timeseries/`.
+
+### Weather data from Copernicus
+
+Wind, solar, hydro and temperature data come from Copernicus, the EU's climate data service,
+in its Pan-European Climate Database (PECD 4.2).
+
+You do not need to download these by hand. When you build the input data (next section), the
+build first checks which weather files it needs and whether they are already on your computer.
+If some are missing, it lists them and asks whether to download them now:
+
+- Answer `y` to download them. Each folder in the list takes about ten minutes. The build then
+  continues on its own.
+- Answer anything else, or nothing within a minute, and the build stops. It tells you the
+  command that downloads the files later.
+
+Before the first download you need a free Copernicus account and a personal key.
+[copernicusAPI/README.md](copernicusAPI/README.md) shows how to get them.
+
+The data that can be downloaded, such as the types of wind turbine, is listed in
+[`src_files/timeseries_sources.csv`](src_files/timeseries_sources.csv). You can add rows for
+other data you need:
+[Climate sources](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/climate-sources.html)
+explains how.
+
+### The other time series
+
+The model also needs time series that do not come from Copernicus: electric vehicles, the
+limits of hydro storages, how much of each type of power plant is available in each month, and
+how electricity demand follows temperature. Instructions for getting these will arrive later.
+Until then, the build cannot be completed from the files in git.
+
+
+## Building the input data
+
+Backbone reads its input from one folder. The folder holds an Excel file, `inputData.xlsx`, with
+the power plants, storages, grids and demands; the time series as GDX files; and a few GAMS files
+that control the run. The script `build_input_data.py` makes this folder from the data in
+`src_files/`.
+
+What it makes is set in a **config file**, a text file in `src_files/`. It names the scenario, the
+years, the countries and the weather. The repository has four config files. All four build the
+same scenario, TYNDP 2026 National Trends+, the European grid operators' scenario based on the
+countries' own energy and climate plans. They differ in the weather:
+
+| Config file | Weather | The folder it makes |
+|---|---|---|
+| `config_NT2026-ERA5-1980-2025.ini` | the past weather of 46 years, 1980-2025 | `input-ERA5_NationalTrends2026_2030` |
+| `config_NT2026-CMR5-2025-2050.ini` | future weather of 2025-2050 from the climate model CMR5, with medium emissions (SSP2-4.5) | `input-CMR5-SSP245_NationalTrends2026_2030` |
+| `config_NT2026-ECE3-2025-2050.ini` | the same from another climate model, EC-Earth3 | `input-ECE3-SSP245_NationalTrends2026_2030` |
+| `config_NT2026-validation.ini` | the weather TYNDP 2026 itself used, for comparing the model with TYNDP's own results | one folder for each of 2030, 2035, 2040 and 2050: `input-validation_NationalTrends2026_2030` and so on |
+
+**To build:**
+
+1. Open the Miniforge Prompt.
+2. Go to the model folder: `cd /d c:\backbone\north_european_model`
+3. Switch on the environment: `conda activate northEuropeanModel`
+4. Run the build with the config file you chose:
+
+   ```
+   python build_input_data.py src_files config_NT2026-ERA5-1980-2025.ini
+   ```
+
+The build shows what it is doing, and takes a few minutes for each folder. When it is done, the
+new folder is in the model folder, for example `c:\backbone\north_european_model\input-ERA5_NationalTrends2026_2030`.
+With 46 years of weather it takes about 2 GB of disk. Its `summary.log` repeats what the build
+said, warnings included.
+
+**Two folders from one config.** The three Copernicus configs each make two folders. In the
+first, some of the electric cars charge when it is cheapest for the system. In the second, whose
+name ends in `_ev-timeseries`, all cars charge on one fixed hourly profile. To make only one of
+them, add `--variant ev-timeseries`, or `--variant ""` for the first, at the end of the command.
+[Electric vehicle fleets](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/ev-fleets.html)
+explains the difference.
+
+**See what you built.** This writes a report with charts about the folder (capacities, demand,
+storages, connections between countries) into its subfolder `summary`:
+
+```
+python build_input_summary.py input-ERA5_NationalTrends2026_2030
+```
+
+**Make your own version.** Do not edit the config files that come with the repository: your
+changes would clash with the next update from git. Copy one, give the copy a new name, and edit
+the copy. The comments in a config file point to the documentation page of each part.
+
+**Editing the GAMS files.** The GAMS files in the built folder, such as `1_options.gms` for the
+solver settings, can be edited there. A later build may overwrite them, though: it copies them
+again from `src_files/GAMS_files/` when those have changed, or when it rebuilds everything. Keep a
+copy of your edits.
+
+
+## Running the model
+
+`run_model.py` runs Backbone from the checkout this model sits in, one run per input folder:
+
+```
+python run_model.py --list
+python run_model.py input-ERA5_NationalTrends2026_2030 --year 1998 --days 7
+python run_model.py input-ERA5_NationalTrends2026_2030 --year 1998 --days 364 --tracker
+```
+
+`--days 7` is one solve, the quickest check that the whole chain works. `--tracker` makes a year
+two runs, a plan of the whole year and the rolling run held to it, so that seasonal storages are
+not left to the rolling run's weekly horizon
+([A planned year](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/mod-storage-tracker.html)).
+A validation folder takes `--year 1982`. A run that finishes is not yet a run to trust:
+[Running the model](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/running-the-model.html)
+says where the output goes and how to tell whether it worked.
+
+**By hand in GAMS**, run `Backbone.gms` in the Backbone folder with, for example,
+
+```
+--input_dir=".\north_european_model\input-ERA5_NationalTrends2026_2030" --input_file_excel=inputData.xlsx --climateYear=1998 --modelledDays=7
+```
+
+`--climateYear` picks one of the folder's climate years, `--modelledDays` the length and
+`--forecasts` the number of forecast branches; `src_files/GAMS_files/changes.inc` declares them
+with their defaults. Write paths with double quotes. Backbone's
+[command-line parameters](https://gitlab.vtt.fi/backbone/backbone/-/blob/master/docs/running-backbone/command-line-parameters.md)
+lists the rest.
+
+
+## Spine Toolbox (optional)
+
+The model folder is a [Spine Toolbox](https://github.com/spine-tools/Spine-Toolbox) project, for
+those who manage the workflow there.
+
+1. Install it with pipx: `python -m pip install --user pipx`, `python -m pipx ensurepath`,
+   restart the terminal, then `python -m pipx install spinetoolbox`. Start it with `spinetoolbox`.
+2. *File* → *Open project* → the `north_european_model` folder, not the Backbone folder.
+3. Give it the environment: `pip install ipykernel` with `northEuropeanModel` active, then
+   double-click `build_input_data` in the Design View and choose the `northEuropeanModel` kernel
+   under *Jupyter Console*.
+4. Copy `BB_data_template.sqlite` from `backbone/.spinetoolbox/items/bb_data_template` to a
+   place of your own, and choose it in the `Input_data` item's properties.
+
+
+## Scripts and assistants
+
+- **Call the environment's `python.exe` by its full path**, or `conda run -n northEuropeanModel
+  python ...`: a script has no prompt to activate the environment in.
+- **The tests**: `python -m pytest`, from the model folder; [tests/README.md](tests/README.md).
+  The run's header says whether `gams.transfer` is the real API or a stub. On a machine without
+  GAMS, a green run has skipped every GAMS test, and that line is the only sign.
+- **GAMS, the solver and `gamsapi`** belong to the Backbone checkout: its `AGENTS.md` and its
+  `backbone-quickstart` skill, whose `scripts/check_env.py` reports what the machine has.
+- **Write down what works on your machine** in `local-setup.txt` at the model root: the
+  interpreter, the commands proven, whether the time series are in place, with a date. It is
+  gitignored. Nothing machine-specific belongs in a tracked file.
+
+
+## Tools
+
+`tools/` holds standalone scripts that answer a question about a build rather than take part in
+one. Each documents itself in its module docstring.
+
+- `input_data_summary.py`: what one built folder holds, as a report with figures.
+  `build_input_summary.py` beside `build_input_data.py` is the same tool.
+- `compare_source_workbooks.py`: two versions of the source workbooks compared numerically,
+  `--git-ref` taking one from git. The way to review a data edit, since an `.xlsx` has no
+  readable diff.
+- `compare_input_excels.py` and `compare_workbook_parts.py`: two `inputData.xlsx` files
+  compared on values, and part by part.
+- `check_hydro_sources.py`: whether a set of hydro source data holds together, before anything
+  is built from it.
+- `check_marginal_costs.py`: the unit types of a built folder that share a marginal cost.
+- `check_unittype_columns.py`: a folder of workbooks checked against the unittype rule.
+- `forecast_branch_energy.py`: the energy each forecast branch of a built folder carries,
+  against the climate years.
+- `profile_build.py`: a build under a profiler, reported by phase.
+- `prepare_zone_geometry.py`: the maps the summary draws on, built once by hand from Natural
+  Earth and ENTSO-E's bidding zones. Not part of a build.
+
+
+## Authors
+
 * Tomi J. Lindroos - Model development, time series, testing
 * Jussi Ikäheimo - Model development, time series, testing
 * Anu Purhonen - Time series
@@ -24,582 +264,58 @@ This readme has the following main sections
 * Justinas Jasiūnas - H2 heavy scenario, testing
 * Touko Kumpulainen - District heating data, testing
 
+Support: contact the authors.
 
-## License
 
-Copyright (c) 2026 VTT Technical Research Centre of Finland Ltd
+## Licence
 
-This work is licensed under a Creative Commons Attribution 4.0 International
-(CC BY 4.0) license. See [LICENSE](LICENSE) for the full terms.
+Copyright (c) 2026 VTT Technical Research Centre of Finland Ltd. Licensed under
+[Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/);
+see [LICENSE](LICENSE).
 
-https://creativecommons.org/licenses/by/4.0/
-
-The licence covers this repository's own code and the data files shipped in it.
-It does not cover the electricity demand and VRE time series you download
-separately from ENTSO-E and Copernicus, which keep their providers' terms, nor
-the Backbone files in `src_files/GAMS_files/`, which carry their own LGPL-3.0
-headers. [ATTRIBUTION.md](ATTRIBUTION.md) records where each data source comes
-from and what was changed.
+The licence covers this repository's own code and the data files shipped in it. It does not
+cover the time series you download from ENTSO-E and Copernicus, which keep their providers'
+terms, nor the Backbone files in `src_files/GAMS_files/`, which carry their own LGPL-3.0
+headers. [ATTRIBUTION.md](ATTRIBUTION.md) records where each data source comes from and what
+was changed.
 
 
 ## Citation
 
-Lindroos, T.J., Ikäheimo, J., Purhonen, A., Rämä, M., Hiltunen, P., Harrison, E., Jasiūnas, J., and Kumpulainen, T. North European energy system model. https://github.com/vttresearch/north_european_model
-
-Cite the version you used; the versions are listed below. [CITATION.cff](CITATION.cff)
-carries the same details in machine-readable form.
-
-
-## Version history
-
-The model is cited by version. v1 and v2 predate this repository's git history,
-which begins in March 2023.
-
-### v3 -- in development
-
-See [CHANGELOG.md](CHANGELOG.md) for what has changed.
-
-### v2 -- a major rewrite of v1
-
-Documented in:
-
-* Lindroos, T. J., & Ikäheimo, J. (2024). Profitability of demand side management
-  systems under growing shares of wind and solar in power systems. *Energy Sources,
-  Part B: Economics, Planning, and Policy*, 19(1).
-  https://doi.org/10.1080/15567249.2024.2331487
-
-and used in:
-
-* Hiltunen, P., Lindroos, T. J., & Rämä, M. (2025). The impact of electric boilers
-  and heat storages in the Nordic power markets and district heating systems.
-  *Cleaner Engineering and Technology*, 27, 101028.
-  https://doi.org/10.1016/j.clet.2025.101028
-* Jasiūnas, J., & Lindroos, T. J. (2026). Powering future Europe through variable
-  renewable energy droughts. *Energy Conversion and Management*, 358, 121493.
-  https://doi.org/10.1016/j.enconman.2026.121493
-* Kiehle, J., Lindroos, T. J., Louis, J.-N., & Pongrácz, E. (2026). Lost flexibility:
-  Hydropower capabilities in large-scale, Pan-European Energy system models.
-  *Applied Energy*, 423, 128324. https://doi.org/10.1016/j.apenergy.2026.128324
-* Harrison, E., Rasku, T., Kiviluoma, J., & Helistö, N. Energy system impacts of
-  globally versus locally optimised residential heating and cooling demand response
-  in Finland across multiple weather years -- A North European case study. SSRN.
-  http://dx.doi.org/10.2139/ssrn.6471140
-* Rasku, T., & Louis, J.-N. (2026). Capacity expansion prospects of small modular
-  light water reactors for electricity and district heat production in Europe.
-  *2026 22nd International Conference on the European Energy Market (EEM)*,
-  Trondheim, Norway, 1-6. https://doi.org/10.1109/EEM68581.2026.11589630
-
-### v1 -- the first version
-
-Used in:
-
-* Rasku, T., & Kiviluoma, J. (2019). A Comparison of Widespread Flexible Residential
-  Electric Heating and Energy Efficiency in a Future Nordic Power System. *Energies*,
-  12(1), 5. https://doi.org/10.3390/en12010005
-* Lindroos, T. J., Mäki, E., Koponen, K., Hannula, I., Kiviluoma, J., & Raitila, J.
-  (2021). Replacing fossil fuels with bioenergy in district heating -- Comparison of
-  technology options. *Energy*, 231, 120799.
-  https://doi.org/10.1016/j.energy.2021.120799
-
-
-## Support
-
-Contact the authors.
-
-
-## Documentation
-
-The documentation is a set of HTML pages in [docs/](docs/): how a build turns a scenario's
-source workbooks and hourly data into a folder Backbone runs, what to write so that it does
-what you mean, what a build says when it does not, and how to run the result.
-
-GitHub shows an `.html` file as its source, so [docs/README.md](docs/README.md) lists the
-pages and opens each one rendered, through htmlpreview.github.io. In a clone, open
-`docs/index.html` in a browser: the pages work from disk, offline.
-
-**[Open the documentation](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/index.html)**
-
-A new page gets a line in `PAGES` in `docs/assets/docs.js`, which is the list the pages'
-sidebar shows, and one in `docs/README.md`; `docs/components.html` has the page skeleton and
-the markup the pages are made of.
-
-`tools/` holds standalone scripts that answer a question about a build rather than
-taking part in one, each documenting itself in its module docstring:
-
-- `compare_source_workbooks.py` — two versions of the source workbooks compared
-  numerically, with `--git-ref` to take the earlier one from git. The way to review a
-  deliberate data edit, since a binary `.xlsx` has no readable diff, and the only thing
-  that catches a renamed value that a `SUMIF` or `VLOOKUP` still keys on.
-- `input_data_summary.py` — what is in one built folder, written as a `report.md` with
-  its figures into a subfolder of it: the config, variants, climate windows and forecast
-  branches that built it, then a chapter per carrier for a mean climate year --
-  electricity with its generation, consumption, net load, interconnection, storage and
-  demand response; hydro from the water's side; district heat, industrial steam and
-  hydrogen -- then what varies between the climate years, and prices, by country. It
-  checks each carrier's production capacity against everything that
-  could take it, and, per bidding-zone storage node, whether inflow can carry the minimum
-  generation and whether a full storage can pass its inflow. Run it
-  after a build to see the scenario you just produced, or hand the folder to a
-  colleague who was not going to run Python. Run it as
-  `python build_input_summary.py <built_folder>` from the model folder; that wrapper is
-  the same tool under a name that sits beside `build_input_data.py`.
-- `check_unittype_columns.py` — a folder of workbooks checked against the unittype rule.
-- `check_marginal_costs.py` — the unit types of a built folder that share a marginal
-  cost, with the fuel and CO2 prices that build carries. Two types at one cost give the
-  solver a choice that changes nothing.
-- `check_hydro_sources.py` — whether a set of hydro source data holds together before
-  anything is built from it: a fleet, its inflow and its level and generation limits,
-  each from a named source (today's files, the TYNDP 2026 package, PECD 4.2 from
-  Copernicus, a source workbook, a fleet table) in any combination. It names water without turbines,
-  a floor that rises faster than the water arrives, and water the turbines cannot pass.
-  The way to judge a new hydro data set; a built folder is read by the summary above.
-- `compare_input_excels.py` and `compare_workbook_parts.py` — two `inputData.xlsx` files
-  compared on values, and as zip archives part by part.
-- `profile_build.py` — a build run under a profiler, reported by phase.
-- `forecast_branch_energy.py` — what each forecast branch of a built folder carries as
-  energy over its own length, against the climate years: the check on what
-  `energy_quantiles` came to.
-- `prepare_zone_geometry.py` — the two map assets `input_data_summary.py` draws on, one
-  per level, built once by hand from Natural Earth plus an ENTSO-E bidding-zone layer and
-  committed to `tools/maps/`. Where they come from and what was changed is recorded by
-  hand in [ATTRIBUTION.md](ATTRIBUTION.md) at the repository root.
-  Run it only to change what the maps look like, never as part of a build.
-
-For Backbone's parameters themselves, see `docs/dictionary.md` and `docs/features.md`
-in the Backbone repository. For anyone changing the pipeline rather than the data,
-`tests/README.md` carries the NA/zero boundary map.
-
-
-## Installing Backbone and the North European Model
-
-**CHECKPOINT**: Install [tortoiseGit](https://tortoisegit.org/docs/tortoisegit/tgit-intro-install.html) if not yet installed.
-
-**CHECKPOINT**: You should have Backbone installed to e.g. c:\backbone. If not, first install the Backbone `master` branch (not e.g. the `release-3.x` branch). See installation instructions from https://gitlab.vtt.fi/backbone/backbone/-/wikis/home and then proceed to the following steps to install the North European model. 
-
-The rest of the instructions are written assuming that the North European Model is installed under Backbone to `c:\backbone\north_european_model`, but both Backbone and North European Model of course support also other installation directories.
-
-**Installing with TortoiseGit**
- * Open a file browser and go to the Backbone folder.
- * Create a new folder "north_european_model" under the backbone folder (c:\backbone\north_european_model).
- * Right click the `north_european_model` folder and select "clone" under the tortoise git selection pane.
- * Copy "https://github.com/vttresearch/north_european_model" to **URL**.
- * Double check that the installation **Directory** is `c:\backbone\north_european_model` and not `c:\backbone\north_european_model\north_european_model` which tortoiseGit might suggest.
-
-
-## Updating Backbone and the North European Model
-
-For the moment, the North European Model works only with the Backbone `master` branch. 
-
-**Check that you are in correct backbone branch**
- * Right click "backbone" folder and select "Switch/Checkout" from tortoiseGit. This shows the current branch. 
- * Switch to `master` and pull the new version.
-
-**Check that you are in correct North European Model branch**
- * Right click "north_european_model" folder and "Pull" new version with the TortoiseGit. 
- * In case, you are still in "timeseries_update" branch, switch to `main` and pull the new version.
-
-**Note:** if you have edited any of the git files, switching and pulling will cause an error. In these cases you must revert all changes before.
- * Right click the folder and select "Revert" from tortoiseGit. 
- * Check the file list and decide if you need backups from those files or not.
- * Revert all changes.
-
-
-## Installing Miniforge and setting up the environment
-
-[Back to top](#North-European-energy-system-model)
-
-**CHECKPOINT**: Install [Miniforge](https://github.com/conda-forge/miniforge) if not yet installed. 
-
-Miniforge is a conda installer configured for the conda-forge channel alone, which is the channel `environment.yml` asks for. Miniconda and Anaconda can create the same environment, but a fresh install stops `conda env create` at a Terms of Service prompt for Anaconda's own channels, and those terms can require a paid licence in larger organisations. Miniforge never asks.
-  * Open the installed Miniforge Prompt (e.g. type `miniforge` to windows search bar), 
-  * In Miniforge Prompt, go to folder **backbone/north_european_model/** by typing two commands: `c:` and then `cd c:\backbone\north_european_model`.
-  * In Miniforge Prompt, set up the environment by running the following commands:
-	
-    ```
-	conda env create -f environment.yml
-	conda activate northEuropeanModel
-	```
-	
-
-The environment needs one more package, which is not on conda-forge. With the `northEuropeanModel` environment active, install it with pip:
-
-```
-pip install gamsapi[transfer]==xx.y.z
-```
-
-where xx.y.z is your GAMS version. You can find the correct version by opening GAMS Studio, clicking **Help** -> **GAMS Licensing** -> check GAMS Distribution xx.y.z.
-
-`gamsapi` exists for GAMS 45 and newer. With an older GAMS, install a GAMS 45 or newer alongside it purely for reading and writing gdx files, which needs no licence, and use that version here. The build picks the GAMS install whose major version matches the `gamsapi` you installed.
-
-After these steps, you should have the required software and environment ready.
-
-`environment.yml` pins the OpenBLAS maths library rather than MKL. With MKL, a `python.exe` started by its full path, as IDEs, Spine Toolbox and scripts do, crashes in numpy or matplotlib without an error message.
-
-`environment.yml` covers both building the input data and the figures
-`tools/input_data_summary.py` draws. If you already have a `northEuropeanModel`
-environment from an earlier version, run the update command in the next section to pick
-up packages added since.
-
- 
-## Updating the conda environment
-
-[Back to top](#North-European-energy-system-model)
-
-Some updates might require updating the conda environment. This is relatively easy process when following these steps:
-  * Open the installed Miniforge Prompt (e.g. type `miniforge` to windows search bar), 
-  * In Miniforge Prompt, go to folder **backbone/north_european_model/** by typing two commands: `c:` and then `cd c:\backbone\north_european_model`.
-  * In Miniforge Prompt, update the environment by running following:
-	
-  ```
-	conda env update -n=northEuropeanModel --file=environment.yml
-  ```
-	
-Follow the instructions in the dialogue and install the required updates, if there are any. No further actions are needed.
-
-**Check first whether the environment came from Anaconda's channels.** Run `conda list -n northEuropeanModel numpy`: if the channel column does not say `conda-forge`, recreate the environment instead of updating it, because an update would mix packages from two channels. Recreating it takes a few minutes:
-
-```
-conda env remove -n northEuropeanModel
-conda env create -f environment.yml
-conda activate northEuropeanModel
-pip install gamsapi[transfer]==xx.y.z
-```
-
-
-
-## Downloading required time series files
-
-[Back to top](#North-European-energy-system-model)
-
-The North European model has some time series source files that are too large to be shared in this repository.
-
-The shared config, `config_NT2026.ini`, reads time series made from the TYNDP 2026 package. They are not in the repository yet; [The TYNDP 2026 scenario](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/tyndp2026-scenario.html#building-and-running) names them.
-
-A config of your own that uses the `elec_demand_TYNDP2024` or the `VRE_PECD` processor needs these:
-* **Electricity demand profiles**
-	* Download [Demand-Profiles.zip](https://2024-data.entsos-tyndp-scenarios.eu/files/scenarios-inputs/Demand-Profiles.zip) from ENTSO-E TYNDP 2024 scenarios. If the link is broken, try "demand profiles" from https://2024.entsos-tyndp-scenarios.eu/download/.
-	* Extract the following two files from the zip:
-		* `Demand Profiles\NT\Electricity demand profiles\2030_National Trends.xlsx`
-		* `Demand Profiles\NT\Electricity demand profiles\2040_National Trends.xlsx`
-	* Copy the files to `c:/backbone/north_european_model/src_files/timeseries`.
-	* Rename them to `elec_2030_National_Trends.xlsx`, and `elec_2040_National_Trends.xlsx` (note the underscore in "National_Trends").
-* **The new, updated VRE time series from PECD** are from 2025 ([PECD database](https://cds.climate.copernicus.eu/datasets/sis-energy-pecd?tab=download)). 
-	* download timeseries from PECD portal with you preferred settings, e.g. 
-		* PV:
-			* Temporal period - historical
-			* Origin - ERA5 reanalysis
-			* Variable - Energy - Solar Energy - Solar generation capacity factor
-			* Spatial resolution - Region aggregated timeseries - SZON (Onshore bidding zones)
-		* Onshore:
-			* Temporal period - historical
-			* Origin - ERA5 reanalysis
-			* Variable - Energy - Wind Energy - Wind power onshore capacity factor
-			* Technological specification - onshore wind turbine - 30 (Existing technologies)
-			* Spatial resolution - Region aggregated timeseries - PEON (Pan-European Onshore Zones)
-		* Offshore
-			* Temporal period - historical
-			* Origin - ERA5 reanalysis
-			* Variable - Energy - Wind Energy - Wind power offshore capacity factor
-			* Technological specification - offshore wind turbine - 21, a future turbine. Technology 20, the existing fleet, has values only in zones that had a park in 2020.
-			* Spatial resolution - Region aggregated timeseries - PEOF (Pan-European Offshore Zones)
-		* Note: max 20 years can be downloaded at once. The full dataset (PV, onshore, offshore from 1982 to 2016) needs 6 downloads. Other time series limit the years to 1982-2016.
-	* A folder holds one download and is named for it, `<PECD version>-<main technology>-<sub technology>`, in `c:/backbone/north_european_model/src_files/timeseries/`. For PECD version - Deprecated (PECD4.1) that is three folders: `PECD41-PV-single` (PECD 4.1 has one solar type), `PECD41-onshore-current` (technology 30) and `PECD41-offshore-future21` (technology 21).
-	* Copy the timeseries csv files to these folders.
-	* The scripts in `copernicusAPI/` fetch PECD 4.2 with one command instead, into folders named the same way; see `copernicusAPI/README.md`. A config reads the folder its `input_sub_folder` names.
-
-See [Choosing VRE processor](#Choosing-VRE-processor) for how you can choose which VRE datasets to use.
-
-Other time series data (Hydro, District heating, hydrogen, industry) are shared in this repository and do not yet have alternative data sources.
-
-Note: EV timeseries are still work-in-progress, but will be added.
-
-## (Optional) Installing and setting up a Spine Toolbox project
-
-[Spine Toolbox](https://github.com/spine-tools/Spine-Toolbox) is an open source Python package to manage data, scenarios and workflows for modelling and simulation.
-You can use the Spine Toolbox for the workflow management if you so choose.
-
-First install Spine Toolbox:
-
-1. Install pipx. pipx helps in creating an isolated environment for Spine Toolbox to avoid package conflicts. Open a terminal and run
-
-```
-python -m pip install --user pipx
-```
-
-2. After pipx has been installed, run
-
-```
-python -m pipx ensurepath
-```
-
-3. Restart the terminal or re-login for the changes of the latest command to take effect.
-
-4. Choose which Spine Toolbox version to install. Latest release version from PyPi is installed using
-
-```
-python -m pipx install spinetoolbox
-```
-
-Open Spine Toolbox by typing in the terminal: 
-
-```
-spinetoolbox
-```
-
-Go to:
-File -> Open project -> choose the north_european_model folder. You can see a Spine Toolbox logo next to it. If your North European Model is installed under Backbone, it is not enough to just choose the Backbone folder as it is a separate Spine Toolbox project.
-
-To get the conda environment 'northEuropeanModel' running in Spine Toolbox, it needs to be set as the Python kernel:
-
-1. Open Miniforge Prompt.
-
-2. Activate the `northEuropeanModel` environment by typing `conda activate northEuropeanModel`.
-   
-3. Install an additional package by typing `pip install ipykernel`.
-
-4. In Spine Toolbox, double-click the `build_input_data` project item in the Design View, which will open the Tool specification editor.
-
-5. In the Tool specification editor, select Jupyter Console and then, next to `Kernel`, select the northEuropeanModel environment.
-
-Take a copy of the BB_data_template.sqlite database from the Backbone folder. It is located in
-**backbone/.spinetoolbox/items/bb_data_template**
-You can put it anywhere you like and rename it if you wish.
-Go to the Spine Toolbox Design View and click the Input_data project item. Choose the path to that copied database file from the Data Store Properties window that opened to the right side.
-
-## Building input files for Backbone and running the model
-
-[Back to top](#North-European-energy-system-model)
-
-### Building input files
-
-Inputs are build with a python script which is easiest to run with Miniforge handling the packages and environments.
- * Open the installed Miniforge Prompt (e.g. type `miniforge` to Windows search bar), 
- * In Miniforge Prompt, go to the model folder e.g. `c:\backbone\north_european_model\` by typing two commands: `c:` and then `cd c:\backbone\north_european_model`
- * In Miniforge Prompt, activate the `northEuropeanModel` environment by typing `conda activate northEuropeanModel`.
- * In Miniforge Prompt, run `build_input_data.py` by typing (`python build_input_data.py src_files config_NT2026.ini`).
-
-
-Once it finishes, read what you built by typing
-`python build_input_summary.py <output_folder>`, using the output folder named below.
-That writes a `summary/report.md` inside it with the figures beside it: how far each
-carrier reaches, capacity and demand by country, storage, interconnection, and what the
-35 weather years do to the numbers. It only reads the build; everything it writes goes
-into that one subfolder, which it overwrites on every run.
-
-`config_NT2026.ini` has two builds, and the command writes both in about half a minute: **'backbone\north_european_model\input_tyndp2026_NationalTrends2026_2030\'** and the same name with `_ev-timeseries` at its end, about 80 Mb and 70 Mb, some 50 files each. A config with more climate years writes more: each time series is one GDX file per climate year, and a large set of them can take up to 60 seconds, during which the code might seem stuck.
-
-
-You can run Backbone either directly from the created output folder or by copying these files to **backbone\input**, see instructions from [Running Backbone](#running-backbone).
-
-
-### Choosing VRE processor
-
-`config_NT2026.ini` reads TYNDP 2026's own wind and solar series through the `VRE_TYNDP2026` processor. PECD downloads are read by the `VRE_PECD` processor. It is not recommended to edit config files stored in GIT, but instead take a copy, rename it, and edit your own file.
-
-Timeseries processors are selected and configured in the `timeseries_specs = {}` dictionary in config files. The configuration for onshore wind in `config_NT2026.ini` looks like this:
-
-	'wind_onshore': {
-		'processor_name': 'VRE_TYNDP2026',
-		'bb_parameter': 'ts_cf',
-		'bb_parameter_dimensions': ['flow', 'node', 'f', 't'],
-		'custom_column_value': {'flow': 'onshore'},
-		'gdx_name_suffix': 'wind_onshore',
-		'rounding_precision': 5,
-		'cutoff_below': 0.01,
-		'input_sub_folder': 'TYNDP2026-onshore-fleet/',   # folder, not file
-		'attached_grid': 'elec',
-		'weather_scenario': 'WS003',
-	},
-
-and the same series from a PECD download:
-
-	'wind_onshore': {
-		'processor_name': 'VRE_PECD',
-		'bb_parameter': 'ts_cf',
-		'bb_parameter_dimensions': ['flow', 'node', 'f', 't'],
-		'custom_column_value': {'flow': 'onshore'},
-		'gdx_name_suffix': 'wind_onshore',
-		'rounding_precision': 5,
-		'input_sub_folder': 'PECD41-onshore-current/',   # folder, not file
-		'attached_grid': 'elec',
-	},
-
-The keys each spec accepts are documented in the comment block above `timeseries_specs` in the shared config file.
-
-**The older `VRE_MAF2019` processor has been removed.** A config still naming it will fail to load that processor and write no timeseries for it. Switch the spec to `VRE_PECD` as above; its `PECD-MAF2019-wide-*.csv` inputs are no longer read by anything.
-
-
-
-### Checking run specification files
-
-The script automatically copies the following required run specification files from `src_files\GAMS_files` to `<output_folder>`, and the user is free to edit them afterwards. In most cases, users do not need to edit these at all. A build copies them again, over any edits made in `<output_folder>`, when it is a full rerun or when a file in `src_files\GAMS_files` has changed.
-* `1_options.gms` - some solver settings documented inside the file
-* `timeAndSamples.inc` - sets defining timestep and forecast domains in Backbone 
-* `modelsInit_example.gms` - a default modelsInit file calling scheduleInit.gms
-* `scheduleInit.gms` - a tailored scheduleInit file for the Northern European Backbone
-* `changes.inc` - reads possible additional excel data, reads timeseries gdx files, and allows users to add their own project specific changes to the end of the file
-
-The python script constructs following files
-* `timeseries/` - the timeseries GDX files, one per timeseries and climate year
-* `import_timeseries.inc` - this is a specific file containing instructions for Backbone about how to import timeseries GDX files from `timeseries/`
-
-**Note:** The included `scheduleInit.gms` and `changes.inc` files have a specific structure to make them work with *climateYear* and *modelledDays* parameters. If using your own files, adapt a similar structure to them.
-
-You can double check the contents of these files, but this is not needed if the default settings are ok.
-
-
-
-
-### Building own config files
-
-Users can create their own config files and store them locally. Editing any of the files in git will cause version control issues with git and is not recommended.
-
-Python functions to build input data is called with syntax `python build_input_data.py <input_folder> <config_file_name>` where
- * `input_folder` is the directory for Excel data, large timeseries files, and GAMS file templates. In the repository, the default folder is `src_files`.
- * `config_file_name` is a list of instruction to generate the data for the scenario. The repository currently shares following config files:
-    * `config_NT2026.ini` for the TYNDP 2026 **National Trends+** scenario, scenario year 2030: [The TYNDP 2026 scenario](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/tyndp2026-scenario.html).
-	* H2 heavy will be added soon.
-
-Processed input files are written to `c:\Backbone\north_european_model\<output_folder>`, where the output folder name is a combination of `<output_folder_prefix>_<scenario>_<year>_<build>`, defined in the called config file. A build is an entry of the config's `variants`, which chooses between versions of the source data; the build `''` adds no suffix, and `--variant <build>` builds only that one. See [Variants](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/variants.html).
-
-
-
-
-## Running Backbone
-
-[Back to top](#North-European-energy-system-model)
-
-### Choosing file location
-
-Run the model by running Backbone.gms in GAMS. You can copy created input files to backbone\input, together with the `timeseries` folder, or run the directly from the created <output_folder>.
-
-It is recommended to run the model directly ftom <output_folder> to guarantee the most recent files, allow running different scenarios from different folders, etc.
-
-### Command line parameters 
-
-The model supports the following command line options (use two hyphens in the beginning)
-* `--input_file_excel` is a mandatory parameter for defining the used input Excel file name (e.g. inputData.xlsx)
-* `--climateYear` [0, 1982-2016]. Default 2015. This parameter allows a quick selection of which time series year the model uses for profiles and annual demands and water inflows. Giving this parameter greatly reduces the solve time as the model drops ts (time series) data from other years and loops the selected time series year. By giving value 0, user can run the model with multiyear time series, but the user is responsible for giving the correct starting time step and checking for error. This feature (tsYear=0) is untested.
-* `--modelledDays` [1-365]. Default 365. This option defines the amount of modelled days. If used with tsYear, the maximum value is 365. Otherwise user can give longer time periods, but must check that original timeseries length will not be exceeded.
-* `--forecasts` [0 to the number of branches built]. Default: every branch the config's `energy_quantiles` names. Sets how many forecast branches the model carries beside the realized time series, taking the first ones: 1 is the realized values and the central forecast f01, 3 adds f02 and f03. It is recommended to keep the difficult and the easy branch due to improved hydro power modelling. What the branches are is set in the config, see [Forecast branches](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/timeseries.html#forecast-branches).
-* `--input_dir` allows setting a custom location for the input directory. The default value is 'input' pointing `backbone\input` by default. 
-* `--output_dir` allows setting a custom location for the output directory. The default value is 'output' pointing `backbone\output` by default.
-
-See the full list of available command line parameters from Backbone's [documentation](https://gitlab.vtt.fi/backbone/backbone/-/blob/master/docs/running-backbone/command-line-parameters.md).
-
-
-### Examples
-
-Working command line options for `backbone.gms` would be, for example:
-* running the model directly from <output_folder>, full year, climate year 1995: `--input_dir=".\north_european_model\<output_folder>" --input_file_excel=inputData.xlsx --climateYear=1995`
-* Running the model from `.\backbone\input` with all default assumptions: `--input_file_excel=inputData.xlsx`
-* running the selected climate year, 1 week test: `--input_file_excel=inputData.xlsx --modelledDays=7 --climateYear=1995`
-
-
-**NOTE:** Use " instead of ' when writing e.g. folder names with spaces. For example, --input_dir='.\dir with spaces' does not work in many workflows, but --input_dir=".\dir with spaces" should work.
-
-
-
-
-
-
-
-## Tool assisted running
-
-[Back to top](#North-European-energy-system-model)
-
-The sections above are what a modeller needs to run the model by hand. This one is for
-anyone wanting to automate the runs, drive them from a script or an AI assistant, or
-change the pipeline rather than the data.
-
-**Call the interpreter by its full path.** Automation has no Miniforge Prompt to open and
-no `conda activate` step, so name the `northEuropeanModel` environment's `python.exe`
-directly, or go through `conda run -n northEuropeanModel python ...`. Both the build and
-the tests work that way:
-
-```
-<path to northEuropeanModel>\python.exe build_input_data.py src_files config_NT2026.ini
-<path to northEuropeanModel>\python.exe -m pytest
-```
-
-**Starting a run.** `run_model.py` is the one command, and [Running the
-model](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/running-the-model.html) is the page behind it: where a run's output goes, why
-two runs of one input folder corrupt each other, how to tell a run worth trusting from one
-that merely finished, and what the Backbone checkout above already covers.
-
-```
-python run_model.py --list
-python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 7
-```
-
-It runs the model through that checkout, which owns GAMS, the solver and the per-run
-isolation; nothing here assembles a `gams` command line of its own. A `run-*.cmd` file of
-your own, calling `gams` directly, stays the quick by-hand route, **one at a time** — one
-that ends with a `cmd` line opens an interactive shell, which is convenient by hand and a
-hang that never ends under a script.
-
-**The check worth automating.** A one-week run is the cheapest thing that proves the whole
-chain end to end — a build, then `python run_model.py input_tyndp2026_NationalTrends2026_2030
---year 1982 --days 7`. The config solves a week at a time, so that is one solve. The build
-takes about half a minute and the run under a minute. It needs the
-[time series downloaded earlier](#downloading-required-time-series-files) to be in place;
-nothing in the pipeline can produce those.
-
-**Telling whether the run worked.** A run that finishes is not a run to trust: the exit
-code, then `warnings.log` in full, then the solve status, the realised cost and the
-dummy tables. The order and the traps are in [Running the
-model](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/running-the-model.html), and the Backbone checkout's `backbone-result-reader`
-skill owns the ones that quietly give a wrong number. `tools/input_data_summary.py`
-describes a *build*, not a result; it is not the tool for this.
-
-**Running the tests.** See [tests/README.md](tests/README.md). About four minutes warm,
-but fifteen or more from cold, and it checks the pipeline's internals rather than a
-finished build — so it is what to run when changing `src/`, rather than the routine gate.
-Its header prints whether `gams.transfer` is the real API or a stub: on a machine without
-GAMS a green run has silently skipped every GAMS test, and that line is the only thing
-that says so.
-
-**Checking the environment.** The `northEuropeanModel` environment covers the Python
-half. Installing GAMS, choosing a solver and matching `gamsapi[transfer]` to it belong to
-the Backbone checkout this model sits inside — its `AGENTS.md` and
-`.claude/skills/backbone-quickstart/` cover all three, and none of it is repeated here.
-Normally there is nothing to configure: `src/GDX_exchange.py` binds `gams.transfer` to
-the GAMS install matching the `gamsapi` you pinned. If GDX reads or writes go wrong, that
-skill's `scripts/check_env.py` reports what the machine actually has.
-
-**Write down what works, where it cannot be shared.** Once the build and the tests are
-proven, record the interpreter, those commands and whether the downloaded time series are
-present in `local-setup.txt` at the model root. It is gitignored, so it describes your
-machine and travels to nobody. Head it with the date, and with the note that if it
-disagrees with `check_env.py` the probe is right and the file is stale. Nothing
-machine-specific belongs in a tracked file — not this README, not `environment.yml`, not
-`docs/` and not the tests, because those are shared and would go stale for everyone else.
-
-**Tools.** `tools/` holds standalone scripts that answer a question about a build rather
-than taking part in one; they are listed under [Documentation](#documentation). Look
-there before writing a throwaway script.
-
-**Running faster.** `mod-simplify-NEBB/` is a Backbone mod that takes 15-20 % off a run's
-time, with results close to a run without it. It is for schedule runs at a day a solve, and
-it stops before the first solve on the folders `config_NT2026.ini` builds, which solve a
-week at a time and carry user constraints. Load it after the bare `--`:
-
-```
-python run_model.py <input folder> --year <climate year> --days 3 -- --mod1_dir=north_european_model/mod-simplify-NEBB
-```
-
-By hand, add `--mod1_dir="./north_european_model/mod-simplify-NEBB"` to the `backbone.gms`
-options in [Examples](#examples). [Simplifying the model for
-speed](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/mod-simplifying-NEBB.html) says what it changes in the results and when to run
-it with `--msn_keepDummies=yes`.
-
-**Running a year with seasonal storage.** `--tracker` runs a plan of the whole year in
-one coarse solve, then the rolling run with its long storages held to the plan's weekly
-levels, using `mod-storage-tracker/`:
-
-```
-python run_model.py input_tyndp2026_NationalTrends2026_2030 --year 1982 --days 364 --tracker
-```
-
-[A planned year](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/mod-storage-tracker.html) says what the two runs do and how to run
-them with GAMS alone.
+Lindroos, T.J., Ikäheimo, J., Purhonen, A., Rämä, M., Hiltunen, P., Harrison, E., Jasiūnas, J.,
+and Kumpulainen, T. North European energy system model.
+https://github.com/vttresearch/north_european_model
+
+Cite the version you used. [CITATION.cff](CITATION.cff) carries the same details in
+machine-readable form. v1 and v2 predate this repository's git history, which begins in March 2023.
+
+- **v3**, in development: [CHANGELOG.md](CHANGELOG.md).
+- **v2**, a major rewrite of v1. Documented in Lindroos, T. J., & Ikäheimo, J. (2024).
+  Profitability of demand side management systems under growing shares of wind and solar in
+  power systems. *Energy Sources, Part B: Economics, Planning, and Policy*, 19(1). https://doi.org/10.1080/15567249.2024.2331487.
+  
+  Used in:
+  - Jasiūnas, J., & Lindroos, T. J. (2026). Powering future Europe through variable renewable
+    energy droughts. *Energy Conversion and Management*, 358, 121493.
+    https://doi.org/10.1016/j.enconman.2026.121493
+  - Kiehle, J., Lindroos, T. J., Louis, J.-N., & Pongrácz, E. (2026). Lost flexibility:
+    Hydropower capabilities in large-scale, Pan-European Energy system models. *Applied Energy*,
+    423, 128324. https://doi.org/10.1016/j.apenergy.2026.128324
+  - Harrison, E., Rasku, T., Kiviluoma, J., & Helistö, N. Energy system impacts of globally
+    versus locally optimised residential heating and cooling demand response in Finland across
+    multiple weather years -- A North European case study. SSRN.
+    http://dx.doi.org/10.2139/ssrn.6471140
+  - Rasku, T., & Louis, J.-N. (2026). Capacity expansion prospects of small modular light water
+    reactors for electricity and district heat production in Europe. *2026 22nd International
+    Conference on the European Energy Market (EEM)*, Trondheim, Norway, 1-6.
+    https://doi.org/10.1109/EEM68581.2026.11589630
+  - Hiltunen, P., Lindroos, T. J., & Rämä, M. (2025). The impact of electric boilers and heat
+    storages in the Nordic power markets and district heating systems. *Cleaner Engineering and
+    Technology*, 27, 101028. https://doi.org/10.1016/j.clet.2025.101028    
+- **v1**, the first version. Used in:
+  - Rasku, T., & Kiviluoma, J. (2019). A Comparison of Widespread Flexible Residential Electric
+    Heating and Energy Efficiency in a Future Nordic Power System. *Energies*, 12(1), 5.
+    https://doi.org/10.3390/en12010005
+  - Lindroos, T. J., Mäki, E., Koponen, K., Hannula, I., Kiviluoma, J., & Raitila, J. (2021).
+    Replacing fossil fuels with bioenergy in district heating -- Comparison of technology
+    options. *Energy*, 231, 120799. https://doi.org/10.1016/j.energy.2021.120799

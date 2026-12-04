@@ -175,7 +175,7 @@ B = TWh/year × 10^6 × Constant_share ÷ 8760   the constant share, MW in every
 <p class="group-h" data-toc="Building it"><b>Building it</b> · the workbook, its zones, the spec</p>
 
 <section id="getting-the-workbook"><h2>The workbook and its cache</h2>
-<p><strong>ENTSO-E's TYNDP 2024 scenario package has National Trends' hourly demand profiles for 2030 and 2040</strong>, in <code>Demand-Profiles.zip</code>. README's <a href="../README.md#downloading-required-time-series-files">Downloading required time series files</a> says which two files to take from it and what to name them. They are 282 and 275 MB, not in git, and not covered by this repository's licence: ENTSO-E's terms apply (<a class="ref" href="../ATTRIBUTION.md"><code>ATTRIBUTION.md</code></a>).</p>
+<p><strong>ENTSO-E's TYNDP 2024 scenario package has National Trends' hourly demand profiles for 2030 and 2040</strong>, in <a href="https://2024-data.entsos-tyndp-scenarios.eu/files/scenarios-inputs/Demand-Profiles.zip"><code>Demand-Profiles.zip</code></a> (if the link is broken, "demand profiles" on <a href="https://2024.entsos-tyndp-scenarios.eu/download/">2024.entsos-tyndp-scenarios.eu/download</a>). Take <code>Demand Profiles\NT\Electricity demand profiles\2030_National Trends.xlsx</code> and the same for 2040 from it, put them in <code>src_files/timeseries/</code> and rename them <code>elec_2030_National_Trends.xlsx</code> and <code>elec_2040_National_Trends.xlsx</code>, with an underscore in <code>National_Trends</code>. They are 282 and 275 MB, not in git, and not covered by this repository's licence: ENTSO-E's terms apply (<a class="ref" href="../ATTRIBUTION.md"><code>ATTRIBUTION.md</code></a>).</p>
 <ul class="tree">
 <li><code>src_files/timeseries/</code>
 <ul>
@@ -264,7 +264,6 @@ B = TWh/year × 10^6 × Constant_share ÷ 8760   the constant share, MW in every
 <div><dt><a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a></dt><dd><code>climate_data</code>. Its own electricity demand spec reads <code>elec_demand_TYNDP2026</code></dd></div>
 <div><dt>the workbooks of <code>demanddata_files</code></dt><dd>the <code>demanddata</code> rows: a node, its <code>TWh/year</code> and its <code>Constant_share</code></dd></div>
 <div><dt><a class="ref" href="../tests/unit/timeseries/processors/test_elec_demand.py"><code>tests/unit/timeseries/processors/test_elec_demand.py</code></a>, <a class="ref" href="../tests/unit/timeseries/processors/test_elec_demand_leap_years.py"><code>test_elec_demand_leap_years.py</code></a></dt><dd>what the tests pin: the cache, the years, the zeros, the leap days, the shared divisor</dd></div>
-<div><dt><a class="ref" href="../README.md#downloading-required-time-series-files"><code>README.md</code></a></dt><dd>how to download the workbook</dd></div>
 </dl>
 </section>
 
