@@ -340,18 +340,19 @@ def read_maf2019_limits(folder: Path) -> pd.DataFrame:
     return limits.reindex(columns=empty_limits().columns)
 
 
-def read_pecd42_inflow(folder: Path) -> pd.DataFrame:
+def read_pecd42_inflow(folder: Path, pattern: str = "*.csv") -> pd.DataFrame:
     """Inflow from PECD 4.2 hydro CSV files as Copernicus serves them, in MWh.
 
     One file is one series and one year: the series is the three-letter code in
     the file name (HRI reservoir, HRR run-of-river, HPI pondage, HOL open-loop
     pumped storage), the lines above the row starting ``Date`` are metadata, and
     each zone is a column. Weekly files give a week's energy, daily files a
-    day's.
+    day's. ``pattern`` picks the files of a folder that holds several climate
+    models, e.g. ``*_CMR5_*.csv``.
     """
-    files = [p for p in _files(folder, "*.csv") if re.search(r"_(HRI|HRR|HPI|HOL)_", p.name)]
+    files = [p for p in _files(folder, pattern) if re.search(r"_(HRI|HRR|HPI|HOL)_", p.name)]
     if not files:
-        raise SourceError(f"no PECD 4.2 hydro inflow CSV (HRI, HRR, HPI, HOL) under {folder}")
+        raise SourceError(f"no PECD 4.2 hydro inflow CSV (HRI, HRR, HPI, HOL) matching {pattern} under {folder}")
     parts = []
     for path in files:
         kind = PECD42_KIND[re.search(r"_(HRI|HRR|HPI|HOL)_", path.name).group(1)]
