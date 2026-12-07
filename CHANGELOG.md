@@ -378,6 +378,8 @@ not build and why, and has a documentation page of its own.
   Czechia, Ireland, and Northern Ireland inside `UK00`. The zone table moved from the
   TYNDP 2020 transfer workbook into `prepare_zone_geometry.py`, and a test holds it to
   `config_NT2026-ERA5-1980-2025.ini`.
+- `input_data_summary.py` at 30 zones: the net-load figure's title clears its first row,
+  and a name on the transfer map that would cover another zone's dot goes left of its own.
 - `tools/forecast_branch_energy.py`: each forecast branch's energy over its own
   length against the climate years, and the per-hour quantile that gives a stated
   energy.

@@ -15,9 +15,8 @@ Usage:
         [--no-neighbours] [--out-subdir NAME]
 
 Examples:
-    python tools/input_data_summary.py input_ObservedTrends_2030
-    python tools/input_data_summary.py input_ObservedTrends_2030 --zones
-    python tools/input_data_summary.py input_tyndp2024_NationalTrends_2040
+    python tools/input_data_summary.py input-ERA5_NationalTrends2026_2030
+    python tools/input_data_summary.py input-ERA5_NationalTrends2026_2030 --zones
 
 What it shows
 -------------
@@ -3231,6 +3230,17 @@ def _finish(fig, path: Path) -> str:
     return path.name
 
 
+def _suptitle(fig, text: str) -> None:
+    """A figure's title, a fixed distance below its top edge.
+
+    matplotlib places it at a share of the figure's height, so in a tall figure
+    it sinks onto the first row's own titles -- at 30 bidding zones the net-load
+    panels run to eight rows. Pinned in inches, tight_layout leaves the same gap
+    under it at any height.
+    """
+    fig.suptitle(text, fontsize=11, va="top", y=1.0 - 0.12 / fig.get_size_inches()[1])
+
+
 def _barh_height(n_rows: int, panels: int = 1) -> float:
     """Tall enough that labels never crowd, short enough to embed."""
     return max(2.6, 0.34 * max(n_rows, 1) + 1.3)
@@ -3712,7 +3722,7 @@ def figure_carrier(
             note += f"\n\n({consumed:,.1f} GW of units consume it,\nbut nothing demands it directly)"
         _empty_panel(axes[1], note)
 
-    fig.suptitle(f"{title}: capacity and demand by {level_header(zones)}", fontsize=11)
+    _suptitle(fig, f"{title}: capacity and demand by {level_header(zones)}")
     return _finish(fig, out_dir / f"fig_{slug}.png")
 
 
@@ -3740,7 +3750,7 @@ def figure_carrier_mix(out_dir: Path, slug: str, title: str, capacity: pd.DataFr
     _stacked_barh(ax, share, labels, "share of the area's own capacity, %")
     ax.set_xlim(0, 100)
     ax.legend(fontsize=7, loc="upper left", bbox_to_anchor=(1.01, 1.0), framealpha=0.9)
-    fig.suptitle(f"{title}: each {level_header(zones)}'s capacity mix", fontsize=11)
+    _suptitle(fig, f"{title}: each {level_header(zones)}'s capacity mix")
     return _finish(fig, out_dir / f"fig_{slug}_mix.png")
 
 
@@ -3900,16 +3910,44 @@ def _draw_corridors(ax, shapes: ZoneShapes, countries: ZoneShapes, matrix: pd.Da
     if segments:
         ax.add_collection(LineCollection(segments, linewidths=widths, colors=colours,
                                          alpha=0.85, zorder=3, capstyle="round"))
+    names = {}
     for area, centre in centres.items():
         if centre is None:
             continue
         ax.plot(*centre, marker="o", markersize=3.2, color="#1a1a1f", zorder=4)
-        ax.text(centre[0], centre[1], f"  {area}", fontsize=7, ha="left", va="center",
-                zorder=5, color="#1a1a1f",
-                path_effects=[pe.withStroke(linewidth=1.8, foreground="#ffffff")])
+        names[area] = (ax.text(centre[0], centre[1], f"  {area}", fontsize=7, ha="left",
+                               va="center", zorder=5, color="#1a1a1f",
+                               path_effects=[pe.withStroke(linewidth=1.8, foreground="#ffffff")]),
+                       centre)
     return {"largest_GW": largest * MW_TO_GW, "corridors": len(segments),
             "internal": sum(1 for c in colours if c == CORRIDOR_INTERNAL_COLOUR),
-            "unplaced": sorted(unplaced)}
+            "unplaced": sorted(unplaced), "names": names}
+
+
+def _keep_names_off_dots(ax, names: Dict) -> None:
+    """Write a zone's name left of its dot where, written right, it covers another dot.
+
+    Norway's five zones sit close enough that NOS3's name, written right, covers
+    NOS1's dot. Whether two collide depends on the size the map is finally drawn
+    at, so the figure is laid out first; _finish lays it out the same way again.
+    """
+    fig = ax.figure
+    fig.tight_layout()
+    ax.apply_aspect()
+    renderer = fig.canvas.get_renderer()
+    dots = {area: ax.transData.transform(centre) for area, (_, centre) in names.items()}
+
+    def covers(text, area) -> bool:
+        box = text.get_window_extent(renderer).padded(2)
+        return any(box.contains(*dot) for other, dot in dots.items() if other != area)
+
+    for area, (text, _) in names.items():
+        if covers(text, area):
+            text.set_text(f"{area}  ")
+            text.set_horizontalalignment("right")
+            if covers(text, area):     # crowded on both sides: the default reads better
+                text.set_text(f"  {area}")
+                text.set_horizontalalignment("left")
 
 
 def _corridor_width_legend(ax, info: Dict) -> None:
@@ -3992,6 +4030,8 @@ def figure_interconnection(
     else:
         _empty_panel(axes[1], "Peak demand needs the\ntimeseries files")
 
+    if shapes is not None and shapes.available:
+        _keep_names_off_dots(axes[0], info["names"])
     return _finish(fig, out_dir / "fig_interconnection.png")
 
 
@@ -4101,7 +4141,7 @@ def figure_netload(out_dir: Path, curves: Dict[str, np.ndarray], zones: bool) ->
 
     fig.supxlabel("share of all modelled hours, %", fontsize=9)
     fig.supylabel("net load (demand - wind - solar), GW", fontsize=9)
-    fig.suptitle("Net-load duration curves, every climate year pooled", fontsize=11)
+    _suptitle(fig, "Net-load duration curves, every climate year pooled")
     return _finish(fig, out_dir / "fig_netload_duration.png")
 
 
@@ -6407,7 +6447,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=headline)
     parser.add_argument(
         "built_folder", type=Path,
-        help="a folder build_input_data.py wrote, e.g. input_ObservedTrends_2030",
+        help="a folder build_input_data.py wrote, e.g. input-ERA5_NationalTrends2026_2030",
     )
     parser.add_argument(
         "--zones", action="store_true",
