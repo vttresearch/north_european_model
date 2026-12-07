@@ -1472,11 +1472,16 @@ def storage_grids_serving(workbook: Workbook, carrier: str, inflow_grids: set) -
     battery under electricity, a heat pit under district heat. Inflow hydro
     discharges to electricity too, but the weather fills it, and the hydro
     chapter follows it from the water's side.
+
+    A grid no unit charges is not storage either: it is an energy budget, a
+    year's fuel for other thermal plant or a day's energy for demand response,
+    and those units are already under Generation and Demand management.
     """
     carriers = storage_carriers(workbook)
     candidates = state_grids(workbook) - CARRIER_GRIDS - set(inflow_grids)
     return sorted(g for g in candidates
-                  if carrier in carriers.get(g, (frozenset(), frozenset()))[1])
+                  if carrier in carriers.get(g, (frozenset(), frozenset()))[1]
+                  and carriers[g][0])
 
 
 def storage_by_area(workbook: Workbook, inventory: StorageInventory, grids: Sequence[str],

@@ -39,6 +39,7 @@ for.
 """
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
@@ -1461,6 +1462,22 @@ class TestAStoreIsReportedWhereItGivesItsEnergyBack:
         inflow = summary.HYDRO_INFLOW_GRIDS_FALLBACK
         assert summary.storage_grids_serving(workbook, "elec", inflow) == ["battery4h", "psClosed"]
         assert summary.storage_grids_serving(workbook, "dheat", inflow) == ["heatStor"]
+
+    def test_an_energy_budget_no_unit_charges_is_not_storage(self):
+        """nonRES holds a year's fuel for other thermal plant: its units are generation."""
+        workbook = TestStorageGroupsAreNested()._workbook()
+        io = pd.concat([workbook.p_gnu_io, pd.DataFrame({
+            "grid": ["nonRES", "elec"], "node": ["DE00_nonRES", "DE00_elec"],
+            "unit": ["DE00_otherThermal"] * 2, "input_output": ["input", "output"],
+            "capacity": [30.0, 30.0]})],
+            ignore_index=True)
+        p_gn = pd.concat([workbook.p_gn, pd.DataFrame({
+            "grid": ["nonRES"], "node": ["DE00_nonRES"], "energyStoredPerUnitOfState": [1.0]})],
+            ignore_index=True)
+        workbook = replace(workbook, p_gnu_io=io, p_gn=p_gn)
+        assert "nonRES" in summary.state_grids(workbook)
+        assert summary.storage_grids_serving(
+            workbook, "elec", summary.HYDRO_INFLOW_GRIDS_FALLBACK) == ["battery4h", "psClosed"]
 
     def test_power_is_read_on_the_stores_own_rows_and_energy_from_its_duration(self):
         workbook = TestStorageGroupsAreNested()._workbook()

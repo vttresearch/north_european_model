@@ -380,6 +380,8 @@ not build and why, and has a documentation page of its own.
   `config_NT2026-ERA5-1980-2025.ini`.
 - `input_data_summary.py` at 30 zones: the net-load figure's title clears its first row,
   and a name on the transfer map that would cover another zone's dot goes left of its own.
+- `input_data_summary.py`: an energy budget no unit charges (`nonRES`, `DRdaily`) is not
+  electricity storage; NationalTrends2026 reported 155,313 GWh of it instead of 1,318.
 - `tools/forecast_branch_energy.py`: each forecast branch's energy over its own
   length against the climate years, and the per-hour quantile that gives a stated
   energy.
