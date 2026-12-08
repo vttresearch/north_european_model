@@ -386,7 +386,8 @@ not build and why, and has a documentation page of its own.
   anywhere: a graphical abstract, key numbers and findings per chapter, and interactive
   figures (hover, legend, views, export) with their numbers folded under them. It holds
   countries and bidding zones both; the reader switches and picks areas. The tool no
-  longer needs matplotlib; plotly.js is kept in `tools/summary_page/`.
+  longer needs matplotlib, which left `environment.yml`; plotly.js is kept in
+  `tools/summary_page/`.
 - `tools/forecast_branch_energy.py`: each forecast branch's energy over its own
   length against the climate years, and the per-hour quantile that gives a stated
   energy.
