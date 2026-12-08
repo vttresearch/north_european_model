@@ -32,15 +32,23 @@ design:
   hour is made good before the next. Charging every later hour for one early
   deficit, or carrying one window's level into the next, both print hours that
   look like findings.
+- report.html is sent on as one file. A figure, a script or a style it links
+  instead of carrying shows on the machine that wrote it, where the files sit
+  beside it, and goes missing on every other.
+- a figure is data the page draws, and the page lets its reader pick areas. A
+  figure that does not say which of its rows, points or traces is which area
+  keeps showing the ones the reader put away.
 
 The reader-visible parts -- which figures exist, what the prose says -- are not
 tested here. They are checked by running the tool, which is what the tool is
 for.
 """
 
+import re
 import sys
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -693,60 +701,142 @@ class TestDemandCountsBothRoutesWithoutDoubleCounting:
 
 
 class TestTheCarrierMapColoursWhatIsModelled:
-    """Tinting only what was demanded drew a worse map than tinting what exists.
+    """Filling only what was demanded drew a worse map than filling what exists.
 
     Hydrogen has nodes in 22 bidding zones of the TYNDP scenarios and demand in
-    none, so the carrier those scenarios were built to study tinted nothing and
+    none, so the carrier those scenarios were built to study filled nothing and
     the map came out identical to Observed Trends, which has no hydrogen at all.
-    Which carriers have no sink is a fact about demand and is listed as one.
     """
+
+    RING = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0], [0.0, 0.0]]
+
+    def _ctx(self, areas, carriers=("elec", "H2")):
+        shapes = summary.ZoneShapes(by_zone={a: [[self.RING]] for a in list(areas) + ["PT00"]})
+        nothing = pd.DataFrame(columns=["area", "mean"])
+        return SimpleNamespace(
+            zones=True, shapes=shapes, countries=summary.ZoneShapes(), neighbours=True,
+            carriers={c: {"demand": nothing, "generation": pd.DataFrame()}
+                      for c, _, _ in summary.CARRIERS})
 
     def _presence(self, index=("FI00",), **states):
         return pd.DataFrame(states, index=list(index)).reindex(
             columns=[g for g, _, _ in summary.CARRIERS], fill_value=summary.PRESENCE_ABSENT)
 
-    def _modelled(self, presence, area):
-        return [c for c in summary.MAP_CARRIERS
-                if presence.loc[area, c] != summary.PRESENCE_ABSENT]
+    def _fills(self, chart):
+        return {t["meta"]["area"]: t["fillcolor"] for t in chart.views[0]["data"]
+                if "area" in t.get("meta", {})}
 
-    def test_a_node_with_no_demand_still_tints(self):
-        presence = self._presence(elec=[summary.PRESENCE_DEMAND], H2=[summary.PRESENCE_NODE])
-        assert self._modelled(presence, "FI00") == ["elec", "H2"]
-
-    def test_a_carrier_that_is_not_there_does_not_tint(self):
-        presence = self._presence(elec=[summary.PRESENCE_DEMAND])
-        assert self._modelled(presence, "FI00") == ["elec"]
-
-    def test_a_carrier_demanded_nowhere_is_named_beside_the_key(self):
-        """This was the map's title, where a caveat wore the clothes of a finding."""
+    def test_a_node_with_no_demand_still_fills(self):
         presence = self._presence(index=("FI00", "SE01"),
                                   elec=[summary.PRESENCE_DEMAND] * 2,
-                                  H2=[summary.PRESENCE_NODE] * 2)
-        assert summary._carriers_without_demand(presence) == ["hydrogen"]
+                                  H2=[summary.PRESENCE_NODE, summary.PRESENCE_ABSENT])
+        fills = self._fills(summary.chart_coverage_map(self._ctx(presence.index), presence))
+        assert fills["FI00"] != fills["SE01"]
 
-    def test_a_carrier_demanded_somewhere_is_not_named(self):
-        presence = self._presence(index=("FI00", "SE01"),
-                                  elec=[summary.PRESENCE_DEMAND] * 2,
-                                  H2=[summary.PRESENCE_DEMAND, summary.PRESENCE_NODE])
-        assert summary._carriers_without_demand(presence) == []
+    def test_every_area_is_a_trace_a_click_can_pick(self):
+        presence = self._presence(index=("FI00", "SE01"), elec=[summary.PRESENCE_DEMAND] * 2)
+        chart = summary.chart_coverage_map(self._ctx(presence.index), presence)
+        assert set(self._fills(chart)) == {"FI00", "SE01"}
+        assert chart.views[0]["map"]
 
-    def test_steam_is_in_the_report_and_off_the_map(self):
-        assert "steam" in [g for g, _, _ in summary.CARRIERS]
-        assert "steam" not in summary.MAP_CARRIERS
+    def test_an_outline_is_carried_once_and_named_by_its_traces(self):
+        presence = self._presence(index=("FI00", "SE01"), elec=[summary.PRESENCE_DEMAND] * 2)
+        view = summary.chart_coverage_map(self._ctx(presence.index), presence).views[0]
+        named = {t["x"][len("@geo:x:"):] for t in view["data"]
+                 if isinstance(t.get("x"), str)}
+        assert {"area:FI00", "area:SE01"} <= named <= set(view["geo"])
 
-    def test_the_palette_covers_every_combination_the_map_can_draw(self):
-        """_blend_for falls back to a grey, which would hide a missing entry."""
-        from itertools import combinations
-        for size in range(1, len(summary.MAP_CARRIERS) + 1):
-            for combination in combinations(summary.MAP_CARRIERS, size):
-                assert frozenset(combination) in summary.CARRIER_BLEND
+    def test_more_sets_of_carriers_than_a_fill_can_tell_apart_are_shaded_by_their_count(self):
+        """Three fills read as three things; a fourth is a count, on one ramp."""
+        index = ("FI00", "SE01", "DE00", "PL00")
+        on, off = summary.PRESENCE_DEMAND, summary.PRESENCE_ABSENT
+        presence = self._presence(index=index, elec=[on] * 4, dheat=[on, on, off, off],
+                                  H2=[on, off, on, off])
+        fills = self._fills(summary.chart_coverage_map(self._ctx(index), presence))
+        assert all(f.startswith("@seq:") for f in fills.values())
+        assert fills["SE01"] == fills["DE00"] != fills["FI00"]
 
-    def test_the_four_fills_that_are_drawn_are_four_different_colours(self):
-        """Every area has electricity, so these four are the map's whole palette."""
-        drawn = [("elec",), ("elec", "dheat"), ("elec", "H2"), ("elec", "dheat", "H2")]
-        fills = [summary._blend_for(c) for c in drawn]
-        assert len(set(fills)) == len(drawn)
-        assert summary.CARRIER_BLEND_UNKNOWN not in fills
+
+class TestAFigureListsItsAreasSoTheReaderCanPickThem:
+    """The page drops the areas its reader did not pick, and needs to be told where they are."""
+
+    def test_rows_are_named_as_the_page_names_areas(self):
+        table = pd.DataFrame({"hydro": [2.0, 1.0]}, index=["NO", "FI"])
+        view = summary._rows_view("GW", table, ["hydro"], "GW", zones=False)
+        names = [summary.display_name(a, False) for a in table.index]
+        assert view["rows"]["axis"] == "y"
+        assert view["layout"]["yaxis"]["categoryarray"] == names
+        assert view["data"][0]["y"] == names
+
+    def test_capacity_is_shown_in_gw_and_as_shares(self):
+        data = {"generation": pd.DataFrame({"hydro": [3.0, 1.0], "solar": [1.0, 1.0]},
+                                           index=["NO00", "FI00"]),
+                "title": "Electricity", "slug": "elec", "peak": pd.Series(dtype="float64")}
+        chart = summary.chart_capacity(data, zones=True)
+        assert [v["label"] for v in chart.views] == ["GW", "Share"]
+        share = {t["name"]: t["x"] for t in chart.views[1]["data"]}
+        assert share["hydro"] == [75.0, 50.0]
+
+    def test_a_series_with_no_colour_of_its_own_is_other(self):
+        assert summary._tok("hydro") == "@c:hydro"
+        assert summary._tok("something new") == "@c:other"
+
+    def test_a_guide_that_leaves_through_a_corner_already_named_stays_unnamed(self):
+        lines, notes = summary._guides([(1.0, "a"), (1.02, "b")], 1.0, 100.0, 1.0, 100.0)
+        assert len(lines) == 2 and [n["text"] for n in notes] == ["a"]
+
+    def test_storage_is_a_point_only_where_power_and_energy_are_both_stated(self):
+        workbook = make_workbook(p_gnu_io=pd.DataFrame({
+            "grid": ["battery", "battery"], "node": ["FI00_battery", "SE01_battery"],
+            "unit": ["u1", "u2"], "input_output": ["input", "input"],
+            "capacity": [100.0, 50.0]}))
+        inventory = SimpleNamespace(by_node=pd.DataFrame({
+            "grid": ["battery"], "node": ["FI00_battery"], "usable_mean_MWh": [400.0]}))
+        points = summary.storage_points(workbook, inventory, ["battery"], zones=True)
+        assert points["area"].tolist() == ["FI00"]
+        assert points["GW"].tolist() == [0.1] and points["GWh"].tolist() == [0.4]
+
+    def test_the_climate_years_are_named_with_a_run_as_a_range(self):
+        assert summary.years_text([1983, 1982]) == "2 climate years (1982-1983)"
+        assert summary.years_text([1982, 1995, 1996, 1997, 2012]) == (
+            "5 climate years (1982, 1995-1997 and 2012)")
+
+    def test_areas_come_in_the_order_of_the_names_the_reader_sees(self):
+        areas = ["SE01", "AT00", "FI00"]
+        names = [summary.display_name(a, True) for a in summary.by_name(areas, True)]
+        assert names == sorted(names, key=str.casefold)
+
+    def _hydro(self):
+        return pd.DataFrame({
+            "area": ["NO", "NO", "FI"], "grid": ["reservoir", "psOpen", "reservoir"],
+            "storage_MWh": [5e6, 1e5, 2e6], "turbine_MW": [1000.0, 500.0, 300.0],
+            "pump_MW": [0.0, 200.0, 0.0], "inflow_MWh_yr": [1e6, 1e5, 5e5],
+            "nameplate_MWh": [9e6, 2e5, 4e6], "usable_envelope_MWh": [7e6, 15e4, 3e6],
+            "usable_mean_MWh": [5e6, 1e5, 2e6]})
+
+    def test_only_hydro_that_pumps_joins_the_storage_bars(self):
+        """Reservoirs would leave nothing else to see in a bar; they stay in the scatter."""
+        ctx = SimpleNamespace(
+            zones=False, workbook=make_workbook(), hydro_table=self._hydro(),
+            inventory=SimpleNamespace(by_node=pd.DataFrame(), ratio_facts={}),
+            carriers={"elec": {"storage_grids": [], "storage": pd.DataFrame(),
+                               "slug": "elec", "title": "Electricity"}})
+        chart = summary.chart_storage(ctx, "elec")
+        named = {v["label"]: [t["name"] for t in v["data"] if t.get("showlegend", True)
+                              and t.get("mode") != "lines"] for v in chart.views}
+        assert named["Power against energy"] == [summary.PUMPED_INFLOW,
+                                                 "reservoir and run-of-river hydro"]
+        assert named["Power, GW"] == named["Energy, GWh"] == [summary.PUMPED_INFLOW]
+        energy = chart.views[2]["data"][0]
+        assert energy["y"] == [summary.display_name("NO", False)] and energy["x"] == [100.0]
+
+    def test_hydro_storage_is_sized_by_type_by_area_and_by_both(self):
+        chart = summary.chart_hydro_volume(self._hydro(), zones=False)
+        assert [v["label"] for v in chart.views] == ["By type", "By country",
+                                                     "By country and type"]
+        both = chart.views[2]["rows"]
+        assert sorted(set(both["of"].values())) == ["FI", "NO"] and len(both["of"]) == 3
+        assert "rows" not in chart.views[0]
 
 
 class TestACountryIsItsMostDevelopedZone:
@@ -1669,3 +1759,53 @@ class TestAClimateWindowIsReadAsWholeYears:
         assert "Shorter than a year" in summary._window_text({}, short)
         assert summary.window_caveat(long) is not None
         assert summary.window_caveat(summary.Timeseries(years=[1990], window_hours=8760)) is None
+
+
+def test_the_page_carries_everything_it_shows():
+    """report.html is sent on as one file: nothing it shows may be a file beside it."""
+    def report(level):
+        out = summary.Report()
+        out.title("Input data summary: test")
+        out.lede("One build.")
+        out.heading("elec", "Electricity")
+        out.strip([("Generation", "1 GW")])
+        out.findings([summary.Finding("A finding", "Its text.", "warn", "check", "elec",
+                                      "Electricity")])
+        table = pd.DataFrame({"hydro": [1.0, 2.0]}, index=["DE00", "FI00"])
+        assert out.chart(summary.Chart(
+            "elec-capacity", "A figure",
+            [summary._rows_view("GW", table, ["hydro"], "GW", zones=level == "zones")],
+            note="A note.", caveat="A caveat."))
+        with out.fold("Numbers: by zone"):
+            out.table(["zone", "GW"], [["DE00 (Germany)", "1.0"], ["FI00 (Finland)", "2.0"],
+                                       ["total", "3.0"]])
+        return out
+
+    pages = {level: report(level).html() for level in summary.LEVELS}
+    levels = summary.page_levels(make_workbook(nodes=["DE00_elec", "FI00_elec"]))
+    page = summary.html_page(pages, levels, "zones", "input-test")
+
+    assert re.findall(r'\ssrc="(?!data:)', page) == []
+    assert re.findall(r'\shref="(?!#)', page) == []
+    assert "<link" not in page
+    # Both levels, each with its figures as data, and the library that draws them.
+    assert 'id="charts-zones"' in page and 'id="charts-countries"' in page
+    assert '<template data-level="countries">' in page
+    assert 'data-chart="elec-capacity"' in page and "@c:hydro" in page
+    assert "Plotly" in page
+
+
+def test_a_figure_in_the_text_report_is_its_title_and_its_table():
+    report = summary.Report()
+    table = pd.DataFrame({"hydro": [1.0]}, index=["FI00"])
+    report.chart(summary.Chart("a", "Capacity by zone",
+                               [summary._rows_view("GW", table, ["hydro"], "GW", zones=True)]))
+    with report.fold("Numbers: by zone"):
+        report.table(["zone", "GW"], [["FI00 (Finland)", "1.0"]])
+    text = report.text()
+    assert "Capacity by zone" in text and "| FI00 (Finland) | 1.0 |" in text
+
+
+def test_a_figure_with_nothing_to_draw_is_not_one():
+    assert not summary.Report().chart(None)
+    assert not summary.Report().chart(summary.Chart("a", "Empty", [{"label": "GW", "data": []}]))

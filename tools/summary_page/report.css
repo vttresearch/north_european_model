@@ -1,0 +1,106 @@
+/* report.css - what report.html needs beyond docs/assets/docs.css, whose looks it shares:
+   tables of numbers that align and sort, figures drawn by Plotly with their controls, and a
+   chapter's findings. tools/input_data_summary.py copies both files into every
+   report.html, so the page needs nothing beside it. */
+
+figure.fig figcaption small { display: block; margin-top: 4px; }
+
+/* Tables of numbers: numbers right-aligned, the total row kept apart, a value to look at
+   marked. A long table scrolls inside its own box under a header that stays. */
+table.data td { min-width: 0; }
+table.data th, table.data td { padding-right: 16px; }
+table.data th:last-child, table.data td:last-child { padding-right: 0; }
+table.data th { white-space: normal; vertical-align: bottom; min-width: 5ch; }
+table.data th.n, table.data td.n { text-align: right; }
+table.data td:first-child { white-space: nowrap; }
+table.data tr.total td { font-weight: 600; border-top: 1px solid var(--line2); }
+table.data td.bad { color: var(--bad); font-weight: 600; }
+.tw.tall { max-height: 30rem; overflow: auto; border-bottom: 1px solid var(--line); }
+.tw.tall thead th { position: sticky; top: 0; z-index: 1; background: var(--plane); }
+details.fold .tw.tall thead th { background: var(--surface); }
+table.sortable th { cursor: pointer; user-select: none; }
+table.sortable th:hover, table.sortable th:focus { color: var(--ink); }
+table.sortable th[aria-sort="descending"]::after { content: " \25BE"; }
+table.sortable th[aria-sort="ascending"]::after { content: " \25B4"; }
+tr[hidden] { display: none; }
+
+/* A chapter's findings: rule cards whose top edge says whether to look. */
+.findings > li.warn { border-top-color: var(--warn); }
+.findings > li.ok { border-top-color: var(--ok); }
+.findings > li.info { border-top-color: var(--line2); }
+.findings .by a { margin-left: 2px; }
+
+p.formula code { font-size: .92em; }
+
+/* A strip whose cells leave its last row short: the last cell takes the rest of the row. */
+dl.strip > div:last-child:nth-child(3n+1) { grid-column: span 3; }
+dl.strip > div:last-child:nth-child(3n+2) { grid-column: span 2; }
+@container main (max-width: 760px) {
+  dl.strip > div:last-child:nth-child(n) { grid-column: auto; }
+  dl.strip > div:last-child:nth-child(odd) { grid-column: span 2; }
+}
+@container main (max-width: 520px) { dl.strip > div:last-child:nth-child(n) { grid-column: auto; } }
+
+/* ---------- figures drawn by Plotly ---------- */
+/* The figure's box takes the plot edge to edge; the plot states its own height, so the page
+   does not jump when a figure further up is drawn. */
+figure.chart { margin: 18px 0 8px; }
+figure.chart .chart-head { display: flex; align-items: baseline; gap: 12px; margin: 0 2px 6px; }
+figure.chart .chart-head h4 { margin: 0; font-size: 14.5px; font-weight: 650; color: var(--ink); }
+figure.chart .views { margin-left: auto; white-space: nowrap; }
+figure.chart .views.order:not(:empty) + .views { margin-left: 0; }
+figure.chart .fig-box { padding: 4px 6px 6px; overflow: hidden; }
+figure.chart .plot { width: 100%; min-height: 120px; }
+figure.chart figcaption { max-width: 100ch; }
+figure.chart + details.fold { margin-top: 6px; }
+html:not(.js) figure.chart .fig-box { display: none; }
+/* Plotly sizes its own drawings; the docs' rule for a figure's one svg is not for them. */
+figure.chart .fig-box svg { display: revert; width: revert; height: revert; min-width: 0; max-width: none; }
+.views:empty { display: none; }
+
+/* A switch between a few choices: a figure's views, the level of the report. */
+.views, .seg { display: inline-flex; border: 1px solid var(--line2); border-radius: 8px; overflow: hidden; }
+.views button, .seg button { border: 0; border-left: 1px solid var(--line2); border-radius: 0; margin: 0;
+  background: var(--raised); color: var(--ink2); font: inherit; font-size: 12.5px; padding: 3px 10px; cursor: pointer; }
+.views button:first-child, .seg button:first-child { border-left: 0; }
+.views button[aria-pressed="true"], .seg button[aria-pressed="true"] { background: var(--ink); color: var(--plane); }
+.views button:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.bar .seg button { border-radius: 0; border-top: 0; border-right: 0; border-bottom: 0; padding: 4px 11px; }
+.bar .seg button:first-child { border-left: 0; }
+
+/* The areas picked: a button in the bar and the panel it opens. */
+.bar #areas.on { border-color: var(--accent); color: var(--accent); }
+#areas-panel { position: fixed; top: 58px; right: 20px; z-index: 30; width: min(560px, calc(100vw - 40px));
+  max-height: calc(100vh - 80px); overflow: auto; padding: 12px 14px 14px; background: var(--raised);
+  border: 1px solid var(--line2); border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
+#areas-panel .ap-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 10px;
+  font-size: 12.5px; color: var(--muted); }
+#areas-panel .ap-head span { flex: 1; }
+#areas-panel .ap-head button { font: inherit; font-size: 12.5px; padding: 3px 10px; border: 1px solid var(--line2);
+  border-radius: 7px; background: var(--surface); color: var(--ink2); cursor: pointer; white-space: nowrap; }
+#areas-panel .ap-head button:disabled { opacity: .45; cursor: default; }
+#areas-panel .ap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 2px 10px; }
+#areas-panel label { display: flex; gap: 7px; align-items: center; font-size: 13px; color: var(--ink2);
+  padding: 2px 4px; border-radius: 5px; cursor: pointer; }
+#areas-panel label:hover { background: var(--plane); }
+
+/* Several shares, each of its own whole: a name, a bar and the figures. */
+dl.meters { margin: 14px 0; display: grid; grid-template-columns: minmax(0, 22rem) minmax(120px, 1fr) auto; gap: 7px 14px;
+  align-items: center; max-width: 60rem; }
+dl.meters > div { display: contents; }
+dl.meters dt { color: var(--ink2); font-size: 14px; }
+dl.meters dt small { display: block; color: var(--muted); font-size: 12px; }
+dl.meters dd { margin: 0; font-size: 13.5px; color: var(--ink2); font-variant-numeric: tabular-nums; white-space: nowrap; max-width: none; }
+dl.meters dd.track { height: 8px; border-radius: 4px; background: var(--accent-soft); overflow: hidden; }
+dl.meters dd.track i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+@container main (max-width: 620px) { dl.meters { grid-template-columns: minmax(0, 1fr) auto; } dl.meters dd.track { grid-column: 1 / -1; } }
+@media print { #areas-panel, .views, .seg { display: none !important; } }
+
+/* The bar on a narrow screen: the folder's name gives way to the controls. */
+.bar .brand { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.bar .seg, .bar button { flex: none; }
+@media (max-width: 900px) { .bar .brand small { display: none; } }
+@media (max-width: 620px) {
+  .bar .seg button, .bar button { padding: 4px 7px; font-size: 12px; }
+  figure.chart .chart-head { flex-wrap: wrap; }
+}

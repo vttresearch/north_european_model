@@ -21,7 +21,7 @@ Examples:
 
 The built folder is resolved against the working directory, the way
 build_input_data.py resolves its input folder. Exit code is the tool's: 0 when
-report.md was written -- including when the timeseries sections were skipped for
+the report was written -- including when the timeseries sections were skipped for
 want of a GAMS install or a GDX file -- 1 when inputData.xlsx is there but
 unreadable, and 2 when the folder or the workbook is missing.
 """

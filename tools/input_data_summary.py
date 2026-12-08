@@ -5,10 +5,22 @@ Reads <built_folder>/inputData.xlsx and the per-climate-year ts_influx_*, ts_cf_
 and ts_node_hydro_storage_limits_* GDX files in its timeseries/ subfolder, plus
 what the build recorded about itself: cache/config_structural.json,
 cache/general_flags.json and summary.log.
-Writes one self-contained report.md, with its figures, into a subfolder of the
-built folder -- so a colleague can be handed a folder and read it. Each run
-rewrites report.md and the figures it draws; any other file in that subfolder
-is left as it is.
+Writes the report twice into a subfolder of the built folder, from one text:
+report.html, one file that carries its figures, their data, its styles and its
+scripts inside it, so it can be sent on and opened in any browser with nothing
+installed, and report.md, the same numbers as text and tables, with
+fig_abstract.svg beside it. Each run rewrites those three; any other file in
+that subfolder is left as it is.
+
+report.html is the report to read. Its figures are drawn in the page from data
+the tool writes: each has a box of numbers under the pointer, a legend that
+hides a series on a click and shows it alone on a double click, and export and
+zoom controls in its corner, and several show the same numbers more than one
+way. The page carries both levels, countries and bidding zones: its reader
+switches between them and picks the areas to show, in the bar or by a click on
+a map. A figure's numbers are a table folded under it. The styles and scripts
+are tools/summary_page/, with plotly.js (MIT licence) kept there as
+plotly-cartesian.min.js, and the looks are docs/assets/docs.css.
 
 Usage:
     python tools/input_data_summary.py <built_folder> [--zones]
@@ -20,11 +32,12 @@ Examples:
 
 What it shows
 -------------
-Countries by default, the bidding zones with --zones. First the build settings
+report.md is by country by default and by bidding zone with --zones, which is
+also the level report.html opens on. First the build settings
 -- which config and variants built the folder, its climate windows and forecast
 branches, and the features this report does not handle yet. Then how far each
 carrier reaches, counted at both levels whatever the report is written at, as a
-map of what each bidding zone models and a list of where each carrier is missing
+map of what each area models and a list of where each carrier is missing
 or has nothing demanding it.
 
 Then one chapter per carrier, each for a mean climate year. Electricity has
@@ -64,18 +77,18 @@ bounds, the seasonal envelope is the widest swing a year permits, and nameplate
 is the ceiling alone. In the shipped scenarios the ceiling is about twice the
 usable volume, and reporting it alone was wrong by that much.
 
-The two maps need both ``tools/maps/zone_shapes.geojson`` and
-``country_shapes.geojson``, which ``tools/prepare_zone_geometry.py`` writes: the
-zones are filled and the country borders drawn over them. Without them the rest
-of the report is unaffected and the map panels say
-what they wanted -- the same documented degradation as a missing GAMS install.
-Nothing here imports a geometry library: the asset is read with ``json`` and
-drawn with matplotlib patches.
+The maps need ``tools/maps/zone_shapes.geojson`` and
+``country_shapes.geojson``, which ``tools/prepare_zone_geometry.py`` writes: a
+map is drawn at the level being read, and a zone map has the country borders
+over it. Without them the rest of the report is unaffected and the page says
+there is no map -- the same documented degradation as a missing GAMS install.
+Nothing here imports a geometry library or a plotting library: the asset is
+read with ``json``, projected here, and drawn by the page as filled outlines.
 
 A carrier with no data still gets its chapter, saying so in one line: a chapter
 that disappears cannot tell anyone it is empty. It gets no figure, which would
-only repeat the line, and a carrier with one technology gets no capacity-mix
-figure, which would draw every bar at 100%. A carrier other than electricity
+only repeat the line, and a carrier with one technology gets no share view of
+its capacity, which would draw every bar at 100%. A carrier other than electricity
 with no corridors or no storage says so in its opening paragraph instead of
 carrying an empty subsection.
 
@@ -119,11 +132,11 @@ and no grouping of them. Units are grouped by which grids they touch, and the
 report counts how many fell outside the groups -- watch that count, not this
 paragraph, for a unittype the grouping has not met yet.
 
-This is the only plotting code in the repository, and the only tool with tests
+This is the only tool that draws figures, and the only one with tests
 of its own -- ``tests/unit/test_input_data_summary.py`` pins the arithmetic
 conventions whose failures a reader of the report could not see.
 
-Exit code is 0 when report.md was written -- including when the timeseries
+Exit code is 0 when the report was written -- including when the timeseries
 sections were skipped for want of a GAMS install or a GDX file, which is
 documented degradation rather than failure -- 1 when inputData.xlsx is there but
 unreadable, and 2 when the folder or the workbook is missing, so it can gate a
@@ -131,27 +144,21 @@ loop.
 """
 
 import argparse
+import html
 import json
 import math
 import re
 import sys
+import warnings
+import zlib
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
 
-import matplotlib
-matplotlib.use("Agg")          # no display on a build machine
-import matplotlib.lines as mlines
-import matplotlib.patheffects as pe
-import matplotlib.patches as mpatches
-import matplotlib.pyplot as plt
-import matplotlib.ticker
-from matplotlib.collections import LineCollection, PatchCollection
-from matplotlib.patches import PathPatch, Rectangle
-from matplotlib.path import Path as MplPath
 
 #: tools/ is not on sys.path as the repo root, and this tool imports src/.
 #: profile_build.py does the same thing for the same reason.
@@ -235,12 +242,6 @@ CARRIERS = [
 CARRIER_GRIDS = frozenset(grid for grid, _, _ in CARRIERS)
 CARRIER_TITLES = {grid: title for grid, title, _ in CARRIERS}
 
-#: The carriers the map tints, which is not all of them. Three carriers make
-#: seven combinations and a fill colour can carry that; a fourth makes fifteen
-#: and it cannot. Steam is the one left off -- it is site-local, it has no
-#: weather variation, and its story is a table rather than a colour.
-MAP_CARRIERS = ("elec", "dheat", "H2")
-
 #: Which ts_influx family carries each carrier's demand. A carrier missing here
 #: has no hourly demand in the build.
 DEMAND_FAMILY = {"elec": "ts_influx_elec", "dheat": "ts_influx_dheat"}
@@ -254,34 +255,80 @@ VRE_FAMILIES = {
     "CSP": ("ts_cf_CSP", "solar thermal"),
 }
 
-#: Explicit per-label colours, not a colormap: a colormap reassigns every colour
-#: when one group is absent, so the same technology would change colour between
-#: two scenarios. Ordered light-to-dark within a family so a stacked bar stays
-#: readable in greyscale, with hatches as the second channel.
-TECH_STYLE = {
-    "wind onshore":   ("#4878a8", ""),
-    "wind offshore":  ("#2a4d6e", "//"),
-    "solar":          ("#e8b84b", ""),
-    "solar thermal":  ("#d98a2b", ".."),
-    "hydro":          ("#5fa8d3", "\\\\"),
-    "nuclear":        ("#8e6fb0", ""),
-    "gas":            ("#d98050", ""),
-    "coal & lignite": ("#5a5a5a", "xx"),
-    "oil":            ("#8c6d4f", ".."),
-    "bio & waste":    ("#6aa84f", "//"),
-    "other thermal":  ("#a3927f", "++"),
-    "hydrogen":       ("#c45b8c", "\\\\"),
-    "battery":        ("#b0b0b0", ""),
-    "pumped storage": ("#7fb3a8", "xx"),
-    "heat storage":   ("#c8a882", ""),
-    "hydrogen storage": ("#e3bdd3", "xx"),
-    "electric heat":  ("#9ec5e8", ".."),
-    "electrolyser":   ("#d8a0c0", ".."),
-    "demand response": ("#cfcfcf", "++"),
-    "import":         ("#b9a7d0", "//"),
-    "other":          ("#e0e0e0", ""),
-}
 OTHER_LABEL = "other"
+
+#: The colour of every series a figure can draw: ``(light theme, dark theme,
+#: pattern)``. Explicit per label, not a cycle: a technology keeps its colour
+#: when another is absent, and from one scenario to the next. Eight hues carry
+#: the families -- water, wind, sun, atom, gas, biomass, hydrogen, oil -- and a
+#: second member of a family takes a darker step of the hue with a pattern, so
+#: it is told apart without colour as well. Coal and the two "other" classes
+#: are neutrals, far from every hue in lightness.
+SERIES = {
+    "nuclear":          ("#6a4ce2", "#9887ef", ""),
+    "gas":              ("#f47230", "#e76624", ""),
+    "coal & lignite":   ("#2e2b25", "#dcd7cf", ""),
+    "hydro":            ("#257de0", "#338ced", ""),
+    "bio & waste":      ("#008a17", "#0aac23", ""),
+    "oil":              ("#8c2d2c", "#a15651", ""),
+    "other thermal":    ("#d2cdc5", "#4a4842", ""),
+    "hydrogen":         ("#ee7fac", "#e24d8b", ""),
+    "solar":            ("#f2a600", "#d28e05", ""),
+    "solar thermal":    ("#a96100", "#955400", "/"),
+    "wind onshore":     ("#00b894", "#00a888", ""),
+    "wind offshore":    ("#007a5a", "#007457", "/"),
+    "electric heat":    ("#77b5ff", "#70b3ff", ""),
+    "electrolyser":     ("#a12e65", "#b11662", "/"),
+    "import":           ("#c9c4bb", "#cfcac2", "/"),
+    "other":            ("#e6e3dc", "#3a3935", ""),
+    "battery":          ("#00b894", "#00a888", ""),
+    "pumped storage":   ("#257de0", "#338ced", ""),
+    "heat storage":     ("#f47230", "#e76624", ""),
+    "hydrogen storage": ("#ee7fac", "#e24d8b", ""),
+    "demand response":  ("#6a4ce2", "#9887ef", ""),
+    # Hydro by type, for the hydro chapter's own figures.
+    "reservoir":        ("#257de0", "#338ced", ""),
+    "ror":              ("#00b894", "#00a888", ""),
+    "psOpen":           ("#f47230", "#e76624", ""),
+    "psClosed":         ("#a7a399", "#8a877f", ""),
+}
+
+#: The order of a stack of technologies. Not cosmetic: neighbours in a stack
+#: are the pairs a colour-blind reader has to tell apart, and this is an order
+#: in which every neighbouring pair passes, in both themes, for the sets of
+#: technologies the scenarios build.
+STACK_ORDER = ("nuclear", "gas", "coal & lignite", "hydro", "bio & waste", "oil", "other thermal",
+               "hydrogen", "solar", "solar thermal", "wind onshore", "wind offshore",
+               "electric heat", "electrolyser", "import", "other")
+
+#: Colours for series that are roles rather than technologies -- firm, storage,
+#: imports; this year's demand, wind and inflow -- taken in this order, never
+#: cycled: ``(light, dark)``. The first three stay apart in any arrangement.
+SLOTS = (("#257de0", "#338ced"), ("#f47230", "#e76624"), ("#00b894", "#00a888"),
+         ("#f2a600", "#d28e05"), ("#ee7fac", "#e24d8b"), ("#008a17", "#0aac23"),
+         ("#6a4ce2", "#9887ef"), ("#ec4647", "#eb6263"))
+
+#: How much, in one hue: light to dark on the light theme, and turned round on
+#: the dark one, so "little" always fades into the surface.
+SEQUENTIAL = {
+    "light": ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"],
+    "dark": ["#0e3d7e", "#1757ac", "#2370cd", "#338ced", "#6aabf1", "#9dc8f7", "#cce3fd"],
+}
+
+#: Which side of a mean: blue below, red above, a neutral grey at the mean.
+DIVERGING = {
+    "light": ["#00429f", "#2c6ebb", "#6798d5", "#a1c2ec", "#efefef",
+              "#e9aea9", "#cf7a74", "#b04642", "#8d000f"],
+    "dark": ["#77c1ff", "#639ce4", "#5079ae", "#3e5879", "#383838",
+             "#764945", "#a8605b", "#dc7973", "#ff948c"],
+}
+
+#: Plotly, as the one file of it the page carries: bars, lines, markers, boxes
+#: and heatmaps, and no map engine -- the maps are drawn as filled outlines.
+PLOTLY_BUNDLE = "plotly-cartesian.min.js"
+
+#: The levels a page can show, and what it calls each and its areas.
+LEVELS = {"countries": ("Countries", "countries"), "zones": ("Bidding zones", "bidding zones")}
 
 #: Weather-driven output, and capacity that moves energy in time rather than
 #: adding any. Both are subtracted from the headline to leave firm capacity.
@@ -342,15 +389,6 @@ GROUP_GLOSS = {
                       "hold energy the weather puts there",
 }
 
-#: Sharp at the width a markdown viewer renders an embedded PNG, without the
-#: multi-megabyte files 300 dpi would produce for a 16:9 figure.
-FIG_DPI = 150
-FIG_WIDTH_IN = 9.0
-
-#: Europe is taller than it is wide once projected, so the maps are the one
-#: figure that is not sized from its row count.
-MAP_HEIGHT_IN = 9.5
-
 #: Written by tools/prepare_zone_geometry.py, one per level. Absent is not an
 #: error: the maps say what they wanted and the rest of the report is
 #: unaffected. Both are cut from the same land, so flipping between the two
@@ -359,15 +397,6 @@ MAP_HEIGHT_IN = 9.5
 ZONE_ASSET = Path(__file__).resolve().parent / "maps" / "zone_shapes.geojson"
 COUNTRY_ASSET = Path(__file__).resolve().parent / "maps" / "country_shapes.geojson"
 
-NEIGHBOUR_FILL = "#efefef"
-NEIGHBOUR_EDGE = "#d8d8d8"
-
-#: Country borders over the zone fills. Heavy enough to read as the senior
-#: boundary against the hairline white seams between zones, dark enough to show
-#: on both the grey ring and the carrier fills.
-COUNTRY_EDGE = "#4a4a57"
-COUNTRY_EDGE_WIDTH = 1.1
-
 #: What a carrier is doing in an area. Kept as words rather than booleans
 #: because "a node exists but nothing demands it" is a third thing, and it is
 #: the one worth seeing.
@@ -375,55 +404,6 @@ PRESENCE_ABSENT = "absent"
 PRESENCE_NODE = "node"
 PRESENCE_DEMAND = "demand"
 PRESENCE_UNKNOWN = "unknown"
-
-PRESENCE_LABEL = {
-    PRESENCE_DEMAND: "modelled, has demand",
-    PRESENCE_NODE: "modelled, nothing demands it",
-    PRESENCE_UNKNOWN: "modelled, demand not read",
-    PRESENCE_ABSENT: "not modelled here",
-}
-
-#: One fill per carrier combination. See _blend_for for why this is a table and
-#: not arithmetic.
-#:
-#: Every area in every shipped scenario has electricity, so the four fills that
-#: are actually drawn are the four that contain it. Those four carry the design:
-#: district heat turns the blue green, hydrogen turns it violet, and both
-#: together go to an indigo dark enough that no reader mistakes it for the light
-#: blue of electricity alone. The earlier pair for the hydrogen combinations sat
-#: too close to that light blue to be told apart across a map this size.
-#:
-#: The three combinations without electricity cannot occur here and are kept
-#: anyway: a lookup that returns grey for an unlisted set would be a silent
-#: answer, and this one costs nothing.
-CARRIER_BLEND = {
-    frozenset({"elec"}): "#a8cbe8",
-    frozenset({"dheat"}): "#e8b48f",
-    frozenset({"H2"}): "#dda8c8",
-    frozenset({"elec", "dheat"}): "#7fb3a8",
-    frozenset({"elec", "H2"}): "#c49bd4",
-    frozenset({"dheat", "H2"}): "#cf9099",
-    frozenset({"elec", "dheat", "H2"}): "#6b6fa8",
-}
-CARRIER_BLEND_UNKNOWN = "#e4e4e8"
-
-#: Corridor line widths, in points, for the thinnest and thickest drawn. Width
-#: is linear in capacity between them: a square root would flatter the small
-#: corridors, and the legend would then be measuring something else.
-CORRIDOR_WIDTH_MIN = 0.6
-CORRIDOR_WIDTH_MAX = 6.0
-CORRIDOR_COLOUR = "#2a4d6e"
-CORRIDOR_INTERNAL_COLOUR = "#c46a4f"
-
-#: matplotlib renamed boxplot's ``vert=False`` to ``orientation='horizontal'`` in
-#: 3.11 and warns on the old spelling, but the new one does not exist before it.
-#: Decided once here rather than at the call site, which would read as if the
-#: figure were the complicated part.
-_HORIZONTAL_BOXPLOT = (
-    {"orientation": "horizontal"}
-    if tuple(int(p) for p in matplotlib.__version__.split(".")[:2]) >= (3, 11)
-    else {"vert": False}
-)
 
 #: Below this mean annual inflow a country's hydro percentage swings say more
 #: about a small denominator than about the system, so the variability figure
@@ -474,7 +454,12 @@ def plural(count: int, word: str) -> str:
     """'1 country', '16 countries' -- a count with its noun in the right number."""
     if int(count) == 1:
         return f"{count} {word}"
-    return f"{count} {_PLURALS.get(word, word + 's')}"
+    return f"{count} {plurals(word)}"
+
+
+def plurals(word: str) -> str:
+    """'zones', 'countries'."""
+    return _PLURALS.get(word, word + "s")
 
 
 def and_join(items: Sequence[str]) -> str:
@@ -998,7 +983,7 @@ def capacity_by_area(classification: Classification, carrier: str, zones: bool) 
         work.groupby(["area", "label"], observed=True)["capacity"].sum().unstack(fill_value=0.0)
         * MW_TO_GW
     )
-    ordered = [l for l in TECH_STYLE if l in table.columns]
+    ordered = [l for l in SERIES if l in table.columns]
     extra = [c for c in table.columns if c not in ordered]
     return table[ordered + extra]
 
@@ -1351,7 +1336,7 @@ def storage_power_by_area(
         work.groupby(["area", "label"], observed=True)["power_MW"].sum().unstack(fill_value=0.0)
         * MW_TO_GW
     )
-    ordered = [l for l in TECH_STYLE if l in table.columns]
+    ordered = [l for l in SERIES if l in table.columns]
     return table[ordered + [c for c in table.columns if c not in ordered]]
 
 
@@ -1508,7 +1493,7 @@ def storage_by_area(workbook: Workbook, inventory: StorageInventory, grids: Sequ
     if not out.empty:
         table = (with_area(out).groupby(["area", "label"], observed=True)["power_MW"].sum()
                  .unstack(fill_value=0.0) * MW_TO_GW)
-        ordered = [l for l in TECH_STYLE if l in table.columns]
+        ordered = [l for l in SERIES if l in table.columns]
         table = table[ordered + [c for c in table.columns if c not in ordered]]
     charge = (with_area(into).groupby("area", observed=True)["power_MW"].sum() * MW_TO_GW
               if not into.empty else pd.Series(dtype="float64"))
@@ -1930,6 +1915,8 @@ def read_build_record(folder: Path) -> BuildRecord:
     for line in lines:
         text = line.strip()
         body = text.lstrip(_LOG_MARKS)
+        if body.startswith("---") and "Previous logs" in body:
+            break           # the builder appends earlier runs below the latest one
         if body.startswith("Run timestamp:") and record.built_at is None:
             record.built_at = body.split(":", 1)[1].strip()
         elif body.startswith(("Variant '", "Dormant variants")):
@@ -3204,6 +3191,135 @@ def hydro_checks(workbook: Workbook, timeseries: Timeseries, grids: set) -> Hydr
 # Figures
 # ============================================================================
 
+@dataclass
+class Chart:
+    """One interactive figure, as the data the page's Plotly draws it from.
+
+    ``views`` are the ways to show the same numbers -- GW or share, map or
+    matrix -- each a dict of ``label``, ``data`` (Plotly traces) and ``layout``.
+    Colours are tokens (``@c:hydro``, ``@ink``, ``@seq:0.4``) that the page
+    turns into its theme's colours. A view's ``rows`` names the axis that lists
+    the areas, so the page can drop the areas its reader did not pick; a
+    trace's ``meta`` does the same for one area, or for one area per point.
+    """
+    name: str
+    title: str
+    views: List[Dict]
+    note: str = ""
+    caveat: Optional[str] = None
+
+    @property
+    def height(self) -> int:
+        """The first view's height in px, before the page has drawn anything."""
+        view = self.views[0]
+        rows = view.get("rows") or {}
+        if rows.get("px"):
+            axis = view.get("layout", {}).get(f"{rows['axis']}axis", {})
+            return int(rows["pad"] + rows["px"] * max(len(axis.get("categoryarray", [])), 1))
+        return int(view.get("layout", {}).get("height", 420))
+
+
+def _tok(label: str) -> str:
+    """The colour token of a series label; a label with no colour of its own is 'other'."""
+    return f"@c:{label if label in SERIES else OTHER_LABEL}"
+
+
+def _fill(label: str) -> Dict:
+    """A bar's fill: its colour, its pattern where the hue is shared, and a hairline of
+    the surface colour that keeps touching segments apart."""
+    marker: Dict = {"color": _tok(label), "line": {"color": "@surface", "width": 1}}
+    pattern = SERIES.get(label, SERIES[OTHER_LABEL])[2]
+    if pattern:
+        marker["pattern"] = {"shape": pattern, "fillmode": "overlay", "fgcolor": "@surface",
+                             "fgopacity": 0.6, "size": 6, "solidity": 0.3}
+    return marker
+
+
+def _values(values, digits: int = 3) -> List:
+    """Numbers as the page carries them: rounded, and a gap where there is none."""
+    out = []
+    for value in np.asarray(values, dtype="float64").ravel().tolist():
+        out.append(round(value, digits) if math.isfinite(value) else None)
+    return out
+
+
+def _rows_view(label: str, table: pd.DataFrame, series: Sequence[str], unit: str,
+               zones: bool, *, digits: int = 1, tick: str = "", extra: Sequence[Dict] = (),
+               barmode: str = "stack", legend: bool = True) -> Dict:
+    """Horizontal bars, one row per area in ``table``'s order, one segment per series.
+
+    ``extra`` are traces drawn over the bars on the same axis -- a demand peak
+    beside the capacity that meets it -- with the area names as their ``y``.
+    """
+    names = [display_name(a, zones) for a in table.index]
+    data = []
+    for name in series:
+        if name not in table.columns:
+            continue
+        values = table[name].to_numpy(dtype="float64")
+        if not np.nansum(np.abs(values)) > 0:
+            continue
+        data.append({
+            "type": "bar", "orientation": "h", "name": name, "y": names,
+            "x": _values(values), "marker": _fill(name),
+            "hovertemplate": f"<b>%{{x:,.{digits}f}}{tick}</b> {name}<br>%{{y}}<extra></extra>",
+        })
+    data += list(extra)
+    return {
+        "label": label, "data": data,
+        "layout": {
+            "barmode": barmode, "barcornerradius": 3,
+            "xaxis": {"title": {"text": unit}, "ticksuffix": tick if tick == "%" else ""},
+            "yaxis": {"autorange": "reversed", "categoryorder": "array", "categoryarray": names},
+            "showlegend": legend and len(data) > 1,
+        },
+        "rows": {"axis": "y", "px": 22, "pad": 84},
+    }
+
+
+def _guides(ratios: Sequence[Tuple[float, str]], x_low: float, x_high: float, y_low: float,
+            y_high: float) -> Tuple[List[Dict], List[Dict]]:
+    """Lines of equal ``y / x`` across a log-log plot, each named where it leaves the plot.
+
+    Returns the traces and the layout's annotations. A line that would cross
+    less than a corner of the plot is left out.
+    """
+    traces, notes = [], []
+    for ratio, name in ratios:
+        left, right = max(x_low, y_low / ratio), min(x_high, y_high / ratio)
+        if right <= left * 1.5:
+            continue
+        traces.append({"type": "scatter", "mode": "lines", "x": [left, right],
+                       "y": [left * ratio, right * ratio],
+                       "line": {"color": "@line2", "width": 1, "dash": "dot"},
+                       "hoverinfo": "skip", "showlegend": False})
+        at_top = right * ratio >= y_high * 0.999
+        # Two lines that leave through the same corner would write over each other.
+        spans = math.log10(x_high / x_low), math.log10(y_high / y_low)
+        if any(abs(math.log10(right) - n["x"]) < 0.12 * spans[0]
+               and abs(math.log10(right * ratio) - n["y"]) < 0.09 * spans[1] for n in notes):
+            continue
+        notes.append({"xref": "x", "yref": "y", "x": math.log10(right),
+                      "y": math.log10(right * ratio), "text": name, "showarrow": False,
+                      "xanchor": "left" if at_top else "right",
+                      "yanchor": "top" if at_top else "bottom",
+                      "xshift": 4 if at_top else -4, "yshift": -2 if at_top else 1,
+                      "font": {"color": "@muted", "size": 11}})
+    return traces, notes
+
+
+def _tick_trace(name: str, areas: Sequence[str], values, zones: bool, unit: str,
+                digits: int = 1) -> Dict:
+    """A value marked across each row's bar: a thin upright tick, in ink."""
+    return {
+        "type": "scatter", "mode": "markers", "name": name,
+        "y": [display_name(a, zones) for a in areas], "x": _values(values),
+        "marker": {"symbol": "line-ns", "size": 15, "color": "@ink",
+                   "line": {"width": 2.5, "color": "@ink"}},
+        "hovertemplate": f"<b>%{{x:,.{digits}f}} {unit}</b> {name}<br>%{{y}}<extra></extra>",
+    }
+
+
 def carrier_demand(workbook: Workbook, timeseries: Timeseries, carrier: str,
                    zones: bool) -> Tuple[pd.DataFrame, bool]:
     """``(per-area annual demand, whether it is a constant)`` for one carrier.
@@ -3221,83 +3337,6 @@ def carrier_demand(workbook: Workbook, timeseries: Timeseries, carrier: str,
     if not hourly.empty:
         return hourly, False
     return constant_demand(workbook, carrier, zones), True
-
-
-def _style_for(label: str) -> Tuple[str, str]:
-    return TECH_STYLE.get(label, TECH_STYLE[OTHER_LABEL])
-
-
-def _finish(fig, path: Path) -> str:
-    """Every figure leaves through here, so they share one look and one size."""
-    fig.tight_layout()
-    fig.savefig(path, dpi=FIG_DPI)
-    plt.close(fig)
-    return path.name
-
-
-def _suptitle(fig, text: str) -> None:
-    """A figure's title, a fixed distance below its top edge.
-
-    matplotlib places it at a share of the figure's height, so in a tall figure
-    it sinks onto the first row's own titles -- at 30 bidding zones the net-load
-    panels run to eight rows. Pinned in inches, tight_layout leaves the same gap
-    under it at any height.
-    """
-    fig.suptitle(text, fontsize=11, va="top", y=1.0 - 0.12 / fig.get_size_inches()[1])
-
-
-def _barh_height(n_rows: int, panels: int = 1) -> float:
-    """Tall enough that labels never crowd, short enough to embed."""
-    return max(2.6, 0.34 * max(n_rows, 1) + 1.3)
-
-
-def _empty_panel(ax, message: str) -> None:
-    """A panel that has nothing to draw still says what it looked for."""
-    ax.text(0.5, 0.5, message, ha="center", va="center", fontsize=10,
-            color="#666666", wrap=True, transform=ax.transAxes)
-    ax.set_xticks([])
-    ax.set_yticks([])
-    for spine in ax.spines.values():
-        spine.set_visible(False)
-
-
-def _stacked_barh(ax, table: pd.DataFrame, labels: List[str], unit: str) -> None:
-    left = np.zeros(len(table))
-    positions = np.arange(len(table))
-    for label in labels:
-        if label not in table.columns:
-            continue
-        values = table[label].to_numpy(dtype="float64")
-        colour, hatch = _style_for(label)
-        ax.barh(positions, values, left=left, label=label, color=colour,
-                hatch=hatch, edgecolor="white", linewidth=0.4, height=0.74)
-        left += values
-    ax.set_yticks(positions)
-    ax.set_yticklabels(table.index, fontsize=8)
-    ax.invert_yaxis()
-    ax.set_xlabel(unit, fontsize=9)
-    ax.grid(axis="x", alpha=0.25)
-    ax.tick_params(axis="x", labelsize=8)
-
-
-def _polygon_path(polygon: List[List[List[float]]]):
-    """One polygon, holes and all, as a matplotlib path.
-
-    A Polygon patch cannot hold an interior ring, so an enclave would be filled
-    over. A compound Path can, and fills correctly under the default rule.
-    """
-    vertices: List = []
-    codes: List = []
-    for ring in polygon:
-        projected = _project([p[0] for p in ring], [p[1] for p in ring])
-        points = list(zip(*projected))
-        if len(points) < 3:
-            continue
-        vertices.extend(points)
-        codes.extend([MplPath.MOVETO] + [MplPath.LINETO] * (len(points) - 1))
-    if not vertices:
-        return None
-    return MplPath(vertices, codes)
 
 
 def _project(lon, lat):
@@ -3494,660 +3533,1247 @@ def presence_by_country(zone_presence: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame.from_dict(rows, orient="index")[list(zone_presence.columns)]
 
 
-def _blend_for(present: Sequence[str]) -> str:
-    """The fill for one carrier set.
-
-    Explicitly per combination rather than an arithmetic blend of the three
-    carrier colours: mixing a blue and an orange gives grey whichever way it is
-    done, and three of the seven combinations came out the same muddy tone. The
-    palette below is ordered so that adding a carrier deepens the fill, which is
-    what a blend was wanted for, and every combination keeps its own colour
-    whether or not another scenario has it -- the rule ``TECH_STYLE`` already
-    follows.
-    """
-    return CARRIER_BLEND.get(frozenset(present), CARRIER_BLEND_UNKNOWN)
-
-
-def _draw_context(ax, shapes: ZoneShapes, drawn: Sequence[str], neighbours: bool) -> None:
-    """The grey ring behind everything: unmodelled countries, and zones this run skips."""
-    if not neighbours:
-        return
-    context = context_polygons(shapes, list(drawn), True)
-    patches = [p for p in (_polygon_path(poly) for poly in context) if p]
-    ax.add_collection(PatchCollection(
-        [PathPatch(p) for p in patches],
-        facecolor=NEIGHBOUR_FILL, edgecolor=NEIGHBOUR_EDGE, linewidth=0.4, zorder=1))
-
-
-def _draw_country_outlines(ax, countries: ZoneShapes, drawn: Sequence[str]) -> None:
-    """Country borders over the zone fills, so both levels read at once.
-
-    The maps are always drawn per bidding zone, which on a country report would
-    otherwise leave the reader working out which zones belong together. A
-    country's zones cover exactly its country outline, so this sits on the
-    seams rather than near them.
-    """
-    if not countries.available:
-        return
-    wanted = sorted({country_of(area) for area in drawn})
-    geometry = shapes_for_areas(countries, wanted, False)
-    paths = [p for polygons in geometry.values()
-             for p in (_polygon_path(poly) for poly in polygons) if p]
-    if not paths:
-        return
-    ax.add_collection(PatchCollection(
-        [PathPatch(p) for p in paths],
-        facecolor="none", edgecolor=COUNTRY_EDGE, linewidth=COUNTRY_EDGE_WIDTH, zorder=3))
-
-
-def _label_geometry(shapes: ZoneShapes, countries: ZoneShapes,
-                    areas: Sequence[str], zones: bool) -> Dict[str, List]:
-    """Where to write the names: one per zone with --zones, one per country without."""
-    if zones:
-        return shapes_for_areas(shapes, list(areas), True)
-    return shapes_for_areas(countries, sorted({country_of(a) for a in areas}), False)
-
-
-def _draw_area_labels(ax, geometry: Dict[str, List]) -> None:
-    """Name each area at its own centroid, in white-stroked type over the fill."""
-    for area, polygons in geometry.items():
-        centre = _polygons_centroid(polygons)
-        if centre is None:
+def _outline(polygons: Sequence) -> Tuple[List, List]:
+    """An area's outer rings as one projected line, with a gap between its pieces."""
+    xs: List = []
+    ys: List = []
+    for polygon in polygons:
+        if not polygon or len(polygon[0]) < 3:
             continue
-        ax.text(centre[0], centre[1], area, fontsize=7.5, ha="center", va="center",
-                zorder=5, color="#1a1a1f",
-                path_effects=[pe.withStroke(linewidth=2.2, foreground="#ffffff")])
+        ring = polygon[0]
+        x, y = _project([p[0] for p in ring], [p[1] for p in ring])
+        if xs:
+            xs.append(None)
+            ys.append(None)
+        xs += [round(float(v), 4) for v in x]
+        ys += [round(float(v), 4) for v in y]
+    return xs, ys
 
 
-def figure_carrier_map(
-    out_dir: Path,
-    shapes: ZoneShapes,
-    countries: ZoneShapes,
-    presence: pd.DataFrame,
-    zones: bool,
-    neighbours: bool = True,
-    ) -> str:
-    """Which carriers each area models and something actually demands.
+def _legend_key(name: str, colour: str) -> Dict:
+    """A legend entry for a fill that is not a trace of its own."""
+    return {"type": "scatter", "mode": "markers", "x": [None], "y": [None], "name": name,
+            "marker": {"symbol": "square", "size": 12, "color": colour}, "hoverinfo": "skip"}
 
-    Always drawn per bidding zone, whatever level the tables use, with country
-    borders over the top -- the zones are the thing Backbone solves and the
-    borders are how a reader finds them.
 
-    The fill counts a carrier where the area models it at all. It used to count
-    only what something demanded, which sounds stricter and drew a worse map:
-    hydrogen has nodes in 22 bidding zones of the TYNDP scenarios and demand in
-    none, so the carrier the scenario was built to study tinted nothing, and the
-    map came out identical to a scenario with no hydrogen in it. Which carriers
-    have no sink is a fact about demand, and it is listed as one in the chapter
-    around this figure.
+def _scale_key(scale: str, low: float, high: float, title: str) -> Dict:
+    """The colour bar of a fill that says how much."""
+    return {"type": "scatter", "mode": "markers", "x": [None], "y": [None],
+            "hoverinfo": "skip", "showlegend": False,
+            "marker": {"color": [low], "cmin": low, "cmax": high, "colorscale": f"@scale:{scale}",
+                       "showscale": True,
+                       "colorbar": {"title": {"text": title, "side": "right"}, "thickness": 12,
+                                    "len": 0.5, "x": 0.01, "xanchor": "left", "y": 0.98,
+                                    "yanchor": "top", "outlinewidth": 0,
+                                    "tickfont": {"color": "@muted", "size": 11}}}}
+
+
+def _geo_key(kind: str, names: Sequence[str]) -> str:
+    """A short name for one outline among those a page's maps share."""
+    return f"{kind}:{zlib.crc32(','.join(sorted(names)).encode('utf-8')):08x}"
+
+
+def _map_view(label: str, ctx: "ReportContext", fills: Dict[str, str], hover: Dict[str, str],
+              keys: Sequence[Dict] = (), over: Sequence[Dict] = (),
+              names: bool = True) -> Optional[Dict]:
+    """A map of the report's areas, each a filled outline the reader can point at and pick.
+
+    Drawn at the report's own level -- bidding zones with the country borders
+    over them, or countries -- so an area on the map is an area in every table,
+    and a click on it picks the same thing. ``over`` is drawn above the areas.
+
+    The outlines are the view's ``geo``, named, and a trace's ``x`` and ``y``
+    name the one they are: every map of the page draws the same coastlines, and
+    the page carries them once.
     """
-    path = out_dir / "fig_carrier_map.png"
-    if not shapes.available or presence.empty:
-        fig, ax = plt.subplots(figsize=(FIG_WIDTH_IN, 3.0))
-        _empty_panel(ax, shapes.missing or "No nodes to map")
-        return _finish(fig, path)
+    zones = ctx.zones
+    asset = ctx.shapes if zones else ctx.countries
+    if asset is None or not asset.available or not fills:
+        return None
+    geometry = shapes_for_areas(asset, list(fills), zones)
+    if not geometry:
+        return None
+    geo: Dict[str, Dict[str, List]] = {}
 
-    geometry = shapes_for_areas(shapes, list(presence.index), True)
-    fig, ax = plt.subplots(figsize=(FIG_WIDTH_IN, MAP_HEIGHT_IN))
+    def outline(key: str, polygons: Sequence) -> Optional[Dict]:
+        x, y = _outline(polygons)
+        if not x:
+            return None
+        geo[key] = {"x": x, "y": y}
+        return {"x": f"@geo:x:{key}", "y": f"@geo:y:{key}"}
 
-    _draw_context(ax, shapes, list(presence.index), neighbours)
+    data: List[Dict] = []
+    grey = context_polygons(asset, list(fills), zones)
+    if not ctx.neighbours:
+        grey = grey[len(asset.neighbours):]
+    line = outline(_geo_key("grey" if ctx.neighbours else "rest", list(geometry)), grey)
+    if line:
+        data.append({"type": "scatter", "mode": "lines", **line, "fill": "toself",
+                     "fillcolor": "@line/0.55", "line": {"color": "@surface", "width": 0.6},
+                     "hoverinfo": "skip", "showlegend": False})
+    left = right = low = high = None
     for area, polygons in geometry.items():
-        modelled = [c for c in MAP_CARRIERS
-                    if c in presence.columns and presence.loc[area, c] != PRESENCE_ABSENT]
-        patches = [p for p in (_polygon_path(poly) for poly in polygons) if p]
-        ax.add_collection(PatchCollection(
-            [PathPatch(p) for p in patches],
-            facecolor=_blend_for(modelled), edgecolor="#ffffff", linewidth=0.5, zorder=2))
-
-    _draw_country_outlines(ax, countries, list(presence.index))
-    _draw_area_labels(ax, _label_geometry(shapes, countries, list(presence.index), zones))
-    _finish_map(ax)
-    _carrier_map_legend(ax, presence)
-    ax.set_title("What each bidding zone models", fontsize=10)
-    return _finish(fig, path)
-
-
-def _carriers_without_demand(presence: pd.DataFrame) -> List[str]:
-    """Carriers modelled somewhere and demanded nowhere, by their display names.
-
-    Read from the data rather than written down, so it cannot go stale against a
-    scenario that fixes what it points at: the moment something demands the
-    hydrogen, this stops saying nothing does. It used to be the map's title,
-    where a caveat was wearing the clothes of a finding.
-    """
-    titles = {grid: title for grid, title, _ in CARRIERS}
-    named = []
-    # Only the carriers this map can draw. Industrial steam is off it, and a key
-    # that explained a fill the reader cannot find would be worse than silence;
-    # the omissions table in the chapter carries steam.
-    for carrier in [c for c in MAP_CARRIERS if c in presence.columns]:
-        modelled = int((presence[carrier] != PRESENCE_ABSENT).sum())
-        hollow = int((presence[carrier] == PRESENCE_NODE).sum())
-        if modelled and hollow == modelled:
-            named.append(titles.get(carrier, carrier).lower())
-    return named
-
-
-def _finish_map(ax) -> None:
-    """Every map panel ends the same way: square, unframed, autoscaled.
-
-    Anchored north because an equal-aspect map letterboxes inside whatever cell
-    it is given, and a panel beside it sized by its row count is often taller.
-    Left centred, the slack would sit between the title and the map.
-    """
-    ax.autoscale_view()
-    ax.set_aspect("equal")
-    ax.set_anchor("N")
-    ax.axis("off")
-
-
-def _carrier_map_legend(ax, presence: pd.DataFrame) -> None:
-    """What a fill means, and the one thing the fill cannot say.
-
-    A carrier modelled everywhere and demanded nowhere looks, on this map,
-    exactly like a carrier in full use. That belongs beside the key rather than
-    above the map as a title, which is where it used to sit.
-    """
-    seen = []
-    for area in presence.index:
-        modelled = tuple(c for c in MAP_CARRIERS
-                         if c in presence.columns and presence.loc[area, c] != PRESENCE_ABSENT)
-        if modelled and modelled not in seen:
-            seen.append(modelled)
-    titles = {grid: title for grid, title, _ in CARRIERS}
-    fills = [mpatches.Patch(facecolor=_blend_for(combination), edgecolor="#ffffff",
-                            label=" + ".join(titles.get(c, c) for c in combination))
-             for combination in sorted(seen, key=len)]
-    if not fills:
-        return
-    hollow = _carriers_without_demand(presence)
-    title = "carriers modelled"
-    if hollow:
-        title += "\n(" + summarise(hollow) + ": nothing demands it)"
-    ax.legend(handles=fills, loc="upper left", fontsize=7,
-              title=title, title_fontsize=7, framealpha=0.9)
-
-
-def _carrier_order(capacity: pd.DataFrame, demand: pd.DataFrame) -> Optional[List[str]]:
-    """Largest producer first, or largest demand when nothing produces."""
-    if capacity is not None and not capacity.empty:
-        return capacity.sum(axis=1).sort_values(ascending=False).index.tolist()
-    if demand is not None and not demand.empty:
-        return demand.set_index("area")["mean"].sort_values(ascending=False).index.tolist()
-    return None
-
-
-def figure_carrier(
-    out_dir: Path,
-    slug: str,
-    title: str,
-    capacity: pd.DataFrame,
-    demand: pd.DataFrame,
-    consumption: pd.DataFrame,
-    zones: bool,
-    ) -> Optional[str]:
-    """Production capacity and annual demand for one carrier, side by side.
-
-    Both panels keep the same area order so a reader can put an area's capacity
-    against its own demand without moving between images. None when the
-    carrier has neither: the section says so in a line, and an empty figure
-    would only repeat it.
-    """
-    order = _carrier_order(capacity, demand)
-    if not order:
-        return None
-    fig, axes = plt.subplots(1, 2, figsize=(FIG_WIDTH_IN, _barh_height(len(order))),
-                             gridspec_kw={"width_ratios": [1.35, 1.0]})
-
-    if capacity is not None and not capacity.empty:
-        table = capacity.reindex(order).fillna(0.0)
-        table.index = [display_name(a, zones) for a in table.index]
-        labels = [l for l in TECH_STYLE if l in table.columns]
-        _stacked_barh(axes[0], table, labels, "installed capacity, GW")
-        axes[0].legend(fontsize=7, ncol=2, loc="lower right", framealpha=0.9)
-    else:
-        _empty_panel(axes[0], f"No {title.lower()} production capacity\nin this scenario")
-
-    if demand is not None and not demand.empty:
-        series = demand.set_index("area")["mean"].reindex(order).fillna(0.0)
-        positions = np.arange(len(series))
-        axes[1].barh(positions, series.to_numpy(dtype="float64"),
-                     color="#4a6fa5", height=0.74)
-        axes[1].set_yticks(positions)
-        axes[1].set_yticklabels([display_name(a, zones) for a in series.index], fontsize=8)
-        axes[1].invert_yaxis()
-        axes[1].set_xlabel("annual demand, TWh/yr", fontsize=9)
-        axes[1].grid(axis="x", alpha=0.25)
-        axes[1].tick_params(axis="x", labelsize=8)
-    else:
-        consumed = 0.0 if consumption is None or consumption.empty else float(
-            consumption["capacity"].sum() * MW_TO_GW)
-        note = f"No {title.lower()} demand built\nin this scenario"
-        if consumed:
-            note += f"\n\n({consumed:,.1f} GW of units consume it,\nbut nothing demands it directly)"
-        _empty_panel(axes[1], note)
-
-    _suptitle(fig, f"{title}: capacity and demand by {level_header(zones)}")
-    return _finish(fig, out_dir / f"fig_{slug}.png")
-
-
-def figure_carrier_mix(out_dir: Path, slug: str, title: str, capacity: pd.DataFrame,
-                       zones: bool) -> Optional[str]:
-    """Each area's own capacity mix, every area the same width.
-
-    The absolute panel has a readability floor: against Germany's 854 GW,
-    Latvia's 5 GW is a hairline, and the countries whose mix is most
-    distinctive cannot be read at all. None when there is one technology,
-    which would draw every bar at 100%.
-    """
-    if capacity is None or capacity.empty:
-        return None
-    labels = [l for l in TECH_STYLE if l in capacity.columns]
-    labels += [c for c in capacity.columns if c not in labels]
-    if len(labels) < 2:
-        return None
-    order = _carrier_order(capacity, None)
-    table = capacity.reindex(order).fillna(0.0)
-    totals = table.sum(axis=1).replace(0.0, np.nan)
-    share = (table.div(totals, axis=0) * 100.0).fillna(0.0)
-    share.index = [display_name(a, zones) for a in table.index]
-    fig, ax = plt.subplots(figsize=(FIG_WIDTH_IN, _barh_height(len(order))))
-    _stacked_barh(ax, share, labels, "share of the area's own capacity, %")
-    ax.set_xlim(0, 100)
-    ax.legend(fontsize=7, loc="upper left", bbox_to_anchor=(1.01, 1.0), framealpha=0.9)
-    _suptitle(fig, f"{title}: each {level_header(zones)}'s capacity mix")
-    return _finish(fig, out_dir / f"fig_{slug}_mix.png")
-
-
-def figure_storage(out_dir: Path, inventory: "StorageInventory", zones: bool,
-                   power: Optional[pd.DataFrame] = None) -> str:
-    """Power on the left, energy on the right, because they are different facts.
-
-    The left panel is electricity storage only, area x technology GW: inflow
-    hydro discharges through its turbines, which the chapter counts as
-    generation. The right panel draws the two nested groups over each other on
-    a log axis, the narrow dark bar being electricity storage and the wide light
-    one the total with inflow hydro, and marks each area's nameplate with a
-    tick. The gap between the bar and the tick is the reservoir space the
-    seasonal floor never releases.
-    """
-    power = inventory.power if power is None else power
-    by_area = inventory.by_area
-    n_rows = max(len(power) if power is not None else 0,
-                 by_area.index.get_level_values(0).nunique() if len(by_area) else 0)
-    fig, axes = plt.subplots(1, 2, figsize=(FIG_WIDTH_IN, _barh_height(n_rows)))
-
-    if power is not None and not power.empty:
-        table = power.loc[power.sum(axis=1).sort_values(ascending=False).index]
-        table.index = [display_name(a, zones) for a in table.index]
-        _stacked_barh(axes[0], table, [l for l in TECH_STYLE if l in table.columns],
-                      "discharge power, GW")
-        # The duration rides in the legend, so the bar keeps meaning power while
-        # the reader can still get to energy without leaving the figure.
-        hours = duration_by_label(inventory.ratio_facts or {})
-        handles, labels = axes[0].get_legend_handles_labels()
-        axes[0].legend(handles,
-                       [f"{l} ({_num(hours[l], 0)} h)" if l in hours else l for l in labels],
-                       fontsize=7, loc="lower right")
-        axes[0].set_title(f"Discharge power of electricity storage\n"
-                          f"({_num(float(table.to_numpy().sum()))} GW in total)", fontsize=9)
-    else:
-        _empty_panel(axes[0], "No electricity storage in this scenario")
-
-    # Cumulative per group, in GWh, on a log axis: Norway's 37 TWh of hydro and
-    # Latvia's battery of under 1 GWh are four orders apart, and on a linear
-    # axis every battery in the build is a hairline. The groups are nested, so
-    # each is drawn from the axis floor, the narrower group over the wider.
-    cumulative = (by_area["usable_mean_TWh"].unstack("group") * 1000.0
-                  if len(by_area) else pd.DataFrame())
-    groups = [g for g in STORAGE_GROUPS if g[0] in cumulative.columns]
-    if groups and float(cumulative.to_numpy().max()) > 0:
-        cumulative = cumulative[[key for key, _, _ in groups]].fillna(0.0)
-        widest = groups[-1][0]
-        order = list(cumulative[widest].sort_values(ascending=False).index)
-        cumulative = cumulative.loc[order]
-        positive = cumulative.to_numpy()[cumulative.to_numpy() > 0]
-        floor = 10.0 ** math.floor(math.log10(float(positive.min())))
-        positions = np.arange(len(order))
-        heights = np.linspace(0.74, 0.42, len(groups))      # widest group first, widest bar
-        for (key, label, colour), height in zip(reversed(groups), heights):
-            values = cumulative[key].to_numpy(dtype="float64")
-            shown = values > 0
-            axes[1].barh(positions[shown], values[shown] - floor, left=floor, color=colour,
-                         label=label, edgecolor="white", linewidth=0.4, height=height)
-        nameplate = np.array([
-            float(by_area.loc[(area, widest), "nameplate_TWh"]) * 1000.0
-            if (area, widest) in by_area.index else 0.0 for area in order])
-        ticked = nameplate > 0
-        axes[1].plot(nameplate[ticked], positions[ticked], marker="|", markersize=9,
-                     linestyle="none", color="#333333", zorder=5, label="nameplate ceiling")
-        axes[1].set_xscale("log")
-        axes[1].set_xlim(left=floor)
-        axes[1].xaxis.set_major_formatter(
-            matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}" if v >= 1 else f"{v:g}"))
-        axes[1].set_yticks(positions)
-        axes[1].set_yticklabels([display_name(a, zones) for a in order], fontsize=8)
-        axes[1].invert_yaxis()
-        axes[1].set_xlabel("usable storage energy, GWh (log scale)", fontsize=9)
-        axes[1].grid(axis="x", alpha=0.25)
-        axes[1].tick_params(axis="x", labelsize=8)
-        # Narrowest group first, as in the tables, then the tick. Lower right: the
-        # smallest storage is at the bottom, so their bars end near the left
-        # edge and leave that corner empty.
-        by_label = dict(zip(*reversed(axes[1].get_legend_handles_labels())))
-        wanted = [label for _, label, _ in groups] + ["nameplate ceiling"]
-        shown = [label for label in wanted if label in by_label]
-        axes[1].legend([by_label[label] for label in shown], shown,
-                       fontsize=7, loc="lower right", framealpha=0.95)
-        axes[1].set_title("Usable electricity storage\n(tick: the nameplate ceiling)",
-                          fontsize=9)
-    else:
-        _empty_panel(axes[1], "No electricity storage energy\nis stated in this build")
-
-    return _finish(fig, out_dir / "fig_storage_capacity.png")
-
-
-def group_increments(by_area: pd.DataFrame, measure: str) -> pd.DataFrame:
-    """area x group, each group holding only what the one before it did not.
-
-    ``by_area`` is cumulative, which is what a table wants and a stacked bar
-    cannot use: stacking cumulative totals would draw the literal storage twice.
-    """
-    if by_area is None or not len(by_area):
-        return pd.DataFrame()
-    wide = by_area[measure].unstack("group")
-    order = [key for key, _, _ in STORAGE_GROUPS if key in wide.columns]
-    if not order:
-        return pd.DataFrame()
-    wide = wide[order].fillna(0.0)
-    out = wide.copy()
-    for later, earlier in zip(order[1:], order[:-1]):
-        out[later] = (wide[later] - wide[earlier]).clip(lower=0.0)
-    return out
-
-
-def _draw_corridors(ax, shapes: ZoneShapes, countries: ZoneShapes, matrix: pd.DataFrame,
-                    neighbours: bool = True) -> Dict:
-    """The corridor graph on the map, width linear in capacity.
-
-    Always per bidding zone, whatever level the table beside it uses. Rolled up
-    to countries the intra-country corridors disappear from the picture while
-    the text above still counts them, and the Nordic ring -- which is most of
-    what this figure has to say -- is drawn as four dots.
-
-    Returns what the legend needs to state the width scale. A line whose width
-    encodes a quantity is decoration unless the reader is told what a given
-    width is worth, so the caller must draw that key.
-    """
-    areas = sorted(set(matrix.index) | set(matrix.columns))
-    geometry = shapes_for_areas(shapes, areas, True)
-    centres = {area: _polygons_centroid(polygons) for area, polygons in geometry.items()}
-
-    _draw_context(ax, shapes, areas, neighbours)
-    paths = [p for polygons in geometry.values()
-             for p in (_polygon_path(poly) for poly in polygons) if p]
-    ax.add_collection(PatchCollection(
-        [PathPatch(p) for p in paths],
-        facecolor="#dce7f0", edgecolor="#ffffff", linewidth=0.5, zorder=2))
-    _draw_country_outlines(ax, countries, areas)
-
-    # Square and symmetric, so one triangle is the corridor list.
-    grid = matrix.reindex(index=areas, columns=areas).fillna(0.0)
-    largest = float(grid.to_numpy(dtype="float64").max()) if len(grid) else 0.0
-
-    segments, widths, colours = [], [], []
-    unplaced = set()
-    for i, a in enumerate(areas):
-        for b in areas[i + 1:]:
-            capacity = max(float(grid.at[a, b]), float(grid.at[b, a]))
-            if capacity <= 0:
-                continue
-            if centres.get(a) is None or centres.get(b) is None:
-                unplaced.update(x for x in (a, b) if centres.get(x) is None)
-                continue
-            segments.append([centres[a], centres[b]])
-            share = capacity / largest if largest else 0.0
-            widths.append(CORRIDOR_WIDTH_MIN
-                          + share * (CORRIDOR_WIDTH_MAX - CORRIDOR_WIDTH_MIN))
-            colours.append(CORRIDOR_COLOUR if country_of(a) != country_of(b)
-                           else CORRIDOR_INTERNAL_COLOUR)
-
-    if segments:
-        ax.add_collection(LineCollection(segments, linewidths=widths, colors=colours,
-                                         alpha=0.85, zorder=3, capstyle="round"))
-    names = {}
-    for area, centre in centres.items():
-        if centre is None:
+        line = outline(f"area:{area}", polygons)
+        if not line:
             continue
-        ax.plot(*centre, marker="o", markersize=3.2, color="#1a1a1f", zorder=4)
-        names[area] = (ax.text(centre[0], centre[1], f"  {area}", fontsize=7, ha="left",
-                               va="center", zorder=5, color="#1a1a1f",
-                               path_effects=[pe.withStroke(linewidth=1.8, foreground="#ffffff")]),
-                       centre)
-    return {"largest_GW": largest * MW_TO_GW, "corridors": len(segments),
-            "internal": sum(1 for c in colours if c == CORRIDOR_INTERNAL_COLOUR),
-            "unplaced": sorted(unplaced), "names": names}
+        x, y = geo[f"area:{area}"]["x"], geo[f"area:{area}"]["y"]
+        xs, ys = [v for v in x if v is not None], [v for v in y if v is not None]
+        left = min(xs) if left is None else min(left, min(xs))
+        right = max(xs) if right is None else max(right, max(xs))
+        low = min(ys) if low is None else min(low, min(ys))
+        high = max(ys) if high is None else max(high, max(ys))
+        data.append({"type": "scatter", "mode": "lines", **line, "fill": "toself",
+                     "fillcolor": fills[area], "line": {"color": "@surface", "width": 0.8},
+                     "hoveron": "fills", "hoverinfo": "text",
+                     "text": hover.get(area, f"<b>{display_name(area, zones)}</b>"),
+                     "name": display_name(area, zones), "showlegend": False,
+                     "meta": {"area": area}})
+    if left is None:
+        return None
+    if zones and ctx.countries is not None and ctx.countries.available:
+        inside = sorted({country_of(a) for a in geometry})
+        line = outline(_geo_key("borders", inside),
+                       [p for country, polygons in ctx.countries.by_zone.items()
+                        if country in set(inside) for p in polygons])
+        if line:
+            data.append({"type": "scatter", "mode": "lines", **line,
+                         "line": {"color": "@ink2", "width": 1}, "hoverinfo": "skip",
+                         "showlegend": False})
+    data += list(over)
+    if names:
+        centres = {a: _polygons_centroid(p) for a, p in geometry.items()}
+        placed = [a for a in centres if centres[a] is not None]
+        data.append({"type": "scatter", "mode": "text",
+                     "x": [round(centres[a][0], 4) for a in placed],
+                     "y": [round(centres[a][1], 4) for a in placed], "text": placed,
+                     "textfont": {"size": 10, "color": "@ink", "shadow": "auto"},
+                     "hoverinfo": "skip", "showlegend": False})
+    data += list(keys)
+    pad_x, pad_y = (right - left) * 0.03, (high - low) * 0.03
+    return {
+        "label": label, "data": data, "map": True, "geo": geo,
+        "layout": {
+            "xaxis": {"visible": False, "range": [left - pad_x, right + pad_x]},
+            "yaxis": {"visible": False, "range": [low - pad_y, high + pad_y],
+                      "scaleanchor": "x", "scaleratio": 1},
+            "margin": {"l": 0, "r": 0, "t": 30, "b": 0}, "height": 640, "dragmode": "pan",
+            "showlegend": any(k.get("name") for k in keys),
+            "legend": {"x": 0.01, "y": 0.985, "xanchor": "left", "yanchor": "top",
+                       "bgcolor": "@surface/0.85"},
+        },
+    }
 
 
-def _keep_names_off_dots(ax, names: Dict) -> None:
-    """Write a zone's name left of its dot where, written right, it covers another dot.
+def chart_coverage_map(ctx: "ReportContext", presence: pd.DataFrame) -> Optional[Chart]:
+    """Where the model is: which carriers each area models, then each carrier's demand.
 
-    Norway's five zones sit close enough that NOS3's name, written right, covers
-    NOS1's dot. Whether two collide depends on the size the map is finally drawn
-    at, so the figure is laid out first; _finish lays it out the same way again.
+    The first view fills an area by the set of carriers it models, where the
+    build has three such sets or fewer, and by how many it models where it has
+    more: a fill can keep three sets apart and no more. Each carrier the build
+    has then gets a view of its own, filled by annual demand.
     """
-    fig = ax.figure
-    fig.tight_layout()
-    ax.apply_aspect()
-    renderer = fig.canvas.get_renderer()
-    dots = {area: ax.transData.transform(centre) for area, (_, centre) in names.items()}
+    if presence.empty:
+        return None
+    zones = ctx.zones
+    carriers = [c for c in presence.columns if (presence[c] != PRESENCE_ABSENT).any()]
+    modelled = {area: tuple(c for c in carriers if presence.loc[area, c] != PRESENCE_ABSENT)
+                for area in presence.index}
+    demand = {}
+    for carrier in carriers:
+        frame = ctx.carriers[carrier]["demand"]
+        demand[carrier] = (frame.set_index("area")["mean"] if not frame.empty
+                           else pd.Series(dtype="float64"))
 
-    def covers(text, area) -> bool:
-        box = text.get_window_extent(renderer).padded(2)
-        return any(box.contains(*dot) for other, dot in dots.items() if other != area)
+    def tip(area: str, lead: Optional[str] = None) -> str:
+        lines = [f"<b>{display_name(area, zones)}</b>"]
+        for carrier in modelled[area]:
+            title = CARRIER_TITLES.get(carrier, carrier)
+            twh = float(demand[carrier].get(area, 0.0))
+            generated = ctx.carriers[carrier]["generation"]
+            gw = float(generated.loc[area].sum()) if area in generated.index else 0.0
+            parts = ([f"{_num(twh)} TWh/yr demand"] if twh else []) + (
+                [f"{_num(gw)} GW generating"] if gw else [])
+            lines.append(f"{title}: " + (", ".join(parts) if parts else "modelled"))
+        return "<br>".join(lines)
 
-    for area, (text, _) in names.items():
-        if covers(text, area):
-            text.set_text(f"{area}  ")
-            text.set_horizontalalignment("right")
-            if covers(text, area):     # crowded on both sides: the default reads better
-                text.set_text(f"  {area}")
-                text.set_horizontalalignment("left")
+    views = []
+    sets = sorted({m for m in modelled.values() if m}, key=lambda m: (len(m), m))
+    if len(sets) <= 3:
+        colour = {m: f"@s:{i}" for i, m in enumerate(sets)}
+        keys = [_legend_key(" + ".join(CARRIER_TITLES.get(c, c) for c in m), colour[m])
+                for m in sets]
+    else:
+        most = max(len(m) for m in sets)
+        shade = {n: f"@seq:{0.25 + 0.7 * (n - 1) / max(most - 1, 1):.2f}"
+                 for n in range(1, most + 1)}
+        colour = {m: shade[len(m)] for m in sets}
+        keys = [_legend_key(plural(n, "carrier"), shade[n]) for n in sorted(shade)]
+    view = _map_view("Carriers", ctx, {a: colour.get(m, "@line2") for a, m in modelled.items()},
+                     {a: tip(a) for a in modelled}, keys)
+    if view:
+        views.append(view)
+    for carrier in carriers:
+        series = demand[carrier]
+        top = float(series.max()) if len(series) else 0.0
+        if top <= 0:
+            continue
+        fills = {}
+        for area in presence.index:
+            value = float(series.get(area, 0.0))
+            fills[area] = (f"@seq:{value / top:.3f}" if value > 0 else
+                           ("@line2" if carrier in modelled[area] else "@line"))
+        view = _map_view(CARRIER_TITLES.get(carrier, carrier), ctx, fills,
+                         {a: tip(a) for a in modelled},
+                         [_scale_key("seq", 0.0, top, "demand, TWh/yr")])
+        if view:
+            views.append(view)
+    if not views:
+        return None
+    return Chart("coverage-map", f"What each {level_header(zones)} models", views,
+                 note="The first view is which carriers are modelled where; each carrier's own "
+                      "view is its annual demand. Point at an area for its numbers; click it to "
+                      "show only that area in every figure and table.")
 
 
-def _corridor_width_legend(ax, info: Dict) -> None:
-    """The width key, without which the widths mean nothing."""
-    largest = info.get("largest_GW") or 0.0
-    if largest <= 0:
-        return
-    handles = []
-    for share, label in ((1.0, f"{_num(largest, 1)} GW"), (0.25, f"{_num(largest / 4, 1)} GW")):
-        handles.append(mlines.Line2D(
-            [], [], color=CORRIDOR_COLOUR,
-            linewidth=CORRIDOR_WIDTH_MIN + share * (CORRIDOR_WIDTH_MAX - CORRIDOR_WIDTH_MIN),
-            label=label))
-    # Only when one is drawn: a key to a colour the picture does not use sends
-    # the reader hunting for something that is not there.
-    if info.get("internal"):
-        handles.append(mlines.Line2D([], [], color=CORRIDOR_INTERNAL_COLOUR, linewidth=2.0,
-                                     label="inside one country"))
-    ax.legend(handles=handles, loc="upper left", fontsize=7,
-              title="corridor width\n(mean of both directions)", title_fontsize=7,
-              framealpha=0.9)
+def chart_capacity(data: Dict, zones: bool, years: Sequence[int] = ()) -> Optional[Chart]:
+    """A carrier's generation capacity by technology, one row per area, largest first.
 
-
-def figure_interconnection(
-    out_dir: Path,
-    matrix: pd.DataFrame,
-    per_area: pd.DataFrame,
-    peak: Optional[pd.Series],
-    zone_matrix: pd.DataFrame,
-    shapes: Optional[ZoneShapes] = None,
-    countries: Optional[ZoneShapes] = None,
-    neighbours: bool = True,
-    ) -> str:
-    """Who connects to whom, and who leans on it.
-
-    The left panel was a capacity matrix drawn as a heatmap. A map says the same
-    thing better -- the matrix could not show that the Nordic zones form a ring
-    while Germany is a hub -- and the exact numbers the heatmap carried are in
-    the table above it, where they can be read to a decimal.
-
-    The two panels are at different levels on purpose. The map is always per
-    bidding zone, because that is what a corridor connects; the bars beside it
-    are per reported area, because that is what the table above them lists.
+    In GW, with each area's highest demand hour marked on its bar, and as
+    shares of the area's own total, where a small area reads as clearly as a
+    large one.
     """
+    generation = data["generation"]
+    if generation is None or generation.empty:
+        return None
+    level, title = level_header(zones), data["title"]
+    labels = [l for l in STACK_ORDER if l in generation.columns]
+    labels += [c for c in generation.columns if c not in labels]
+    order = generation.sum(axis=1).sort_values(ascending=False).index
+    table = generation.reindex(order).fillna(0.0)
+    extra = []
+    peak = data["peak"] * MW_TO_GW if data.get("peak") is not None and len(data["peak"]) else None
+    if peak is not None:
+        marked = [a for a in order if a in peak.index and peak[a] > 0]
+        if marked:
+            extra.append(_tick_trace("highest demand hour", marked, [peak[a] for a in marked],
+                                     zones, "GW"))
+    views = [_rows_view("GW", table, labels, "installed capacity, GW", zones, tick=" GW",
+                        extra=extra)]
+    if len(labels) > 1:
+        share = (table.div(table.sum(axis=1).replace(0.0, np.nan), axis=0) * 100.0).fillna(0.0)
+        view = _rows_view("Share", share, labels, f"share of the {level}'s own capacity", zones,
+                          digits=0, tick="%")
+        view["layout"]["xaxis"]["range"] = [0, 100]
+        views.append(view)
+    return Chart(f"{data['slug']}-capacity",
+                 f"{title} generation capacity by {level} and technology", views,
+                 note=((f"The tick is the highest hour of demand"
+                        + (f" in {years_text(years)}" if years else "") + ". ") if extra else "")
+                      + "Click a technology in the legend to hide it, double-click to see it "
+                        "alone.")
+
+
+def years_text(years: Sequence[int]) -> str:
+    """'46 climate years (1980-2025)': the years named, a run of consecutive ones as a range."""
+    years = sorted({int(y) for y in years})
+    if not years:
+        return "no climate years"
+    runs, start, last = [], years[0], years[0]
+    for year in years[1:]:
+        if year != last + 1:
+            runs.append((start, last))
+            start = year
+        last = year
+    runs.append((start, last))
+    named = [str(a) if a == b else f"{a}-{b}" for a, b in runs]
+    return f"{plural(len(years), 'climate year')} ({and_join(named)})"
+
+
+def by_name(areas: Iterable[str], zones: bool) -> List[str]:
+    """Areas in the order of the names the reader sees: the order to find one in."""
+    return sorted(areas, key=lambda a: (display_name(a, zones).casefold(), a))
+
+
+def chart_yield(factors: pd.DataFrame, zones: bool,
+                years: Sequence[int] = ()) -> Optional[Chart]:
+    """What wind and solar yield in each area: capacity factors, one dot per technology."""
+    if factors is None or factors.empty:
+        return None
+    flows = [f for f in VRE_FAMILIES if f in set(factors["flow"])]
+    cf = factors.pivot_table(index="area", columns="flow", values="cf", aggfunc="first") * 100.0
+    cf = cf.reindex(by_name(cf.index, zones))
+    names = [display_name(a, zones) for a in cf.index]
+    symbols = {"onshore": "circle", "offshore": "diamond", "PV": "square", "CSP": "triangle-up"}
+    data = []
+    for flow in flows:
+        label = VRE_FAMILIES[flow][1]
+        data.append({
+            "type": "scatter", "mode": "markers", "name": label, "y": names,
+            "x": _values(cf[flow], 1),
+            "marker": {"color": _tok(label), "size": 10, "symbol": symbols.get(flow, "circle"),
+                       "line": {"color": "@surface", "width": 1.5}},
+            "hovertemplate": "<b>%{x:.0f}%</b> " + label + "<br>%{y}<extra></extra>",
+        })
+    view = {
+        "label": "%", "data": data,
+        "layout": {"xaxis": {"title": {"text": "capacity factor"}, "ticksuffix": "%",
+                             "rangemode": "tozero"},
+                   "yaxis": {"autorange": "reversed", "categoryorder": "array",
+                             "categoryarray": names}},
+        "rows": {"axis": "y", "px": 20, "pad": 84},
+    }
+    return Chart("elec-yield", "What wind and solar yield", [view],
+                 note=f"Capacity factor over {years_text(years) if years else 'the climate years'}"
+                      f", each {level_header(zones)}'s fleet weighted by capacity.")
+
+
+#: The colour of a unit that consumes one carrier to make another, by what it makes.
+CONSUMER_COLOUR = {"EV": "@s:2", "H2": "@s:4", "dheat": "@s:1", "steam": "@s:7",
+                   "elec": "@s:3", "SNG": "@s:6", "eLiquids": "@s:5"}
+
+
+def chart_demand(data: Dict, zones: bool, years: Sequence[int] = ()) -> Optional[Chart]:
+    """A carrier's demand by area, and the units that consume it beside the demand peak."""
+    demand, consumers = data["demand"], data["consumers"]
+    level, title = level_header(zones), data["title"]
+    views = []
+    by_demand = (demand.set_index("area")["mean"].sort_values(ascending=False)
+                 if not demand.empty else pd.Series(dtype="float64"))
+    if len(by_demand):
+        names = [display_name(a, zones) for a in by_demand.index]
+        views.append({
+            "label": "Demand, TWh/yr",
+            "data": [{"type": "bar", "orientation": "h", "name": "annual demand", "y": names,
+                      "x": _values(by_demand),
+                      "marker": {"color": "@s:0", "line": {"color": "@surface", "width": 1}},
+                      "hovertemplate": "<b>%{x:,.1f} TWh/yr</b><br>%{y}<extra></extra>"}],
+            "layout": {"barcornerradius": 3, "showlegend": False,
+                       "xaxis": {"title": {"text": "annual demand, TWh/yr"}},
+                       "yaxis": {"autorange": "reversed", "categoryorder": "array",
+                                 "categoryarray": names}},
+            "rows": {"axis": "y", "px": 22, "pad": 84},
+        })
+    if not consumers.empty:
+        pivot = consumers.pivot_table(index="area", columns="label", values="capacity",
+                                      aggfunc="sum", fill_value=0.0) * MW_TO_GW
+        peak = data["peak"] * MW_TO_GW if len(data["peak"]) else pd.Series(dtype="float64")
+        order = list(pivot.sum(axis=1).sort_values(ascending=False).index)
+        order += [a for a in by_demand.index if a not in order and a in peak.index]
+        table = pivot.reindex(order).fillna(0.0)
+        names = [display_name(a, zones) for a in order]
+        traces = []
+        for label in table.columns:
+            made = str(label).removeprefix("to ")
+            traces.append({
+                "type": "bar", "orientation": "h", "name": str(label), "y": names,
+                "x": _values(table[label]),
+                "marker": {"color": CONSUMER_COLOUR.get(made, "@c:other"),
+                           "line": {"color": "@surface", "width": 1}},
+                "hovertemplate": "<b>%{x:,.1f} GW</b> " + str(label) + "<br>%{y}<extra></extra>",
+            })
+        marked = [a for a in order if a in peak.index and peak[a] > 0]
+        if marked:
+            traces.append(_tick_trace("highest demand hour", marked, [peak[a] for a in marked],
+                                      zones, "GW"))
+        views.append({
+            "label": "Consuming units, GW", "data": traces,
+            "layout": {"barmode": "stack", "barcornerradius": 3,
+                       "xaxis": {"title": {"text": "GW"}},
+                       "yaxis": {"autorange": "reversed", "categoryorder": "array",
+                                 "categoryarray": names}},
+            "rows": {"axis": "y", "px": 22, "pad": 84},
+        })
+    if not views:
+        return None
+    return Chart(f"{data['slug']}-demand", f"{title} demand by {level}", views,
+                 note=("A consuming unit is not demand: Backbone decides when it runs. "
+                       if not consumers.empty else "")
+                      + ("Demand is a constant rate, the same in every hour."
+                         if data["demand_is_constant"] and len(by_demand) else
+                         (f"Demand is the mean of {years_text(years)}."
+                          if years and len(by_demand) else "")))
+
+
+def chart_uses(data: Dict, zones: bool) -> Optional[Chart]:
+    """Dispatchable capacity against everything that could take its output in one hour."""
+    uses = data["against_uses"]
+    if uses is None or uses.empty:
+        return None
+    order = uses.sort_values("production", ascending=False).index
+    table = uses.reindex(order).rename(columns={
+        "peak": "highest demand hour", "consumers": "consumers and charging",
+        "exports": "export capacity"}).fillna(0.0)
+    series = ["highest demand hour", "consumers and charging", "export capacity"]
+    view = _rows_view("GW", table, series, "GW", zones, tick=" GW", extra=[
+        _tick_trace("dispatchable capacity", list(order), table["production"], zones, "GW")])
+    for trace, colour in zip([t for t in view["data"] if t["type"] == "bar"],
+                             ("@s:0", "@s:1", "@s:2")):
+        trace["marker"]["color"] = {"highest demand hour": "@s:0",
+                                    "consumers and charging": "@s:1",
+                                    "export capacity": "@s:2"}[trace["name"]]
+        trace["marker"].pop("pattern", None)
+    return Chart(f"{data['slug']}-uses",
+                 f"Dispatchable {data['title'].lower()} capacity against every use", [view],
+                 note="The bar is everything that could take output in the busiest hour; the "
+                      "tick is the dispatchable capacity. A tick far beyond its bar is capacity "
+                      "that can never all run.")
+
+
+def chart_cover(cover: pd.DataFrame, zones: bool) -> Optional[Chart]:
+    """What could cover each area's highest net-load hour, as a share of it and in GW."""
+    if cover is None or cover.empty:
+        return None
+    level = level_header(zones)
+    areas = cover.drop(index="system", errors="ignore").sort_values("left", na_position="last")
+    table = areas.rename(columns={"firm": "firm capacity", "shifting": "storage and demand response",
+                                  "imports": "import capacity"})
+    series = ["firm capacity", "storage and demand response", "import capacity"]
+    colours = {"firm capacity": "@s:0", "storage and demand response": "@s:2",
+               "import capacity": "@s:1"}
+
+    def paint(view: Dict) -> Dict:
+        for trace in view["data"]:
+            if trace["type"] == "bar":
+                trace["marker"] = {"color": colours[trace["name"]],
+                                   "line": {"color": "@surface", "width": 1}}
+        return view
+
+    share = table[series].div(table["peak"].where(table["peak"] > 0), axis=0) * 100.0
+    relative = paint(_rows_view("Share of the peak", share.fillna(0.0), series,
+                                f"share of the {level}'s highest net-load hour", zones,
+                                digits=0, tick="%"))
+    relative["layout"]["shapes"] = [{"type": "line", "xref": "x", "yref": "paper", "x0": 100,
+                                     "x1": 100, "y0": 0, "y1": 1,
+                                     "line": {"color": "@ink", "width": 1.5}}]
+    absolute = paint(_rows_view("GW", table[series].fillna(0.0), series, "GW", zones, tick=" GW",
+                                extra=[_tick_trace("highest net-load hour", list(table.index),
+                                                   table["peak"], zones, "GW")]))
+    return Chart("elec-cover", f"What can cover each {level}'s highest net-load hour",
+                 [relative, absolute],
+                 note=f"Net load is demand less wind and solar. A bar that stops short of the "
+                      f"line is a {level} that cannot cover its worst hour even with every "
+                      f"import corridor at full; the tightest come first.",
+                 caveat="A screening of the input data, not a dispatch: plant at plate rating, "
+                        "storage and demand response at full power, every neighbour with power "
+                        "to spare.")
+
+
+def chart_netload(curves: Dict[str, np.ndarray], zones: bool,
+                  years: Sequence[int] = ()) -> Optional[Chart]:
+    """Net-load duration curves: every hour of every climate year, sorted, one line per area."""
+    if not curves:
+        return None
+    level = level_header(zones)
+    share = np.concatenate([[0.0, 0.1, 0.25, 0.5], np.arange(1.0, 100.0, 1.0),
+                            [99.5, 99.75, 99.9, 100.0]])
+    series = {a: v.astype("float64") for a, v in curves.items()}
+    system = np.sum(np.vstack(list(series.values())), axis=0) if len(series) > 1 else None
+
+    def curve(values: np.ndarray) -> np.ndarray:
+        return np.quantile(values, 1.0 - share / 100.0) * MW_TO_GW
+
+    def traces(scaled: bool) -> List[Dict]:
+        unit = "%" if scaled else " GW"
+        fmt = "%{y:.0f}" if scaled else "%{y:,.1f}"
+        out = []
+        for area in by_name(series, zones):
+            line = curve(series[area])
+            top = float(line[0])
+            out.append({
+                "type": "scatter", "mode": "lines", "name": display_name(area, zones),
+                "x": _values(share, 2),
+                "y": _values(line / top * 100.0 if scaled and top > 0 else line, 2),
+                "line": {"color": "@s:0/0.55", "width": 1.3}, "meta": {"area": area},
+                "hovertemplate": "<b>" + fmt + unit + "</b> " + display_name(area, zones)
+                                 + "<br>exceeded in %{x:.1f}% of hours<extra></extra>",
+            })
+        if system is not None:
+            line = curve(system)
+            top = float(line[0])
+            out.append({
+                "type": "scatter", "mode": "lines", "name": "the system", "legendrank": 1,
+                "x": _values(share, 2),
+                "y": _values(line / top * 100.0 if scaled and top > 0 else line, 2),
+                "line": {"color": "@ink", "width": 2.5},
+                "hovertemplate": "<b>" + fmt + unit + "</b> the system<br>exceeded in "
+                                 "%{x:.1f}% of hours<extra></extra>",
+            })
+        return out
+
+    def view(label: str, scaled: bool) -> Dict:
+        return {"label": label, "data": traces(scaled),
+                "layout": {"height": 460,
+                           "xaxis": {"title": {"text": "share of all modelled hours"},
+                                     "ticksuffix": "%", "range": [0, 100]},
+                           "yaxis": {"title": {"text": "net load, % of its own highest hour"
+                                               if scaled else "net load, GW"},
+                                     "ticksuffix": "%" if scaled else "",
+                                     "zerolinecolor": "@ink2", "zerolinewidth": 1.5}}}
+
+    return Chart("elec-netload", f"Net-load duration curves by {level}",
+                 [view("Share of own peak", True), view("GW", False)],
+                 note=f"Demand less wind and solar for every hour of "
+                      f"{years_text(years) if years else 'every climate year'}, sorted "
+                      "highest first. The left edge is what firm capacity has to cover; below "
+                      "zero, wind and solar alone exceed demand. Double-click a name in the "
+                      "legend to see one curve alone.")
+
+
+#: Storage durations worth a guide line, in hours of discharge at full power.
+DURATION_GUIDES = ((1, "1 h"), (4, "4 h"), (24, "1 day"), (168, "1 week"), (730, "1 month"),
+                   (8760, "1 year"))
+
+
+def storage_points(workbook: Workbook, inventory: "StorageInventory", grids: Sequence[str],
+                   zones: bool) -> pd.DataFrame:
+    """Per area and storage technology: discharge GW and usable GWh, where both are stated."""
+    grids = set(grids)
+    nodes = inventory.by_node
+    out = storage_side_power_by_node(workbook, grids, "input")
+    if out.empty or not len(nodes):
+        return pd.DataFrame(columns=["area", "label", "GW", "GWh"])
+
+    def keyed(frame: pd.DataFrame, column: str, scale: float) -> pd.Series:
+        work = frame.assign(area=[area_of(n, zones) for n in frame["node"]],
+                            label=[storage_label(g) for g in frame["grid"].astype(str)])
+        return work.groupby(["area", "label"], observed=True)[column].sum() * scale
+
+    power = keyed(out, "power_MW", MW_TO_GW).rename("GW")
+    energy = keyed(nodes[nodes["grid"].astype(str).isin(grids)], "usable_mean_MWh",
+                   1e-3).rename("GWh")
+    table = pd.concat([power, energy], axis=1).dropna().reset_index()
+    return table[(table["GW"] > 0) & (table["GWh"] > 0)].reset_index(drop=True)
+
+
+def _duration_text(hours: float) -> str:
+    if hours < 48:
+        return f"{_num(hours, 1 if hours < 10 else 0)} h"
+    if hours < 24 * 60:
+        return f"{_num(hours / 24, 0)} days"
+    return f"{_num(hours / 730, 0)} months"
+
+
+#: Inflow hydro that pumps, as the storage figures name it.
+PUMPED_INFLOW = "pumped hydro with inflow"
+
+
+def chart_storage(ctx: "ReportContext", carrier: str) -> Optional[Chart]:
+    """Storage as power against energy on log axes, then each of the two by area.
+
+    Power and energy are different facts, and a storage is its ratio: a battery
+    sits on the hours lines, a reservoir on the months. Electricity's storage
+    has pumped hydro with inflow beside it in every view, because it is charged
+    from the power system like the rest. Reservoir and run-of-river hydro is
+    in the first view alone, as the context it is: in a bar chart it would
+    leave nothing else to see.
+    """
+    data, zones = ctx.carriers[carrier], ctx.zones
+    level = level_header(zones)
+    grids = set(data["storage_grids"])
+    points = storage_points(ctx.workbook, ctx.inventory, grids, zones)
+    series = []
+    for label in [l for l in SERIES if l in set(points["label"])] + sorted(
+            set(points["label"]) - set(SERIES)):
+        part = points[points["label"] == label]
+        series.append((label, _tok(label), "circle", part["area"].tolist(),
+                       part["GW"].to_numpy(dtype="float64"),
+                       part["GWh"].to_numpy(dtype="float64")))
+    pumped = pd.DataFrame(columns=["turbine_MW", "storage_MWh"], dtype="float64")
+    if carrier == "elec" and len(ctx.hydro_table):
+        hydro = ctx.hydro_table[~ctx.hydro_table["grid"].astype(str).isin(grids)]
+        pumps = hydro["pump_MW"].fillna(0.0) > 0
+
+        def by_area(part: pd.DataFrame) -> pd.DataFrame:
+            table = part.groupby("area", observed=True)[["turbine_MW", "storage_MWh"]].sum()
+            return table[(table["turbine_MW"] > 0) & (table["storage_MWh"] > 0)]
+
+        pumped = by_area(hydro[pumps])
+        rest = by_area(hydro[~pumps & (hydro["inflow_MWh_yr"].fillna(0.0) > 0)])
+        for label, colour, symbol, table in (
+                (PUMPED_INFLOW, "@c:psOpen", "circle", pumped),
+                ("reservoir and run-of-river hydro", "@ink2", "diamond-open", rest)):
+            if len(table):
+                series.append((label, colour, symbol, list(table.index),
+                               table["turbine_MW"].to_numpy(dtype="float64") * MW_TO_GW,
+                               table["storage_MWh"].to_numpy(dtype="float64") * 1e-3))
+    views = []
+    if series:
+        gw = np.concatenate([s[4] for s in series])
+        gwh = np.concatenate([s[5] for s in series])
+        x_low, x_high = float(gw.min()) / 2.0, float(gw.max()) * 2.0
+        y_low, y_high = float(gwh.min()) / 2.0, float(gwh.max()) * 2.0
+        traces, notes = _guides(DURATION_GUIDES, x_low, x_high, y_low, y_high)
+        # A technology sized as one duration everywhere says so beside its name.
+        hours = duration_by_label(ctx.inventory.ratio_facts or {})
+        for label, colour, symbol, areas, power, energy in series:
+            traces.append({
+                "type": "scatter", "mode": "markers",
+                "name": f"{label}, {_num(hours[label], 0)} h" if label in hours else label,
+                "x": _values(power, 4), "y": _values(energy, 4),
+                "text": [f"<b>{display_name(a, zones)}</b> {label}<br>{_num(float(p), 2)} GW, "
+                         f"{_num(float(e), 1 if e < 100 else 0)} GWh<br>"
+                         f"{_duration_text(float(e / p))} at full power"
+                         for a, p, e in zip(areas, power, energy)],
+                "hoverinfo": "text", "meta": {"areas": list(areas)},
+                "marker": {"color": colour, "symbol": symbol, "size": 11,
+                           "line": {"color": colour if symbol.endswith("open") else "@surface",
+                                    "width": 1.5}}})
+        views.append({
+            "label": "Power against energy", "data": traces,
+            "layout": {"height": 480, "annotations": notes,
+                       "xaxis": {"type": "log", "title": {"text": "discharge power, GW"},
+                                 "range": [math.log10(x_low), math.log10(x_high)]},
+                       "yaxis": {"type": "log", "title": {"text": "usable energy, GWh"},
+                                 "range": [math.log10(y_low), math.log10(y_high)]}},
+        })
+
+    def by_technology(label: str, table: pd.DataFrame, title: str, tick: str,
+                      digits: int) -> None:
+        """One bar view: a row per area, a segment per technology, largest first."""
+        table = table.fillna(0.0)
+        table = table.loc[table.sum(axis=1).sort_values(ascending=False).index]
+        table = table[table.sum(axis=1) > 0]
+        if not len(table):
+            return
+        names = [l for l in SERIES if l in table.columns]
+        names += [c for c in table.columns if c not in names]
+        view = _rows_view(label, table, names, title, zones, digits=digits, tick=tick)
+        for trace in view["data"]:
+            if trace["name"] == PUMPED_INFLOW:
+                trace["marker"] = {"color": "@c:psOpen",
+                                   "line": {"color": "@surface", "width": 1}}
+        views.append(view)
+
+    table = data["storage"]
+    stored = table is not None and not table.empty
+    power = (table[[c for c in table.columns if c not in ("charge_GW", "energy_GWh")]]
+             if stored else pd.DataFrame())
+    nodes = ctx.inventory.by_node
+    held = nodes[nodes["grid"].astype(str).isin(grids)] if len(nodes) else pd.DataFrame()
+    energy = (held.assign(label=[storage_label(g) for g in held["grid"].astype(str)])
+              .pivot_table(index="area", columns="label", values="usable_mean_MWh",
+                           aggfunc="sum", fill_value=0.0) * 1e-3
+              if len(held) else pd.DataFrame())
+    if len(pumped):
+        power = power.join((pumped["turbine_MW"] * MW_TO_GW).rename(PUMPED_INFLOW), how="outer")
+        energy = energy.join((pumped["storage_MWh"] * 1e-3).rename(PUMPED_INFLOW), how="outer")
+    if len(power):
+        by_technology("Power, GW", power, "discharge power, GW", " GW", 1)
+    if len(energy):
+        by_technology("Energy, GWh", energy, "usable energy, GWh", " GWh", 0)
+    if not views:
+        return None
+    note = ("Each dot is one technology in one " + level + ": how fast it can discharge against "
+            "how much it holds. The dotted lines join storage of equal duration.")
+    if any(s[2] == "diamond-open" for s in series):
+        note += (" Reservoir and run-of-river hydro is in the first view only, as open diamonds, "
+                 "its turbines against its usable volume: [Hydro](#hydro) has its full account.")
+    return Chart(f"{data['slug']}-storage", f"{data['title']} storage by {level}", views,
+                 note=note)
+
+
+def chart_demand_response(ctx: "ReportContext") -> Optional[Chart]:
+    """Demand response by area and tier, in GW and against the area's own peak."""
+    table, zones = ctx.demand_response, ctx.zones
+    if table is None or table.empty:
+        return None
+    level = level_header(zones)
+    tiers = list(table.columns)
+    order = table.sum(axis=1).sort_values(ascending=False).index
+    table = table.reindex(order)
+
+    def shade(view: Dict) -> Dict:
+        for trace in view["data"]:
+            place = tiers.index(trace["name"]) / max(len(tiers) - 1, 1)
+            trace["marker"] = {"color": f"@seq:{0.3 + 0.65 * place:.2f}",
+                               "line": {"color": "@surface", "width": 1}}
+        return view
+
+    views = [shade(_rows_view("GW", table, tiers, "demand response, GW", zones, tick=" GW"))]
+    peak = ctx.peak
+    if peak is not None and len(peak):
+        whole = peak.reindex(table.index) * MW_TO_GW
+        share = (table.div(whole.where(whole > 0), axis=0) * 100.0).dropna(how="all")
+        if len(share):
+            views.append(shade(_rows_view("Share of peak", share, tiers,
+                                          f"share of the {level}'s highest demand hour", zones,
+                                          tick="%")))
+    return Chart("elec-demand-response", f"Demand response by {level} and tier", views,
+                 note="Tiers from the cheapest, lightest, to the dearest.")
+
+
+def _line_key(name: str, colour: str, width: float = 3) -> Dict:
+    """A legend entry for a line that is not a trace of its own."""
+    return {"type": "scatter", "mode": "lines", "x": [None], "y": [None], "name": name,
+            "line": {"color": colour, "width": width}, "hoverinfo": "skip"}
+
+
+def chart_transfer(ctx: "ReportContext", carrier: str) -> Optional[Chart]:
+    """A carrier's corridors: on the map, as a matrix, and against each area's own peak.
+
+    A corridor's capacity is the mean of its two directions. The map draws it
+    as a line whose width is that capacity, between the centres of its two
+    areas; the matrix has the same numbers to a decimal.
+    """
+    data = ctx.carriers[carrier]
+    per_area, matrix, _ = data["transfer"]
     if matrix is None or matrix.empty:
-        fig, ax = plt.subplots(figsize=(FIG_WIDTH_IN, 3.0))
-        _empty_panel(ax, "No electricity transfer capacity in this scenario")
-        return _finish(fig, out_dir / "fig_interconnection.png")
-
+        return None
+    zones = ctx.zones
+    level, title = level_header(zones), data["title"]
     areas = sorted(set(matrix.index) | set(matrix.columns))
-    size = max(5.0, 0.36 * len(areas) + 2.4)
-    fig, axes = plt.subplots(
-        1, 2, figsize=(FIG_WIDTH_IN, size),
-        gridspec_kw={"width_ratios": [1.0, 0.42]},
-    )
+    grid = matrix.reindex(index=areas, columns=areas).fillna(0.0) * MW_TO_GW
+    views = []
 
-    if shapes is not None and shapes.available:
-        info = _draw_corridors(axes[0], shapes, countries or ZoneShapes(),
-                               zone_matrix, neighbours)
-        _finish_map(axes[0])
-        _corridor_width_legend(axes[0], info)
-        axes[0].set_title("Electricity transfer capacity between bidding zones", fontsize=9)
-    else:
-        _empty_panel(axes[0], (shapes.missing if shapes is not None
-                               else "No map asset") + "\n-- the table above has the capacities")
+    asset = ctx.shapes if zones else ctx.countries
+    if asset is not None and asset.available:
+        geometry = shapes_for_areas(asset, areas, zones)
+        centres = {a: _polygons_centroid(p) for a, p in geometry.items()}
+        largest = float(grid.to_numpy(dtype="float64").max())
+        lines, xs, ys, texts, pairs = [], [], [], [], []
+        inside = False
+        for i, a in enumerate(areas):
+            for b in areas[i + 1:]:
+                capacity = float(grid.at[a, b])
+                if capacity <= 0 or centres.get(a) is None or centres.get(b) is None:
+                    continue
+                internal = country_of(a) == country_of(b)
+                inside = inside or internal
+                (xa, ya), (xb, yb) = centres[a], centres[b]
+                lines.append({
+                    "type": "scatter", "mode": "lines", "x": [round(xa, 4), round(xb, 4)],
+                    "y": [round(ya, 4), round(yb, 4)],
+                    "line": {"color": "@s:1/0.9" if internal else "@s:0/0.85",
+                             "width": round(1.2 + 7.0 * capacity / largest, 2)},
+                    "hoverinfo": "skip", "showlegend": False, "meta": {"ends": [a, b]}})
+                for part in (0.25, 0.5, 0.75):
+                    xs.append(round(xa + (xb - xa) * part, 4))
+                    ys.append(round(ya + (yb - ya) * part, 4))
+                    texts.append(f"<b>{_num(capacity)} GW</b><br>{display_name(a, zones)} - "
+                                 f"{display_name(b, zones)}")
+                    pairs.append([a, b])
+        over = lines + [{"type": "scatter", "mode": "markers", "x": xs, "y": ys, "text": texts,
+                         "hoverinfo": "text", "showlegend": False,
+                         "marker": {"size": 13, "color": "rgba(0,0,0,0)"},
+                         "meta": {"pairs": pairs}}]
+        keys = [_line_key(f"between {plurals(level)}" if not zones else "between countries",
+                          "@s:0")]
+        if inside:
+            keys.append(_line_key("inside one country", "@s:1"))
+        total = (per_area["cross_border_MW"] + per_area["inter_zonal_MW"]) * MW_TO_GW
+        view = _map_view("Map", ctx, {a: "@accent/0.13" for a in areas},
+                         {a: f"<b>{display_name(a, zones)}</b><br>"
+                             f"{_num(float(total.get(a, 0.0)))} GW of {title.lower()} transfer "
+                             f"capacity" for a in areas}, keys, over)
+        if view:
+            views.append(view)
 
-    if peak is not None and not peak.empty and per_area is not None and not per_area.empty:
-        total = (per_area["cross_border_MW"] + per_area["inter_zonal_MW"])
-        share = (total / peak.reindex(total.index)).dropna().sort_values() * 100
-        positions = np.arange(len(share))
-        axes[1].barh(positions, share.to_numpy(dtype="float64"), color="#c46a4f", height=0.74)
-        axes[1].axvline(100, color="#555555", linestyle=":", linewidth=1.0)
-        axes[1].set_yticks(positions)
-        axes[1].set_yticklabels(share.index, fontsize=7)
-        axes[1].set_xlabel("transfer capacity\nas % of own peak demand", fontsize=8)
-        axes[1].grid(axis="x", alpha=0.25)
-        axes[1].tick_params(axis="x", labelsize=7)
-        axes[1].set_title("Over 100% is not an error:\na small, well-connected area\n"
-                          "can exceed its own peak", fontsize=8)
-    else:
-        _empty_panel(axes[1], "Peak demand needs the\ntimeseries files")
+    names = [display_name(a, zones) for a in areas]
+    values = grid.to_numpy(dtype="float64")
+    views.append({
+        "label": "Matrix",
+        "data": [{"type": "heatmap", "x": areas, "y": names,
+                  "z": [[round(float(v), 2) if v > 0 else None for v in row] for row in values],
+                  "colorscale": "@scale:seq", "xgap": 2, "ygap": 2, "hoverongaps": False,
+                  "colorbar": {"title": {"text": "GW", "side": "right"}, "thickness": 12,
+                               "outlinewidth": 0, "len": 0.6},
+                  "hovertemplate": "<b>%{z:,.1f} GW</b><br>%{y} - %{x}<extra></extra>"}],
+        "layout": {"xaxis": {"side": "top", "tickangle": -90, "showgrid": False,
+                             "type": "category"},
+                   "yaxis": {"autorange": "reversed", "categoryorder": "array",
+                             "categoryarray": names, "type": "category"},
+                   "margin": {"t": 70}},
+        "rows": {"axis": "y", "px": 20, "pad": 110}, "cols": {"axis": "x"},
+    })
 
-    if shapes is not None and shapes.available:
-        _keep_names_off_dots(axes[0], info["names"])
-    return _finish(fig, out_dir / "fig_interconnection.png")
+    peak = ctx.peak if carrier == "elec" else data.get("peak")
+    if peak is not None and len(peak) and per_area is not None and not per_area.empty:
+        whole = peak.reindex(per_area.index)
+        share = (per_area[["cross_border_MW", "inter_zonal_MW"]].div(whole.where(whole > 0), axis=0)
+                 * 100.0).dropna(how="all").fillna(0.0)
+        share = share.loc[share.sum(axis=1).sort_values(ascending=False).index].rename(columns={
+            "cross_border_MW": f"to other {plurals(level)}", "inter_zonal_MW": f"inside the {level}"})
+        if len(share):
+            view = _rows_view("Share of peak", share, list(share.columns),
+                              f"transfer capacity as a share of the {level}'s highest demand hour",
+                              zones, digits=0, tick="%")
+            for trace, colour in zip(view["data"], ("@s:0", "@s:1")):
+                trace["marker"] = {"color": colour, "line": {"color": "@surface", "width": 1}}
+            view["layout"]["shapes"] = [{"type": "line", "xref": "x", "yref": "paper", "x0": 100,
+                                         "x1": 100, "y0": 0, "y1": 1,
+                                         "line": {"color": "@ink", "width": 1.5}}]
+            views.append(view)
+    if not views:
+        return None
+    return Chart(f"{data['slug']}-transfer", f"{title} transfer capacity between {plurals(level)}",
+                 views,
+                 note="A corridor is the mean of its two directions, and on the map its width. "
+                      "Beyond the line at 100% a " + level + " has more transfer capacity than "
+                      "its own highest demand hour."
+                      + ("" if zones else " Corridors inside a country show at the bidding-zone "
+                                          "level."))
 
 
-def figure_climate_variability(
-    out_dir: Path,
-    timeseries: Timeseries,
-    material: List[str],
-    zones: bool,
-    ) -> str:
-    """Each area's climate years as a percentage of its own mean.
+#: Hydro types as a reader names them.
+HYDRO_NAMES = {"reservoir": "reservoir", "ror": "run of river", "psOpen": "pumped, with inflow",
+               "psClosed": "pumped, closed loop"}
 
-    Demand and inflow share one axis only because both are normalised. In TWh
-    they cannot: demand moves a couple of per cent across 35 years and inflow
-    moves tens, so demand would draw as a flat line.
+
+def chart_hydro(table: pd.DataFrame, zones: bool,
+                years: Sequence[int] = ()) -> Optional[Chart]:
+    """Each area's hydro by type: the water it receives, the storage, and one against the other.
+
+    The third view is the one that says whether an area can carry water from
+    one season to the next: storage against a year's inflow on log axes, with
+    lines of equal weeks of inflow held.
     """
-    fig, ax = plt.subplots(figsize=(FIG_WIDTH_IN, _barh_height(len(material) * 2)))
-    if not material:
-        _empty_panel(ax, "No area has enough hydro inflow to compare")
-        return _finish(fig, out_dir / "fig_climate_year_variability.png")
+    if table.empty:
+        return None
+    level = level_header(zones)
+    types = [g for g in HYDRO_TYPE_ORDER if g in set(table["grid"])]
+    types += sorted(set(table["grid"]) - set(types))
+    names = {g: HYDRO_NAMES.get(g, g) for g in types}
 
-    annual = timeseries.annual
-    spec = [("inflow_hydro", "hydro inflow", "#5fa8d3"), ("demand_elec", "electricity demand", "#c46a4f")]
-    offset = {"inflow_hydro": -0.18, "demand_elec": 0.18}
-    positions = np.arange(len(material))
+    def wide(column: str) -> pd.DataFrame:
+        frame = (table.pivot_table(index="area", columns="grid", values=column, aggfunc="sum")
+                 .reindex(columns=types).fillna(0.0) * MWH_TO_TWH)
+        frame = frame.loc[frame.sum(axis=1).sort_values(ascending=False).index]
+        return frame[frame.sum(axis=1) > 0].rename(columns=names)
 
-    for key, label, colour in spec:
-        boxes, at = [], []
-        for index, area in enumerate(material):
-            values = annual[(annual["key"] == key) & (annual["area"] == area)]["TWh"]
-            if values.empty or values.mean() == 0:
+    def rows(label: str, frame: pd.DataFrame, unit: str) -> Dict:
+        view = _rows_view(label, frame, [names[g] for g in types], unit, zones, digits=2,
+                          tick=" TWh")
+        for trace in view["data"]:
+            grid = next(g for g in types if names[g] == trace["name"])
+            trace["marker"] = {"color": f"@c:{grid}" if grid in SERIES else "@c:other",
+                               "line": {"color": "@surface", "width": 1}}
+        return view
+
+    views = []
+    inflow, storage = wide("inflow_MWh_yr"), wide("storage_MWh")
+    if len(inflow):
+        views.append(rows("Inflow", inflow, "inflow in a mean climate year, TWh/yr"))
+    if len(storage):
+        views.append(rows("Storage", storage, "usable storage, TWh"))
+
+    fed = table[(table["inflow_MWh_yr"].fillna(0.0) > 0) & (table["storage_MWh"].fillna(0.0) > 0)]
+    if len(fed):
+        x = fed["inflow_MWh_yr"].to_numpy(dtype="float64") * MWH_TO_TWH
+        y = fed["storage_MWh"].to_numpy(dtype="float64") * MWH_TO_TWH
+        x_low, x_high = float(x.min()) / 2.0, float(x.max()) * 2.0
+        y_low, y_high = float(y.min()) / 2.0, float(y.max()) * 2.0
+        traces, notes = _guides(
+            [(weeks / 52.14, name) for weeks, name in ((1, "1 week"), (4.35, "1 month"),
+                                                       (13, "3 months"), (52.14, "1 year"))],
+            x_low, x_high, y_low, y_high)
+        for grid in types:
+            part = fed[fed["grid"] == grid]
+            if part.empty:
                 continue
-            boxes.append((values / values.mean() * 100 - 100).to_numpy(dtype="float64"))
-            at.append(index + offset[key])
-        if not boxes:
+            traces.append({
+                "type": "scatter", "mode": "markers", "name": names[grid],
+                "x": _values(part["inflow_MWh_yr"] * MWH_TO_TWH, 4),
+                "y": _values(part["storage_MWh"] * MWH_TO_TWH, 5),
+                "text": [f"<b>{display_name(r.area, zones)}</b> {names[grid]}<br>"
+                         f"{_num(r.inflow_MWh_yr * MWH_TO_TWH, 1)} TWh/yr of inflow, "
+                         f"{_num(r.storage_MWh * MWH_TO_TWH, 2)} TWh of storage<br>"
+                         f"{_num(r.storage_weeks, 1 if r.storage_weeks < 10 else 0)} weeks of "
+                         f"inflow held" for r in part.itertuples()],
+                "hoverinfo": "text", "meta": {"areas": part["area"].tolist()},
+                "marker": {"color": f"@c:{grid}" if grid in SERIES else "@c:other", "size": 11,
+                           "line": {"color": "@surface", "width": 1.5}}})
+        views.append({
+            "label": "Storage against inflow", "data": traces,
+            "layout": {"height": 480, "annotations": notes,
+                       "xaxis": {"type": "log", "title": {"text": "inflow, TWh/yr"},
+                                 "range": [math.log10(x_low), math.log10(x_high)]},
+                       "yaxis": {"type": "log", "title": {"text": "usable storage, TWh"},
+                                 "range": [math.log10(y_low), math.log10(y_high)]}},
+        })
+    if not views:
+        return None
+    return Chart("hydro-water", f"Hydro by {level} and type: inflow and storage", views,
+                 note=(f"Inflow is the mean of {years_text(years)}. " if years else "")
+                      + "Storage against inflow says who can carry water between seasons: below "
+                      "the week line water passes on as it arrives, towards the year line it "
+                      "can wait for winter.")
+
+
+def chart_hydro_volume(hydro: pd.DataFrame, zones: bool) -> Optional[Chart]:
+    """Hydro storage sized three ways, one inside the other: by type, by area, and by both."""
+    if not len(hydro):
+        return None
+    level = level_header(zones)
+    measures = (("nameplate_MWh", "nameplate", 0.12, 0.78),
+                ("usable_envelope_MWh", "seasonal envelope", 0.5, 0.52),
+                ("usable_mean_MWh", "usable", 0.95, 0.26))
+    types = [g for g in HYDRO_TYPE_ORDER if g in set(hydro["grid"].astype(str))]
+    types += sorted(set(hydro["grid"].astype(str)) - set(types))
+
+    def nested(label: str, table: pd.DataFrame, names: List[str],
+               rows: Optional[Dict] = None) -> Dict:
+        data = []
+        for column, name, shade, width in measures:
+            data.append({
+                "type": "bar", "orientation": "h", "name": name, "y": names,
+                "x": _values(table[column] * MWH_TO_TWH), "width": width,
+                "marker": {"color": f"@seq:{shade}", "line": {"color": "@surface", "width": 1}},
+                "hovertemplate": "<b>%{x:,.2f} TWh</b> " + name + "<br>%{y}<extra></extra>"})
+        view = {"label": label, "data": data,
+                "layout": {"barmode": "overlay", "barcornerradius": 3,
+                           "xaxis": {"title": {"text": "storage, TWh"}},
+                           "yaxis": {"autorange": "reversed", "categoryorder": "array",
+                                     "categoryarray": names, "showgrid": False}}}
+        if rows is None:
+            view["layout"]["height"] = 110 + 44 * len(names)
+        else:
+            view["rows"] = rows
+        return view
+
+    columns = [m[0] for m in measures]
+    by_type = hydro.groupby(hydro["grid"].astype(str), observed=True)[columns].sum()
+    by_type = by_type.reindex(types)
+    views = [nested("By type", by_type, [HYDRO_NAMES.get(g, g) for g in types])]
+    by_area = hydro.groupby("area", observed=True)[columns].sum()
+    by_area = by_area.sort_values("usable_mean_MWh", ascending=False)
+    if len(by_area) > 1:
+        views.append(nested(f"By {level}", by_area,
+                            [display_name(a, zones) for a in by_area.index],
+                            {"axis": "y", "px": 28, "pad": 90}))
+        both = hydro.groupby(["area", hydro["grid"].astype(str)], observed=True)[columns].sum()
+        both = both[both["nameplate_MWh"] > 0]
+        place = {a: i for i, a in enumerate(by_name(by_area.index, zones))}
+        order = sorted(both.index, key=lambda key: (place[key[0]], types.index(key[1])))
+        both = both.reindex(order)
+        names = [f"{display_name(area, zones)}, {HYDRO_NAMES.get(grid, grid)}"
+                 for area, grid in order]
+        if len(names) > len(by_area):
+            views.append(nested(f"By {level} and type", both, names,
+                                {"axis": "y", "px": 28, "pad": 90, "fixed": True,
+                                 "of": {name: area for name, (area, _) in zip(names, order)}}))
+    return Chart("hydro-volume", "Hydro storage sized three ways", views,
+                 note="Usable is the room to move on an average hour, the seasonal envelope the "
+                      "widest swing the bounds permit across a year, the nameplate the ceiling on "
+                      "its own."
+                      + (f" The views by {level} show the ones picked in the top bar."
+                         if len(views) > 1 else ""))
+
+
+def chart_hydro_floor(minimum: pd.DataFrame, zones: bool) -> Optional[Chart]:
+    """How close each storage with a minimum generation comes to its floor, on a log axis."""
+    if not len(minimum) or "state" not in minimum.columns:
+        return None
+    severity = {CHECK_ACT: 0, CHECK_WATCH: 1, CHECK_OK: 2}
+    table = minimum.assign(_s=minimum["state"].map(severity)).sort_values(["_s", "closest_hours"])
+    hours = table["closest_hours"].to_numpy(dtype="float64")
+    short = table["short_hours"].to_numpy(dtype="float64") > 0
+    above = hours[np.isfinite(hours) & (hours > 0) & ~short]
+    floor = 10.0 ** math.floor(math.log10(float(above.min()))) if len(above) else 1.0
+    floor = min(floor, 1.0)
+    top = float(above.max()) * 3.0 if len(above) else 100.0
+    nodes = [str(n) for n in table["node"]]
+    look = {CHECK_OK: ("@ok", "circle"), CHECK_WATCH: ("@warn", "diamond"),
+            CHECK_ACT: ("@bad", "x")}
+    data = []
+    for state in (CHECK_ACT, CHECK_WATCH, CHECK_OK):
+        part = table[table["state"] == state]
+        if part.empty:
             continue
-        drawn = ax.boxplot(boxes, positions=at, widths=0.3,
-                           patch_artist=True, manage_ticks=False,
-                           flierprops={"markersize": 2.0, "markeredgecolor": colour},
-                           **_HORIZONTAL_BOXPLOT)
-        for patch in drawn["boxes"]:
-            patch.set_facecolor(colour)
-            patch.set_alpha(0.75)
-        for part in ("medians", "whiskers", "caps"):
-            for artist in drawn[part]:
-                artist.set_color("#333333")
-                artist.set_linewidth(0.8)
-        ax.plot([], [], color=colour, linewidth=6, alpha=0.75, label=label)
+        xs, ys, texts = [], [], []
+        for r in part.itertuples():
+            below = r.short_hours > 0
+            if not below and not (np.isfinite(r.closest_hours) and r.closest_hours > 0):
+                continue
+            xs.append(floor if below else float(r.closest_hours))
+            ys.append(str(r.node))
+            texts.append(f"<b>{r.node}</b>: {state}<br>"
+                         + (f"below its floor in {r.windows_short} of "
+                            f"{plural(r.windows_run, 'window')}, {_num(r.short_GWh, 1)} GWh short"
+                            if below else
+                            f"{_num(r.closest_hours, 0)} h of its minimum left at the closest, "
+                            f"in {r.closest_year}")
+                         + f"<br>minimum {_num(r.minimum_MW, 0)} MW")
+        colour, symbol = look[state]
+        data.append({"type": "scatter", "mode": "markers", "name": state, "x": _values(xs, 2),
+                     "y": ys, "text": texts, "hoverinfo": "text",
+                     "marker": {"color": colour, "symbol": symbol, "size": 11,
+                                "line": {"color": "@surface", "width": 1.5}}})
+    if not data:
+        return None
+    view = {
+        "label": "hours", "data": data,
+        "layout": {
+            "shapes": [{"type": "line", "xref": "x", "yref": "paper",
+                        "x0": MIN_GEN_MARGIN_HOURS, "x1": MIN_GEN_MARGIN_HOURS, "y0": 0, "y1": 1,
+                        "line": {"color": "@ink2", "width": 1, "dash": "dot"}}],
+            "xaxis": {"type": "log", "range": [math.log10(floor * 0.6), math.log10(top)],
+                      "title": {"text": "least water left above the floor, in hours of the "
+                                        "minimum generation"}},
+            "yaxis": {"autorange": "reversed", "categoryorder": "array", "categoryarray": nodes},
+        },
+        "rows": {"axis": "y", "px": 20, "pad": 90,
+                 "of": {str(n): area_of(str(n), zones) for n in nodes}},
+    }
+    return Chart("hydro-floor", "How close each storage comes to its floor", [view],
+                 note=f"Each storage gives exactly its minimum through every climate window. Left "
+                      f"of the dotted line it comes within {MIN_GEN_MARGIN_HOURS:g} hours of its "
+                      f"floor; a cross at the left edge is a storage that runs short.")
 
-    ax.axvline(0, color="#555555", linestyle=":", linewidth=1.0)
-    ax.set_yticks(positions)
-    ax.set_yticklabels([display_name(a, zones) for a in material], fontsize=8)
-    ax.invert_yaxis()
-    ax.set_xlabel(f"difference from the area's own {len(timeseries.years)}-year mean, %", fontsize=9)
-    ax.grid(axis="x", alpha=0.25)
-    ax.tick_params(axis="x", labelsize=8)
-    ax.legend(fontsize=8, loc="lower right")
-    ax.set_title(f"What {len(timeseries.years)} weather years do to demand and to hydro inflow",
-                 fontsize=10)
-    return _finish(fig, out_dir / "fig_climate_year_variability.png")
 
-
-def figure_netload(out_dir: Path, curves: Dict[str, np.ndarray], zones: bool) -> str:
-    """A net-load duration curve per area, all climate years pooled.
-
-    Each panel keeps its own y axis: the shape is the message, and one shared
-    axis would flatten every small area against Germany.
-    """
-    areas = sorted(curves)
+def chart_inflow_weeks(ctx: "ReportContext") -> Optional[Chart]:
+    """Inflow through the year: each area's mean week, and the system with its range of years."""
+    hydro, zones = ctx.timeseries.hydro, ctx.zones
+    if hydro is None or not hydro.inflow:
+        return None
+    weeks = min(int(hydro.hours) // HOURS_PER_WEEK, 52)
+    if weeks < 8:
+        return None
+    sums: Dict[str, np.ndarray] = {}
+    seen: Dict[str, np.ndarray] = {}
+    for node, series in hydro.inflow.items():
+        if hydro.grid_of.get(node) not in ctx.hydro_set:
+            continue
+        block = np.asarray(series, dtype="float64")[:, :weeks * HOURS_PER_WEEK]
+        finite = np.isfinite(block).reshape(block.shape[0], weeks, HOURS_PER_WEEK)
+        weekly = np.nan_to_num(block).reshape(block.shape[0], weeks, HOURS_PER_WEEK).sum(axis=2)
+        count = finite.sum(axis=2)
+        weekly = np.divide(weekly, count, out=np.zeros_like(weekly), where=count > 0) * MW_TO_GW
+        area = area_of(node, zones)
+        sums[area] = sums.get(area, 0.0) + weekly
+        seen[area] = np.maximum(seen.get(area, 0), count > 0)
+    areas = {a: np.where(seen[a] > 0, sums[a], np.nan) for a in sums
+             if float(np.nansum(sums[a])) > 0}
     if not areas:
-        fig, ax = plt.subplots(figsize=(FIG_WIDTH_IN, 3.0))
-        _empty_panel(ax, "Net load needs the timeseries files")
-        return _finish(fig, out_dir / "fig_netload_duration.png")
+        return None
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=RuntimeWarning)
+        mean = {a: np.nanmean(v, axis=0) for a, v in areas.items()}
+        system = np.nansum(np.stack(list(areas.values())), axis=0)
+        system[~np.any(np.stack([seen[a] for a in areas]) > 0, axis=0)] = np.nan
+        low, high = np.nanmin(system, axis=0), np.nanmax(system, axis=0)
+        middle = np.nanmean(system, axis=0)
+    x = list(range(1, weeks + 1))
+    order = by_name(mean, zones)
 
-    # The system as a panel of its own, drawn under the same rule as its
-    # members: sixteen curves on sixteen scales cannot answer whether the
-    # surplus hours coincide, which is the question the section is for.
-    panels = dict(curves)
-    if len(areas) > 1:
-        panels["system"] = np.sum(
-            np.vstack([curves[a].astype("float64") for a in areas]), axis=0)
-    order = areas + (["system"] if "system" in panels else [])
+    def view(label: str, scaled: bool) -> Dict:
+        def shown(values: np.ndarray, whole: float) -> List:
+            return _values(values / whole * 100.0 if scaled and whole > 0 else values, 3)
 
-    ncols = 4
-    nrows = int(np.ceil(len(order) / ncols))
-    fig, axes = plt.subplots(nrows, ncols, figsize=(FIG_WIDTH_IN, 2.1 * nrows + 0.8))
-    flat = np.atleast_1d(axes).ravel()
+        whole = float(np.nanmean(middle))
+        unit = "%" if scaled else " GW"
+        fmt = "%{y:.0f}" if scaled else "%{y:,.2f}"
+        traces = []
+        if len(hydro.years) > 1:
+            traces += [
+                {"type": "scatter", "mode": "lines", "x": x, "y": shown(low, whole),
+                 "line": {"width": 0}, "hoverinfo": "skip", "showlegend": False},
+                {"type": "scatter", "mode": "lines", "x": x, "y": shown(high, whole),
+                 "line": {"width": 0}, "fill": "tonexty", "fillcolor": "@ink/0.10",
+                 "name": "the system's lowest to highest year", "hoverinfo": "skip",
+                 "legendrank": 2}]
+        for area in order:
+            traces.append({
+                "type": "scatter", "mode": "lines", "name": display_name(area, zones),
+                "x": x, "y": shown(mean[area], float(np.nanmean(mean[area]))),
+                "line": {"color": "@c:hydro/0.55", "width": 1.3}, "meta": {"area": area},
+                "hovertemplate": "<b>" + fmt + unit + "</b> " + display_name(area, zones)
+                                 + "<br>week %{x}<extra></extra>"})
+        traces.append({
+            "type": "scatter", "mode": "lines", "name": "the system", "x": x,
+            "legendrank": 1,
+            "y": shown(middle, whole), "line": {"color": "@ink", "width": 2.5},
+            "hovertemplate": "<b>" + fmt + unit + "</b> the system<br>week %{x}<extra></extra>"})
+        return {"label": label, "data": traces,
+                "layout": {"height": 440,
+                           "xaxis": {"title": {"text": "week of the climate year"},
+                                     "range": [1, weeks], "dtick": 4},
+                           "yaxis": {"title": {"text": "inflow, % of its own mean week"
+                                               if scaled else "inflow, GW"},
+                                     "ticksuffix": "%" if scaled else "", "rangemode": "tozero"}}}
 
-    for ax, area in zip(flat, order):
-        values = np.sort(panels[area].astype("float64"))[::-1] * MW_TO_GW
-        share = np.linspace(0, 100, len(values))
-        ax.plot(share, values, color="#2a4d6e", linewidth=1.2)
-        ax.fill_between(share, values, 0, where=values > 0, color="#2a4d6e", alpha=0.18)
-        negative = values < 0
-        if negative.any():
-            ax.fill_between(share, values, 0, where=negative, color="#d98050", alpha=0.30)
-        ax.axhline(0, color="#555555", linewidth=0.7)
-        name = "the system" if area == "system" else display_name(area, zones)
-        ax.set_title(
-            f"{name}\npeak {values[0]:,.0f} GW, "
-            f"surplus {100.0 * negative.mean():.0f}% of hours",
-            fontsize=7.5,
-        )
-        ax.tick_params(labelsize=6.5)
-        ax.grid(alpha=0.2)
-    for ax in flat[len(order):]:
-        ax.set_visible(False)
+    return Chart("hydro-inflow-weeks", "Inflow through the year",
+                 [view("Share of own mean", True), view("GW", False)],
+                 note=f"The mean week over {years_text(hydro.years)}, one line "
+                      f"per {level_header(zones)}. Double-click a name in the legend to see one "
+                      f"alone.")
 
-    fig.supxlabel("share of all modelled hours, %", fontsize=9)
-    fig.supylabel("net load (demand - wind - solar), GW", fontsize=9)
-    _suptitle(fig, "Net-load duration curves, every climate year pooled")
-    return _finish(fig, out_dir / "fig_netload_duration.png")
+
+def chart_fuel_costs(costs: pd.DataFrame, co2: Optional[float]) -> Optional[Chart]:
+    """Each priced fuel's cost per MWh burned, its carbon stacked on its price, cheapest first."""
+    shown = costs[np.isfinite(costs["price"])]
+    if shown.empty:
+        return None
+    fuels = [str(f) for f in shown["fuel"]]
+    price = shown["price"].to_numpy(dtype="float64")
+    carbon = np.nan_to_num(shown["carbon"].to_numpy(dtype="float64"))
+    total = price + carbon
+    carbon_name = f"carbon at {co2:,.0f} EUR/t" if co2 is not None else "carbon"
+    data = [{
+        "type": "bar", "orientation": "h", "name": "fuel", "y": fuels, "x": _values(price, 2),
+        "marker": {"color": "@s:0", "line": {"color": "@surface", "width": 1}},
+        "hovertemplate": "<b>%{x:,.1f} EUR/MWh</b> fuel<br>%{y}<extra></extra>",
+    }]
+    if carbon.any():
+        data.append({
+            "type": "bar", "orientation": "h", "name": carbon_name, "y": fuels,
+            "x": _values(carbon, 2),
+            "marker": {"color": "@c:coal & lignite", "line": {"color": "@surface", "width": 1}},
+            "hovertemplate": "<b>%{x:,.1f} EUR/MWh</b> carbon<br>%{y}<extra></extra>",
+        })
+    data.append({
+        "type": "scatter", "mode": "text", "y": fuels, "x": _values(total, 2),
+        "text": [f"  {v:,.0f}" for v in total], "textposition": "middle right",
+        "textfont": {"color": "@ink2", "size": 11.5}, "cliponaxis": False,
+        "hoverinfo": "skip", "showlegend": False,
+    })
+    view = {
+        "label": "EUR/MWh", "data": data,
+        "layout": {
+            "barmode": "stack", "barcornerradius": 3,
+            "xaxis": {"title": {"text": "EUR per MWh of fuel burned"},
+                      "range": [0, float(total.max()) * 1.1]},
+            "yaxis": {"autorange": "reversed", "categoryorder": "array", "categoryarray": fuels},
+        },
+        "rows": {"axis": "y", "px": 24, "pad": 84},
+    }
+    return Chart("fuel-costs", "What a MWh of each fuel costs with its carbon paid", [view],
+                 note="Cheapest first: the order in which the fuels compete. It is an order of "
+                      "fuels, not plants; each unit's efficiency can still reorder it.")
+
+
+#: How each quantity that moves between climate years is drawn.
+_VARYING_COLOUR = {"demand_elec": "@s:6", "demand_dheat": "@s:1", "vre": "@c:wind onshore",
+                   "inflow_hydro": "@c:hydro"}
+
+
+def chart_climate_years(timeseries: Timeseries, material: Sequence[str],
+                        zones: bool) -> Optional[Chart]:
+    """Each climate year against the mean: the system's four quantities, then each by area.
+
+    Everything is a percentage of the area's own mean, which is what lets
+    demand and inflow share a scale, and a small area sit beside a large one.
+    """
+    annual = timeseries.annual
+    if annual.empty or len(timeseries.years) < 2:
+        return None
+    level = level_header(zones)
+    labels = dict(_VARYING)
+    keys = [k for k, _ in _VARYING if (annual["key"] == k).any()]
+    views = []
+
+    system = []
+    for key in keys:
+        part = annual[annual["key"] == key].groupby("year", observed=True)["TWh"].sum()
+        mean = float(part.mean())
+        if not mean > 0:
+            continue
+        system.append({
+            "type": "scatter", "mode": "lines+markers", "name": labels[key],
+            "x": [int(y) for y in part.index], "y": _values((part / mean - 1.0) * 100.0, 2),
+            "customdata": _values(part, 1),
+            "line": {"color": _VARYING_COLOUR[key], "width": 2}, "marker": {"size": 5},
+            "hovertemplate": "<b>%{y:+.1f}%</b> " + labels[key]
+                             + " in %{x}<br>%{customdata:,.1f} TWh<extra></extra>"})
+    if system:
+        views.append({"label": "System", "data": system,
+                      "layout": {"height": 420, "hovermode": "x unified",
+                                 "xaxis": {"title": {"text": "climate year"}},
+                                 "yaxis": {"title": {"text": "difference from the mean of all "
+                                                             "years"},
+                                           "ticksuffix": "%", "zerolinecolor": "@ink2",
+                                           "zerolinewidth": 1.5}}})
+    for key in keys:
+        part = annual[annual["key"] == key]
+        wide = part.pivot_table(index="area", columns="year", values="TWh", aggfunc="sum")
+        mean = wide.mean(axis=1)
+        wide = wide[mean > 0]
+        if key == "inflow_hydro" and material:
+            wide = wide[wide.index.isin(set(material))]
+        if wide.empty:
+            continue
+        wide = wide.reindex(by_name(wide.index, zones))
+        mean = wide.mean(axis=1)
+        anomaly = wide.div(mean, axis=0).sub(1.0).mul(100.0)
+        finite = np.abs(anomaly.to_numpy(dtype="float64"))
+        finite = finite[np.isfinite(finite)]
+        if not len(finite):
+            continue
+        reach = max(1.0, float(np.ceil(np.percentile(finite, 98))))
+        names = [display_name(a, zones) for a in wide.index]
+        views.append({
+            "label": _capitalised(labels[key]),
+            "data": [{"type": "heatmap", "x": [int(y) for y in wide.columns], "y": names,
+                      "z": [_values(row, 1) for row in anomaly.to_numpy(dtype="float64")],
+                      "customdata": [_values(row, 2) for row in wide.to_numpy(dtype="float64")],
+                      "colorscale": "@scale:div", "zmid": 0, "zmin": -reach, "zmax": reach,
+                      "xgap": 1, "ygap": 1, "hoverongaps": False,
+                      "colorbar": {"title": {"text": "% from own mean", "side": "right"},
+                                   "ticksuffix": "%", "thickness": 12, "outlinewidth": 0,
+                                   "len": 0.7},
+                      "hovertemplate": "<b>%{z:+.1f}%</b> " + labels[key] + " in %{x}<br>%{y}: "
+                                       "%{customdata:,.2f} TWh<extra></extra>"}],
+            "layout": {"xaxis": {"title": {"text": "climate year"}, "showgrid": False,
+                                 "dtick": 5 if len(wide.columns) > 15 else 1},
+                       "yaxis": {"autorange": "reversed", "categoryorder": "array",
+                                 "categoryarray": names, "type": "category"}},
+            "rows": {"axis": "y", "px": 20, "pad": 100},
+        })
+    if not views:
+        return None
+    return Chart("climate-years", "Each climate year against the mean", views,
+                 note=f"The system's quantities year by year, then each one by {level}: a cell "
+                      f"is that {level}'s year as a difference from its own mean. The colour "
+                      f"scale of each view ends where 98% of its cells do.")
+
+
+def chart_correlations(correlations: pd.DataFrame, floor: Optional[float],
+                       zones: bool) -> Optional[Chart]:
+    """Does a poor year for the resource fall in a high-demand year, area by area.
+
+    Negative is the harder side: the resource is low in the years demand is
+    high, so the two bad years are one year. The axis says so at its ends.
+    """
+    if correlations is None or correlations.empty:
+        return None
+    names = [display_name(a, zones) for a in correlations["area"]]
+    data = []
+    for column, label, colour, symbol in (
+            ("vre", "demand and wind and solar", "@c:wind onshore", "circle"),
+            ("hydro", "demand and hydro inflow", "@c:hydro", "diamond")):
+        if column not in correlations.columns or not correlations[column].notna().any():
+            continue
+        data.append({
+            "type": "scatter", "mode": "markers", "name": label, "y": names,
+            "x": _values(correlations[column], 2),
+            "marker": {"color": colour, "symbol": symbol, "size": 10,
+                       "line": {"color": "@surface", "width": 1.5}},
+            "hovertemplate": "<b>r = %{x:+.2f}</b> " + label + "<br>%{y}<extra></extra>"})
+    if not data:
+        return None
+    shapes = []
+    if floor is not None:
+        shapes.append({"type": "rect", "xref": "x", "yref": "paper", "x0": -floor, "x1": floor,
+                       "y0": 0, "y1": 1, "fillcolor": "@line/0.6", "line": {"width": 0},
+                       "layer": "below"})
+    view = {"label": "r", "data": data,
+            "layout": {"shapes": shapes,
+                       "xaxis": {"title": {"text": "correlation between the year's demand and "
+                                                   "the year's resource"},
+                                 "range": [-1.05, 1.05], "zerolinecolor": "@ink2",
+                                 "tickvals": [-1, -0.5, 0, 0.5, 1],
+                                 "ticktext": ["-1<br><b>harder</b>", "-0.5", "0", "0.5",
+                                              "1<br><b>easier</b>"]},
+                       "yaxis": {"autorange": "reversed", "categoryorder": "array",
+                                 "categoryarray": names}},
+            "rows": {"axis": "y", "px": 20, "pad": 100}}
+    return Chart("climate-correlations",
+                 "Does a poor year for the resource come with a high-demand year?", [view],
+                 note="Negative makes the system **harder** to run: the resource is low in the "
+                      "years demand is high, so the bad years arrive together. Positive makes it "
+                      "**easier**: the resource rises with demand."
+                      + (f" Inside the grey band, |r| below {_num(floor, 2)}, a correlation "
+                         f"cannot be told from noise with this many years."
+                         if floor is not None else ""))
 
 
 # ============================================================================
@@ -4551,40 +5177,426 @@ def _num(value, digits: int = 1) -> str:
     return f"{value:,.{digits}f}"
 
 
+class Cell(NamedTuple):
+    """A table cell with a mark: ``bad`` is a value the reader should look at."""
+    text: str
+    mark: str = ""
+
+
+class Finding(NamedTuple):
+    """One thing that stands out in a chapter: its essence first, then where the detail is."""
+    title: str
+    text: str
+    #: ``warn`` asks the reader to look; ``ok`` says a question was asked and passed.
+    state: str
+    badge: str
+    anchor: str
+    where: str
+
+
 @dataclass
 class Report:
-    lines: List[str] = field(default_factory=list)
+    """The report as blocks, written once and rendered twice.
+
+    ``html()`` is the body of report.html, one file that opens anywhere with
+    its styles, script, figures and their data inside it. ``text()`` is
+    report.md, the numbers alone, for a diff and for a reader without a
+    browser: a figure is there as its title and the table of its numbers, and a
+    block markdown cannot show -- a fold, a strip of key numbers, the
+    abstract's diagram -- as its plain content.
+    """
+    blocks: List[tuple] = field(default_factory=list)
     #: (level, title, anchor) of every heading, for the contents list.
     toc: List[Tuple[int, str, str]] = field(default_factory=list)
 
     def add(self, text: str = "") -> None:
-        self.lines.append(text)
+        """A line of markdown. Blank lines separate paragraphs and lists."""
+        self.blocks.append(("line", text))
 
     def heading(self, anchor: str, title: str, level: int = 2) -> None:
-        self.add(f'<a id="{anchor}"></a>')
-        self.add()
-        self.add(f"{'#' * level} {title}")
-        self.add()
+        self.blocks.append(("heading", level, title, anchor))
         self.toc.append((level, title, anchor))
 
     def table(self, headers, rows) -> None:
-        rendered = md_table(headers, rows)
-        if rendered:
-            self.add(rendered)
-            self.add()
+        if rows:
+            self.blocks.append(("table", list(headers), [list(r) for r in rows]))
 
-    def figure(self, name: str, caption: str, caveat: Optional[str] = None) -> None:
-        self.add(f"![{caption.split('.')[0]}]({name})")
-        self.add(f"*{caption}*")
-        if caveat:
-            # Under the figure it qualifies, not in an end section nobody reads
-            # while looking at the picture.
-            self.add()
-            self.add(f"<sub>{caveat}</sub>")
-        self.add()
+    def chart(self, chart: Optional[Chart]) -> bool:
+        """A figure, where there is one to draw. Says whether there was."""
+        if chart is None or not any(view.get("data") for view in chart.views):
+            return False
+        self.blocks.append(("chart", chart))
+        return True
+
+    def title(self, text: str) -> None:
+        self.blocks.append(("title", text))
+
+    def lede(self, text: str) -> None:
+        self.blocks.append(("lede", text))
+
+    def abstract(self, svg: str, file: str, alt: str,
+                 key: Sequence[Tuple[str, str, str]]) -> None:
+        """The graphical abstract: a diagram whose numbered badges are the key's items.
+
+        ``svg`` is the diagram drawn into the page, ``file`` the same diagram
+        beside report.md, and each key item ``(title, anchor, text)``.
+        """
+        self.blocks.append(("abstract", svg, file, alt, list(key)))
+
+    def contents(self, toc: Sequence[Tuple[int, str, str]]) -> None:
+        """The contents list of report.md. The page builds its own from its sections."""
+        self.blocks.append(("contents", list(toc)))
+
+    def footer(self, text: str) -> None:
+        self.blocks.append(("footer", text))
+
+    def strip(self, items: Sequence[Tuple[str, str]]) -> None:
+        """Key numbers, each a label and a line."""
+        if items:
+            self.blocks.append(("strip", list(items)))
+
+    def findings(self, items: Sequence[Finding]) -> None:
+        if items:
+            self.blocks.append(("findings", list(items)))
+
+    def glance(self, items: Sequence[Tuple[str, str]]) -> None:
+        """Terms and what each means: a table's columns, a check's states."""
+        if items:
+            self.blocks.append(("glance", list(items)))
+
+    def meters(self, items: Sequence[Tuple[str, str, float, float, str]]) -> None:
+        """Shares, each of its own whole: ``(name, where, part, whole, text)``."""
+        if items:
+            self.blocks.append(("meters", list(items)))
+
+    def callout(self, text: str) -> None:
+        self.blocks.append(("callout", text))
+
+    @contextmanager
+    def fold(self, summary: str):
+        """Detail most readers skip: folded shut on the page, inline in markdown."""
+        self.blocks.append(("fold", summary))
+        try:
+            yield
+        finally:
+            self.blocks.append(("/fold",))
 
     def text(self) -> str:
-        return "\n".join(self.lines).rstrip() + "\n"
+        return _render_markdown(self.blocks)
+
+    def html(self) -> Tuple[str, str, str, Dict[str, Dict]]:
+        """``(title, lede, body, figures)`` of the page; the figures by name, as data."""
+        return _render_html(self.blocks)
+
+
+def _md_cell(cell) -> str:
+    if isinstance(cell, Cell):
+        return f"**{cell.text}**" if cell.mark else cell.text
+    return "" if cell is None else str(cell)
+
+
+def _render_markdown(blocks: Sequence[tuple]) -> str:
+    out: List[str] = []
+    for block in blocks:
+        kind = block[0]
+        if kind == "line":
+            out.append(block[1])
+        elif kind == "heading":
+            _, level, title, anchor = block
+            out += [f'<a id="{anchor}"></a>', "", f"{'#' * level} {title}", ""]
+        elif kind == "table":
+            out += [md_table(block[1], [[_md_cell(c) for c in row] for row in block[2]]), ""]
+        elif kind == "chart":
+            chart = block[1]
+            out += [f"*Figure in report.html: {chart.title}.*", ""]
+        elif kind == "title":
+            out += [f"# {block[1]}", ""]
+        elif kind == "lede":
+            out += [block[1], ""]
+        elif kind == "abstract":
+            _, _, name, alt, key = block
+            out += [f"![{alt}]({name})", ""]
+            out += [f"{i}. **[{title}](#{anchor})**: {text}"
+                    for i, (title, anchor, text) in enumerate(key, 1)] + [""]
+        elif kind == "contents":
+            out += ["## Contents", ""]
+            out += [("1. " if depth == 2 else "   - ") + f"[{title}](#{anchor})"
+                    for depth, title, anchor in block[1]] + [""]
+        elif kind == "footer":
+            out += ["---", "", f"*{block[1]}*"]
+        elif kind == "strip":
+            out += [f"- **{label}**: {value}" for label, value in block[1]] + [""]
+        elif kind == "findings":
+            out += [f"- **{f.title}.** {f.text}" for f in block[1]] + [""]
+        elif kind == "glance":
+            out += [f"- **{term}**: {text}" for term, text in block[1]] + [""]
+        elif kind == "meters":
+            out += [f"- **{name}**: {text} ({where})" for name, where, _, _, text in block[1]] + [""]
+        elif kind == "callout":
+            out += [f"> {block[1]}", ""]
+        elif kind == "fold":
+            out += [f"**{block[1]}**", ""]
+    return "\n".join(out).rstrip() + "\n"
+
+
+# ---- the page --------------------------------------------------------------
+
+#: The page's own styles and script, beside docs/assets/docs.css whose looks it
+#: shares. All three are copied into every report.html, so the file needs nothing
+#: beside it.
+PAGE_ASSETS = Path(__file__).resolve().parent / "summary_page"
+DOCS_CSS = _REPO_ROOT / "docs" / "assets" / "docs.css"
+
+#: A first cell that names an area -- 'NOS1 (Norway)', 'DE (Germany)' -- or a
+#: node in one, 'NOS1_psOpen'. Such a row answers the page's area filter.
+_AREA_CELL = re.compile(r"^(?:([A-Z]{2}(?:[A-Z0-9]{2})?) \(([^)]*)\)|([A-Z]{2}[A-Z0-9]{2})_\S+)$")
+_NUMBER = re.compile(r"^[-+−]?[\d,]*\.?\d+\s*(%|x|GW|MW|GWh|TWh)?$")
+_TOTAL_ROWS = {"total", "system"}
+
+
+def _inline(text) -> str:
+    """The markdown this report writes inside a line, as HTML: code, bold, links,
+    italics, and the plain-text dash `` -- `` set as a typeset one."""
+    codes: List[str] = []
+
+    def keep(match) -> str:
+        codes.append(match.group(1))
+        return f"\x00{len(codes) - 1}\x00"
+
+    out = re.sub(r"`([^`]+)`", keep, str(text))
+    out = html.escape(out, quote=False).replace(" -- ", " – ")
+    out = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", out)
+    out = re.sub(r"\[([^\]]+)\]\((#[^)\s]+)\)", r'<a href="\2">\1</a>', out)
+    out = re.sub(r"(?<![\w*])\*(?!\s)([^*]+?)\*(?![\w*])", r"<em>\1</em>", out)
+    return re.sub("\x00(\\d+)\x00",
+                  lambda m: f"<code>{html.escape(codes[int(m.group(1))], quote=False)}</code>", out)
+
+
+def _plain_cell(cell) -> str:
+    text = cell.text if isinstance(cell, Cell) else ("" if cell is None else str(cell))
+    return text.replace("**", "").strip()
+
+
+def _html_table(headers: Sequence[str], rows: Sequence[Sequence]) -> str:
+    """A table whose number columns align right, whose area rows answer the filter,
+    and whose total row stays last when the reader sorts it."""
+    body_rows = [r for r in rows if _plain_cell(r[0]).lower() not in _TOTAL_ROWS]
+    numeric = [j > 0 and any(_NUMBER.match(_plain_cell(r[j])) for r in body_rows)
+               and all(_NUMBER.match(_plain_cell(r[j])) or _plain_cell(r[j]) in ("-", "")
+                       for r in body_rows)
+               for j in range(len(headers))]
+    head = "".join(f'<th{" class=n" if numeric[j] else ""}>{_inline(h)}</th>'
+                   for j, h in enumerate(headers))
+    out = []
+    for row in rows:
+        first = _plain_cell(row[0])
+        attrs = ""
+        if first.lower() in _TOTAL_ROWS:
+            attrs = ' class="total"'
+        else:
+            match = _AREA_CELL.match(first)
+            if match:
+                code = match.group(1) or match.group(3)
+                name = COUNTRY_NAMES.get(country_of(code), "")
+                attrs = f' data-area="{html.escape(f"{code} {country_of(code)} {name}")}"'
+        cells = []
+        for j, cell in enumerate(row):
+            classes = (["n"] if numeric[j] else []) + (
+                ["bad"] if isinstance(cell, Cell) and cell.mark else [])
+            cls = f' class="{" ".join(classes)}"' if classes else ""
+            text = cell.text if isinstance(cell, Cell) else ("" if cell is None else str(cell))
+            cells.append(f"<td{cls}>{_inline(text)}</td>")
+        out.append(f"<tr{attrs}>{''.join(cells)}</tr>")
+    wrap = "tw tall" if len(body_rows) > 12 else "tw"
+    sort = " sortable" if len(body_rows) > 2 else ""
+    return (f'<div class="{wrap}"><table class="data{sort}"><thead><tr>{head}</tr></thead>'
+            f'<tbody>{"".join(out)}</tbody></table></div>')
+
+
+def _render_html(blocks: Sequence[tuple]) -> Tuple[str, str, str, Dict[str, Dict]]:
+    title, lede, out = "", "", []
+    charts: Dict[str, Dict] = {}
+    open_levels: List[int] = []
+    para: List[str] = []
+
+    def flush() -> None:
+        run: List[str] = []
+        items: List[str] = []
+
+        def end_run() -> None:
+            if run:
+                text = " ".join(run)
+                formula = text.startswith("`") and text.endswith("`") and text.count("`") == 2
+                out.append(f'<p{" class=formula" if formula else ""}>{_inline(text)}</p>')
+                run.clear()
+
+        def end_items() -> None:
+            if items:
+                out.append("<ul>" + "".join(f"<li>{_inline(i)}</li>" for i in items) + "</ul>")
+                items.clear()
+
+        for line in para:
+            if line.startswith("- "):
+                end_run()
+                items.append(line[2:])
+            else:
+                end_items()
+                run.append(line.strip())
+        end_run()
+        end_items()
+        para.clear()
+
+    def close_to(level: int) -> None:
+        while open_levels and open_levels[-1] >= level:
+            out.append("</section>")
+            open_levels.pop()
+
+    def open_section(level: int, text: str, anchor: str) -> None:
+        close_to(level)
+        out.append(f'<section id="{anchor}"><h{level}>{_inline(text)}</h{level}>')
+        open_levels.append(level)
+
+    for block in blocks:
+        kind = block[0]
+        if kind == "line":
+            if block[1].strip():
+                para.append(block[1])
+            else:
+                flush()
+            continue
+        flush()
+        if kind == "heading":
+            open_section(block[1], block[2], block[3])
+        elif kind == "title":
+            title = block[1]
+        elif kind == "lede":
+            lede = block[1]
+        elif kind == "abstract":
+            _, svg, _, _, key = block
+            items = "".join(f'<li><a href="#{html.escape(anchor)}">{html.escape(name)}</a>: '
+                            f"{_inline(text)}</li>" for name, anchor, text in key)
+            out.append(f'<section id="abstract" class="abstract"><div class="anatomy">'
+                       f'<figure class="fig"><div class="fig-box">{svg}</div></figure>'
+                       f'<ol class="key">{items}</ol></div></section>')
+        elif kind == "table":
+            out.append(_html_table(block[1], block[2]))
+        elif kind == "chart":
+            chart = block[1]
+            # The outlines its maps draw go to the page once, whichever figures share them.
+            charts[chart.name] = {"views": [{k: v for k, v in view.items() if k != "geo"}
+                                            for view in chart.views]}
+            for view in chart.views:
+                charts.setdefault("@geo", {}).update(view.get("geo", {}))
+            note = _inline(chart.note) if chart.note else ""
+            if chart.caveat:
+                note += f"<small>{_inline(chart.caveat)}</small>"
+            out.append(
+                f'<figure class="fig chart" id="fig-{html.escape(chart.name)}" '
+                f'data-chart="{html.escape(chart.name)}"><div class="chart-head">'
+                f"<h4>{_inline(chart.title)}</h4>"
+                f'<div class="views order" role="group" aria-label="Order"></div>'
+                f'<div class="views show" role="group" aria-label="Show as"></div></div>'
+                f'<div class="fig-box"><div class="plot" style="height:{chart.height}px"></div></div>'
+                + (f"<figcaption>{note}</figcaption>" if note else "") + "</figure>")
+        elif kind == "footer":
+            close_to(0)
+            out.append(f'<footer class="foot"><p>{_inline(block[1])}</p></footer>')
+        elif kind == "strip":
+            out.append('<dl class="strip">' + "".join(
+                f"<div><dt>{html.escape(label)}</dt><dd>{_inline(value)}</dd></div>"
+                for label, value in block[1]) + "</dl>")
+        elif kind == "findings":
+            out.append('<ul class="rules findings">' + "".join(
+                f'<li class="{f.state}"><strong>{_inline(f.title)}</strong><p>{_inline(f.text)}</p>'
+                f'<p class="by"><span class="badge {f.state}">{html.escape(f.badge)}</span>'
+                + (f'<a href="#{f.anchor}">{html.escape(f.where)}</a>' if f.anchor else "")
+                + "</p></li>" for f in block[1]) + "</ul>")
+        elif kind == "glance":
+            out.append('<dl class="glance">' + "".join(
+                f"<div><dt>{_inline(term)}</dt><dd>{_inline(text)}</dd></div>"
+                for term, text in block[1]) + "</dl>")
+        elif kind == "meters":
+            out.append('<dl class="meters">' + "".join(
+                f"<div><dt>{_inline(name)}<small>{_inline(where)}</small></dt>"
+                f'<dd class="track"><i style="width:'
+                f'{0 if not whole else max(0.0, min(100.0, 100.0 * part / whole)):.1f}%"></i></dd>'
+                f"<dd>{_inline(text)}</dd></div>"
+                for name, where, part, whole, text in block[1]) + "</dl>")
+        elif kind == "callout":
+            out.append(f'<div class="callout"><p>{_inline(block[1])}</p></div>')
+        elif kind == "fold":
+            out.append(f'<details class="fold"><summary>{_inline(block[1])}</summary>')
+        elif kind == "/fold":
+            out.append("</details>")
+    flush()
+    close_to(0)
+    return title, lede, "\n".join(out), charts
+
+
+def _script_json(value) -> str:
+    """JSON that can sit inside a script element: no ``</`` to end it early."""
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+
+
+def html_page(pages: Dict[str, Tuple[str, str, str, Dict]], levels: Dict[str, Dict],
+              start: str, folder: str) -> str:
+    """The whole report.html: docs' looks, the page's own script, nothing linked.
+
+    ``pages`` is what ``Report.html()`` gives for each level the page can show,
+    and ``levels`` what the page says of each: its label and its areas. The
+    starting level is written into the page; the others wait in a template
+    each, and every level's figures as data beside them.
+    """
+    def asset(path: Path) -> str:
+        return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+    def page(level: str) -> str:
+        title, lede, body, _ = pages[level]
+        return (f'<header class="page-head"><h1>{_inline(title)}</h1>\n'
+                f'<p class="lede">{_inline(lede)}</p></header>\n{body}')
+
+    css = asset(DOCS_CSS) + "\n" + asset(PAGE_ASSETS / "report.css")
+    data = {"start": start, "levels": levels,
+            "palette": {"series": {k: [v[0], v[1]] for k, v in SERIES.items()},
+                        "slots": [list(s) for s in SLOTS], "seq": SEQUENTIAL, "div": DIVERGING}}
+    others = "\n".join(f'<template data-level="{level}">{page(level)}</template>'
+                       for level in pages if level != start)
+    figures = "\n".join(f'<script type="application/json" id="charts-{level}">'
+                        f"{_script_json(pages[level][3])}</script>" for level in pages)
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{html.escape(pages[start][0])}</title>
+<!-- Written by tools/input_data_summary.py from {html.escape(folder)}/. One file: its styles,
+     scripts, figures and their data are inside it, so it opens anywhere without anything beside it. -->
+<script>document.documentElement.classList.add('js');try{{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}}catch(e){{}}</script>
+<style>
+{css}
+</style>
+</head>
+<body data-toc-depth="3">
+<header class="bar"><span class="brand">Input data summary <small>{html.escape(folder)}</small></span>
+<span class="seg" id="level" role="group" aria-label="Report by"></span>
+<button id="areas" type="button" aria-expanded="false" aria-controls="areas-panel">Areas</button>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+<button class="theme" id="theme" type="button">Theme</button></header>
+<div id="areas-panel" hidden></div>
+<div class="layout">
+<aside class="side" id="side"><nav class="nav" aria-label="Contents"><ul class="toc" id="toc"></ul></nav></aside>
+<main id="main">
+{page(start)}
+</main></div>
+{others}
+<script type="application/json" id="report-data">{_script_json(data)}</script>
+{figures}
+<script>
+{asset(PAGE_ASSETS / PLOTLY_BUNDLE)}
+</script>
+<script>
+{asset(PAGE_ASSETS / "report.js")}
+</script>
+</body></html>
+"""
 
 
 @dataclass
@@ -4593,14 +5605,12 @@ class ReportContext:
     workbook: Workbook
     timeseries: Timeseries
     zones: bool
-    out_dir: Path
     carriers: Dict[str, Dict]
     inventory: StorageInventory
     hydro_set: set
     hydro_table: pd.DataFrame
     hydro_result: "HydroChecks"
     peak: Optional[pd.Series]
-    zone_matrix: pd.DataFrame
     shapes: ZoneShapes
     countries: ZoneShapes
     neighbours: bool
@@ -4618,13 +5628,11 @@ def build_report(
     countries: Optional[ZoneShapes] = None,
     neighbours: bool = True,
     record: Optional[BuildRecord] = None,
-    ) -> Tuple[str, List[str]]:
-    """The whole report.md, and the figure names written beside it."""
-    level = "bidding zone" if zones else "country"
+    ) -> "Report":
+    """The whole report at one level: bidding zones, or the countries they roll up to."""
     record = record if record is not None else BuildRecord()
-    figures: List[str] = []
-    # Both assets, whatever the report's level: the maps are always drawn per
-    # bidding zone, with country borders over them.
+    # Both assets, whatever the report's level: a zone map has the country
+    # borders over it.
     shapes = shapes if shapes is not None else load_zone_shapes(ZONE_ASSET)
     countries = countries if countries is not None else load_zone_shapes(COUNTRY_ASSET)
     # The files are read per zone; a country report is the roll-up of that. The
@@ -4686,175 +5694,332 @@ def build_report(
 
     response, response_costs = demand_response(workbook, classification, zones)
     ctx = ReportContext(
-        workbook=workbook, timeseries=timeseries, zones=zones, out_dir=out_dir,
+        workbook=workbook, timeseries=timeseries, zones=zones,
         carriers=carrier_data, inventory=inventory, hydro_set=hydro_set,
         hydro_table=hydro_table, hydro_result=hydro_result, peak=_peak_demand(timeseries),
-        zone_matrix=transfer_by_area(workbook, True)[1], shapes=shapes, countries=countries,
+        shapes=shapes, countries=countries,
         neighbours=neighbours, demand_response=response, demand_response_costs=response_costs,
     )
-
-    elec = carrier_data["elec"]
-    elec_total = _total_gw(elec["generation"])
-    elec_demand = elec["demand"]
-    demand_total = float(elec_demand["mean"].sum()) if not elec_demand.empty else 0.0
-    to_act = [c.name for c in checks if c.state == CHECK_ACT]
-    to_watch = [c.name for c in checks if c.state == CHECK_WATCH]
-    not_run = [c.name for c in checks if c.state == CHECK_NOT_RUN]
-
-    # ---- lead -------------------------------------------------------------
-    head = Report()
-    head.add(f"# Input data summary -- {workbook.scenario}, {workbook.year}")
-    head.add()
-    lead = (
-        f"This scenario builds a {len(set(country_of(zone_of(n)) for n in workbook.nodes))}-country, "
-        f"{len(set(zone_of(n) for n in workbook.nodes))}-bidding-zone system with "
-        f"{len(workbook.built_units()):,} units across {len(workbook.built_unittypes())} unit "
-        f"types and {_num(elec_total)} GW of electricity generation"
-    )
-    if demand_total:
-        lead += (f", against {_num(demand_total, 0)} TWh/yr of electricity demand averaged over "
-                 f"{plural(len(timeseries.years), 'climate year')}")
-    lead += (". " + ("No check asks for action."
-                    if not to_act else
-                    f"{plural(len(to_act), 'check')} {'asks' if len(to_act) == 1 else 'ask'} "
-                    f"for action: {summarise(to_act)}."))
-    if to_watch:
-        lead += f" {len(to_watch)} worth watching: {summarise(to_watch)}."
-    head.add(lead)
-    head.add()
-
-    # ---- one minute summary ----------------------------------------------
-    head.add("## One minute summary")
-    head.add()
-    head.add(f"- **Scenario**: {workbook.scenario}, {workbook.year}, read from "
-             f"`{workbook.path.name}` in `{workbook.path.parent.name}/`"
-             + (f", built by `{record.config_file}`" if record.config_file else "")
-             + (f" as `{workbook.build}`" if workbook.build else "") + ".")
-    head.add(f"- **Reported by {level}**: {plural(len(presence), level)}"
-             + ("." if zones else "; pass `--zones` to split them into bidding zones."))
-    if timeseries.years:
-        head.add(f"- **Climate windows**: {_window_text(record.config, timeseries)}. Every "
-                 f"chapter reports a mean climate year; What varies between the years shows "
-                 f"how far single years move.")
-    if investment_and_timing(workbook):
-        head.add("- **Not handled yet**: the build lets the fleet change during a run, which "
-                 "this report does not follow; see Build settings.")
-    for carrier, data in carrier_data.items():
-        head.add(f"- **{data['title']}**: {_carrier_summary(ctx, carrier)}.")
-        if carrier == "elec" and not hydro_table.empty:
-            head.add(f"- **Hydro**: {_hydro_summary(ctx)}.")
-    head.add(f"- **Checks**: {len(checks) - len(to_act) - len(to_watch) - len(not_run)} ok, "
-             f"{len(to_watch)} to watch, {len(to_act)} to act on"
-             + (f", {len(not_run)} not run" if not_run else "") + ", see Checks.")
-    head.add()
-
-    summary_rows = [
-        ["Electricity generation", f"{_num(elec_total)} GW",
-         "`p_gnu_io`, elec output side, less storage and demand response"],
-    ]
-    if not elec_demand.empty:
-        worst = elec_demand.loc[elec_demand["mean"].idxmax()]
-        summary_rows.append([
-            "Electricity demand",
-            f"{_num(demand_total, 0)} TWh/yr mean, largest {worst['area']} at {_num(worst['mean'], 0)}",
-            f"`ts_influx_elec`, {plural(len(timeseries.years), 'climate year')}",
-        ])
-    if len(inventory.by_group) and float(inventory.by_group["usable_mean_TWh"].max()):
-        widest = [key for key, _, _ in STORAGE_GROUPS][-1]
-        summary_rows.append([
-            "Electricity storage, with inflow hydro",
-            f"{_num(inventory.by_group.loc[widest, 'usable_mean_TWh'])} TWh usable, "
-            f"{_num(inventory.by_group.loc[widest, 'nameplate_TWh'])} TWh of nameplate",
-            "`p_gnBoundaryPropertiesForStates` + `ts_node_hydro_storage_limits` + `p_gnu_io`",
-        ])
-    price = co2_price(workbook)
-    if price is not None:
-        summary_rows.append(["CO2 price", f"{_num(price, 0)} EUR/t, one value for the run",
-                             "`ts_emissionPriceChange`"])
-    head.table(["What", "Value", "Where it is read from"], summary_rows)
+    cover = peak_cover(ctx)
 
     # ---- the body, whose headings make the contents -----------------------
     body = Report()
     body.heading("build-settings", "Build settings")
     _build_section(body, record, workbook, timeseries)
-
     body.heading("where-the-model-is", "Where the model is")
-    _coverage_section(body, presence, zone_presence, shapes, zones)
-    figures.append(figure_carrier_map(out_dir, shapes, countries, zone_presence, zones,
-                                      neighbours))
-    body.figure(
-        figures[-1],
-        "Each bidding zone filled by the carriers it models, with country borders over the "
-        "top. Industrial steam is not on the map: three carriers make seven fills and a "
-        "colour can carry that, a fourth makes fifteen and it cannot. Take-away: how far "
-        "each carrier reaches, and how much of the map is electricity alone.",
-    )
-    _omissions_section(body, presence, zones)
-
-    figures.extend(_electricity_chapter(body, ctx))
+    _coverage_section(body, ctx, presence, zone_presence)
+    _electricity_chapter(body, ctx, cover)
     _hydro_chapter(body, ctx)
     for carrier, _, _ in CARRIERS:
         if carrier != "elec":
-            figures.extend(_carrier_chapter(body, ctx, carrier))
-
+            _carrier_chapter(body, ctx, carrier)
     body.heading("what-varies-between-the-years", "What varies between the years")
-    material = _material_hydro_areas(timeseries)
-    _variation_section(body, timeseries, material, zones)
-    figures.append(figure_climate_variability(out_dir, timeseries, material, zones))
-    body.figure(
-        figures[-1],
-        f"Each area's climate years as a percentage of that area's "
-        "own mean, so a small country and a large one are comparable. Take-away: a bad weather "
-        "year barely moves electricity demand but can change hydro inflow by tens of per cent.",
-        caveat=("Read from the realised climate years, not the forecast branches: those are "
-                "per-hour quantiles taken across the years, not alternative years of their own."
-                if timeseries.available else None),
-    )
-
+    _variation_section(body, ctx)
     body.heading("fuel-co2-and-emissions", "Fuel, CO2 and emissions")
-    _price_section(body, workbook)
-
+    _price_section(body, ctx)
     body.heading("what-backbone-may-do", "What Backbone may do")
     _permissions_section(body, model_permissions(workbook))
-
     body.heading("checks", "Checks")
-    body.add("Values that cannot be what was meant, capacity that can never run, known gaps, "
-             "and hydro storage that cannot do what the data asks of them. A number that is "
-             "merely surprising is not checked here; it is shown in the tables above. Each "
-             "check is in one of four states, and only one of them asks for anything:")
-    body.add()
-    for state in (CHECK_OK, CHECK_WATCH, CHECK_ACT, CHECK_NOT_RUN):
-        body.add(f"- **{state}**: {CHECK_MEANING[state]}.")
-    body.add()
-    body.table(["Check", "State", "Result"],
-               [[c.name, f"**{c.state}**" if c.state == CHECK_ACT else c.state,
-                 f"**{c.result}**" if c.state == CHECK_ACT else c.result] for c in checks])
-
+    _checks_section(body, ctx, checks)
     body.heading("not-summarized", "Not summarized")
     _not_summarized(body, workbook)
-
     body.heading("what-this-cannot-see", "What this cannot see")
     _limits_section(body, workbook, timeseries, inventory, zones)
+    body.footer(f"Written by `tools/input_data_summary.py` from "
+                f"`{workbook.path.parent.name}/`. Each run rewrites report.html, report.md and "
+                f"`{ABSTRACT_FILE}`; any other file in this folder is left as it is.")
 
-    body.add("---")
-    body.add()
-    body.add(f"*Written by `tools/input_data_summary.py` from "
-             f"`{workbook.path.parent.name}/`. Each run rewrites this report and the figures it "
-             f"draws; any other file in this folder is left as it is.*")
+    # ---- the head: what the build is, then the build in one diagram --------
+    head = Report()
+    head.title(f"Input data summary: {workbook.scenario}, {workbook.year}")
+    head.lede(_lede(ctx, record, checks))
+    svg, file_svg, key = _abstract(ctx, cover, checks)
+    (out_dir / ABSTRACT_FILE).write_bytes(file_svg.encode("utf-8"))
+    head.abstract(svg, ABSTRACT_FILE, ABSTRACT_ALT, key)
+    head.contents(body.toc)
+    return Report(head.blocks + body.blocks)
 
-    # ---- contents, from the headings the body wrote ------------------------
-    head.add("## Contents")
-    head.add()
-    for depth, title, anchor in body.toc:
-        head.add(("1. " if depth == 2 else "   - ") + f"[{title}](#{anchor})")
-    head.add()
-    if not zones:
-        head.add("Country codes roll up the bidding zones: "
-                 + ", ".join(f"**{c}** {n}" for c, n in sorted(COUNTRY_NAMES.items())
-                             if c in {country_of(zone_of(x)) for x in workbook.nodes})
-                 + ".")
-        head.add()
-    return Report(head.lines + body.lines).text(), figures
+
+def _lede(ctx: ReportContext, record: BuildRecord, checks: Sequence[Check]) -> str:
+    """What the build is and what it asks of its reader, in three or four lines."""
+    workbook, timeseries = ctx.workbook, ctx.timeseries
+    built = sorted({zone_of(n) for n in workbook.nodes})
+    elec = ctx.carriers["elec"]
+    text = (f"{workbook.scenario} for {workbook.year}"
+            + (f", built by `{record.config_file}`" if record.config_file else "")
+            + f": {plural(len({country_of(z) for z in built}), 'country')} in "
+            f"{plural(len(built), 'bidding zone')}, {len(workbook.built_units()):,} units and "
+            f"{_num(_total_gw(elec['generation']))} GW of electricity generation")
+    if not elec["demand"].empty:
+        text += (f" against {_num(float(elec['demand']['mean'].sum()), 0)} TWh/yr of "
+                 f"electricity demand")
+    text += "."
+    if timeseries.years:
+        text += (f" Every number is input data for a mean of "
+                 f"{years_text(timeseries.years)}, before Backbone dispatches anything.")
+    acting = [c.name for c in checks if c.state == CHECK_ACT]
+    text += (" No check asks for action." if not acting else
+             f" {plural(len(acting), 'check')} {'asks' if len(acting) == 1 else 'ask'} for "
+             f"action: {summarise(acting)}.")
+    return text
+
+
+#: The graphical abstract, as a file beside report.md.
+ABSTRACT_FILE = "fig_abstract.svg"
+ABSTRACT_ALT = "The build at a glance"
+
+#: Generation the abstract draws as fed by fuel: wind, solar and hydro have boxes
+#: of their own, and hydrogen-fired plant is the arrow from hydrogen.
+FUEL_LABELS = frozenset({"nuclear", "gas", "coal & lignite", "oil", "bio & waste",
+                         "other thermal"})
+
+#: The diagram's classes in docs/assets/docs.css's light theme, written into the
+#: SVG file report.md shows, where no page supplies them. In report.html the
+#: diagram takes the page's own classes and follows its theme.
+_DIAGRAM_STYLE = (
+    ".dg-box{fill:#ffffff;stroke:#cbcac2;stroke-width:1.1}"
+    ".dg-ext{fill:none;stroke:#cbcac2;stroke-dasharray:4 3}"
+    ".dg-store{fill:#f9f9f7;stroke:#cbcac2}"
+    ".dg-cell-bad{fill:#fbecea;stroke:#c0392b;stroke-dasharray:3 2}"
+    ".dg-l{fill:none;stroke:#7a7872;stroke-width:1.3}"
+    ".dg-head{fill:#7a7872}"
+    ".dg-h{font:600 10.5px system-ui,sans-serif;fill:#7a7872;letter-spacing:.07em}"
+    ".dg-t{font:600 13px system-ui,sans-serif;fill:#0b0b0b}"
+    ".dg-s{font:11.5px system-ui,sans-serif;fill:#4c4b48}"
+    ".dg-m{font:11px ui-monospace,Consolas,monospace;fill:#4c4b48}"
+    ".dg-a{font:500 11px system-ui,sans-serif;fill:#7a7872}"
+    ".dg-mid{text-anchor:middle}.dg-end{text-anchor:end}"
+    ".dg-badge circle{fill:#0b0b0b}"
+    ".dg-badge text{font:600 10px system-ui,sans-serif;fill:#f9f9f7;text-anchor:middle}"
+)
+
+
+def _flow_gw(ctx: ReportContext, source: str, target: str) -> float:
+    """GW of units that take ``source`` to make ``target``, on their input side."""
+    consumers = ctx.carriers[source]["consumers"]
+    if consumers is None or consumers.empty:
+        return 0.0
+    made = consumers["label"].astype(str) == f"to {target}"
+    return float(consumers.loc[made, "capacity"].sum()) * MW_TO_GW
+
+
+def _capitalised(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def _abstract(ctx: ReportContext, cover: pd.DataFrame, checks: Sequence[Check],
+              ) -> Tuple[str, str, List[Tuple[str, str, str]]]:
+    """The build in one diagram and its key: ``(page svg, file svg, key)``.
+
+    What feeds electricity on the left, the power system in the middle, the
+    carriers it trades energy with on the right, with the GW of units that turn
+    one into the other on the arrows. Each numbered badge is a chapter, in the
+    report's order, and the key item under its number is that chapter's headline.
+    """
+    level = level_header(ctx.zones)
+    elec = ctx.carriers["elec"]
+    generation = elec["generation"]
+
+    def gw(labels) -> float:
+        if generation.empty:
+            return 0.0
+        return float(generation[[c for c in generation.columns if c in labels]]
+                     .to_numpy(dtype="float64").sum())
+
+    total = _total_gw(generation)
+    demand = float(elec["demand"]["mean"].sum()) if not elec["demand"].empty else 0.0
+    share = potential_vre_share(elec["capacity_factor"], elec["demand"])
+    vre_twh = float(share["system"]) / 100.0 * demand if "system" in share.index else None
+    hourly = ctx.timeseries.hourly.get("demand_elec")
+    highest = float(hourly.sum(axis=1).max()) * MW_TO_GW if hourly is not None else None
+    hydro = ctx.hydro_table
+    inflow = (float(hydro["inflow_MWh_yr"].sum()) * MWH_TO_TWH
+              if len(hydro) and ctx.timeseries.hydro is not None else None)
+    usable = float(hydro["storage_MWh"].sum()) * MWH_TO_TWH if len(hydro) else 0.0
+    co2 = co2_price(ctx.workbook)
+    acting = [c for c in checks if c.state == CHECK_ACT]
+    watching = [c for c in checks if c.state == CHECK_WATCH]
+    years = ctx.timeseries.years
+    others = [(c, t, s) for c, t, s in CARRIERS if c != "elec"]
+
+    # ---- the key, in the report's order: its numbers are the badges --------
+    key: List[Tuple[str, str, str]] = []
+    text = f"{_num(total)} GW of generation"
+    if total:
+        text += f", {_num(100.0 * gw(VRE_LABELS) / total, 0)}% of it wind and solar"
+    if demand:
+        text += f", against {_num(demand, 0)} TWh/yr of demand"
+    lead = _elec_findings(ctx, cover)
+    key.append(("Electricity", "elec", text + "." + (f" {lead[0].title}." if lead else "")))
+    key.append(("Hydro", "hydro", _capitalised(_hydro_summary(ctx)) + "." if len(hydro)
+                else "No hydro is built in this scenario."))
+    for carrier, title, slug in others:
+        key.append((title, slug, _capitalised(_carrier_summary(ctx, carrier)) + "."))
+    spreads = year_spreads(ctx.timeseries)
+    same = bool(spreads) and not years_differ(spreads)
+    if same and years:
+        key.append(("What varies between the years", "what-varies-between-the-years",
+                    f"{years_text(years)}, with the "
+                    f"same weather: no {level} moves by as much as half a per cent between them."))
+    elif spreads and years:
+        key.append(("What varies between the years", "what-varies-between-the-years",
+                    f"{years_text(years)}. In a "
+                    f"typical {level} a single year moves "
+                    + and_join([f"{s['label']} {_spread_text(s['low'], s['high'])}"
+                                for s in spreads]) + " from its mean."))
+    else:
+        key.append(("What varies between the years", "what-varies-between-the-years",
+                    "The climate years were not read."))
+    costs = fuel_costs(ctx.workbook)
+    text = (f"CO2 at {_num(co2, 0)} EUR/t, one value for the run" if co2 is not None
+            else "No CO2 price")
+    named = [(f, float(costs.loc[costs["fuel"] == f, "total"].iloc[0])) for f in
+             ("gas", "coal", "lignite") if f in set(costs["fuel"])
+             and np.isfinite(costs.loc[costs["fuel"] == f, "total"].iloc[0])]
+    if named and co2 is not None:
+        text += ("; with its carbon paid, a MWh of "
+                 + and_join([f"{f} costs {_num(v, 0)} EUR" for f, v in named]))
+    key.append(("Fuel, CO2 and emissions", "fuel-co2-and-emissions", text + "."))
+    text = ("No check asks for action." if not acting else
+            f"{plural(len(acting), 'check')} {'asks' if len(acting) == 1 else 'ask'} for "
+            f"action: {summarise([c.name for c in acting])}.")
+    if watching:
+        text += f" {len(watching)} worth watching."
+    key.append(("Checks", "checks", text))
+    badge_of = {anchor: i for i, (_, anchor, _) in enumerate(key, 1)}
+
+    # ---- the diagram --------------------------------------------------------
+    width, top, box_h, gap = 640, 26, 46, 12
+    feed_x, feed_w, el_x, el_w, oth_x, oth_w = 0, 184, 236, 196, 488, 152
+    rows_y = [top + i * (box_h + gap) for i in range(3)]
+    bottom = rows_y[-1] + box_h
+    band_y, band_h = bottom + 14, 28
+    height = band_y + band_h + 2
+    parts: List[str] = []
+
+    def text_at(x: float, y: float, words: str, cls: str) -> None:
+        parts.append(f'<text class="{cls}" x="{x:g}" y="{y:g}">{html.escape(words)}</text>')
+
+    def badge(x: float, y: float, number: int) -> None:
+        parts.append(f'<g class="dg-badge"><circle cx="{x:g}" cy="{y:g}" r="9"/>'
+                     f'<text x="{x:g}" y="{y + 3.5:g}">{number}</text></g>')
+
+    def arrow(x1: float, y: float, x2: float) -> None:
+        parts.append(f'<path class="dg-l" d="M{x1:g} {y:g} L{x2:g} {y:g}" '
+                     f'marker-end="url(#ah-build)"/>')
+
+    def card(x: float, y: float, w: float, anchor: str, title: str, line: str,
+             present: bool = True) -> None:
+        parts.append(f'<a href="#{anchor}">')
+        parts.append(f'<rect class="{"dg-box" if present else "dg-ext"}" x="{x:g}" y="{y:g}" '
+                     f'width="{w:g}" height="{box_h}" rx="5"/>')
+        text_at(x + 10, y + 19, title, "dg-t")
+        text_at(x + 10, y + 37, line, "dg-s" if present else "dg-a")
+        if anchor in badge_of:
+            badge(x + w - 14, y + 14, badge_of[anchor])
+        parts.append("</a>")
+
+    text_at(feed_x, 13, "WHAT FEEDS IT", "dg-h")
+    text_at(el_x, 13, "THE POWER SYSTEM", "dg-h")
+    text_at(oth_x, 13, "BESIDE IT", "dg-h")
+
+    feeds = [
+        ("elec-generation", "Wind and solar",
+         f"{_num(gw(VRE_LABELS), 0)} GW" + (f" · {_num(vre_twh, 0)} TWh/yr" if vre_twh else ""),
+         bool(gw(VRE_LABELS))),
+        ("hydro", "Hydro",
+         (f"{_num(inflow, 0)} TWh/yr in · {_num(usable, 0)} TWh held" if inflow
+          else f"{_num(usable, 0)} TWh held") if len(hydro) else "none in this build",
+         bool(len(hydro))),
+        ("fuel-co2-and-emissions", "Fuels and nuclear",
+         f"{_num(gw(FUEL_LABELS), 0)} GW" + (f" · CO2 {_num(co2, 0)} EUR/t" if co2 is not None
+                                              else ""),
+         bool(gw(FUEL_LABELS))),
+    ]
+    for (anchor, title, line, present), y in zip(feeds, rows_y):
+        card(feed_x, y, feed_w, anchor, title, line, present)
+        if present:
+            arrow(feed_x + feed_w + 2, y + box_h / 2, el_x - 3)
+
+    rows = [("generation", f"{_num(total)} GW")]
+    if demand:
+        rows.append(("demand", f"{_num(demand, 0)} TWh/yr"))
+    if highest:
+        rows.append(("highest hour", f"{_num(highest, 0)} GW"))
+    stored = float(storage_discharge(elec["storage"]).sum())
+    if stored:
+        rows.append(("storage", f"{_num(stored)} GW"))
+    response = _total_gw(ctx.demand_response)
+    if response:
+        rows.append(("demand response", f"{_num(response)} GW"))
+    corridors = elec["transfer"][2]
+    if corridors:
+        rows.append(("interconnection", f"{_num(corridors['total_GW'])} GW"))
+    parts.append('<a href="#elec">')
+    parts.append(f'<rect class="dg-box" x="{el_x}" y="{top}" width="{el_w}" '
+                 f'height="{bottom - top}" rx="5"/>')
+    text_at(el_x + 10, top + 19, "Electricity", "dg-t")
+    badge(el_x + el_w - 14, top + 14, badge_of["elec"])
+    for i, (label, value) in enumerate(rows[:6]):
+        y = top + 44 + 19 * i
+        text_at(el_x + 10, y, label, "dg-s")
+        text_at(el_x + el_w - 10, y, value, "dg-m dg-end")
+    parts.append("</a>")
+
+    middle = (el_x + el_w + oth_x) / 2
+    for (carrier, title, slug), y in zip(others, rows_y):
+        data = ctx.carriers[carrier]
+        made = _total_gw(data["generation"])
+        wanted = float(data["demand"]["mean"].sum()) if not data["demand"].empty else 0.0
+        present = bool(made or wanted or _capacity_gw(data["consumers"])
+                       or _has_storage(data))
+        line = (" · ".join(p for p in (f"{_num(made)} GW" if made else "",
+                                       f"{_num(wanted, 0)} TWh/yr" if wanted else "") if p)
+                or "built, nothing generates it") if present else "not in this build"
+        card(oth_x, y, oth_w, slug, title, line, present)
+        there, back = _flow_gw(ctx, "elec", carrier), _flow_gw(ctx, carrier, "elec")
+        mid = y + box_h / 2
+        both = there >= 0.05 and back >= 0.05
+        if there >= 0.05:
+            arrow(el_x + el_w + 2, mid - (7 if both else 0), oth_x - 3)
+            parts.append(f'<text class="dg-a dg-mid" x="{middle:g}" y="{mid - (11 if both else 5):g}">'
+                         f"{_num(there)} GW</text>")
+        if back >= 0.05:
+            arrow(oth_x - 2, mid + (7 if both else 0), el_x + el_w + 3)
+            parts.append(f'<text class="dg-a dg-mid" x="{middle:g}" y="{mid + (19 if both else 13):g}">'
+                         f"{_num(back)} GW</text>")
+
+    parts.append('<a href="#what-varies-between-the-years">')
+    parts.append(f'<rect class="dg-store" x="{feed_x}" y="{band_y}" width="{el_x + el_w - feed_x}" '
+                 f'height="{band_h}" rx="5"/>')
+    text_at(feed_x + 10, band_y + 18,
+            (f"{plural(len(years), 'climate year')}, {min(years)}-{max(years)}: "
+             + ("the same weather in each" if same else "every number is their mean"))
+            if years else "No climate year was read", "dg-s")
+    badge(el_x + el_w - 14, band_y + 14, badge_of["what-varies-between-the-years"])
+    parts.append("</a>")
+    parts.append('<a href="#checks">')
+    parts.append(f'<rect class="{"dg-cell-bad" if acting else "dg-box"}" x="{oth_x}" y="{band_y}" '
+                 f'width="{oth_w}" height="{band_h}" rx="5"/>')
+    text_at(oth_x + 10, band_y + 18,
+            f"Checks: {len(acting)} to act on" if acting else "Checks: none to act on", "dg-s")
+    badge(oth_x + oth_w - 14, band_y + 14, badge_of["checks"])
+    parts.append("</a>")
+
+    marker = ('<defs><marker id="ah-build" viewBox="0 0 10 10" refX="9" refY="5" '
+              'markerWidth="7" markerHeight="7" orient="auto">'
+              '<path class="dg-head" d="M0 0 L10 5 L0 10 z"/></marker></defs>')
+    label = html.escape(f"{ABSTRACT_ALT}: what feeds its electricity, the power system, the "
+                        f"carriers beside it, its climate years and its checks, each numbered "
+                        f"as its chapter")
+    drawing = marker + "".join(parts)
+    page = (f'<svg viewBox="0 0 {width} {height}" style="--min:560px; --max:760px" role="img" '
+            f'aria-label="{label}">{drawing}</svg>')
+    file = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+            f'width="{width}" height="{height}" role="img" aria-label="{label}">'
+            f"<style>{_DIAGRAM_STYLE}</style>"
+            f'<rect width="{width}" height="{height}" fill="#ffffff"/>{drawing}</svg>\n')
+    return page, file, key
 
 
 def _carrier_summary(ctx: ReportContext, carrier: str) -> str:
@@ -4946,43 +6111,293 @@ def _material_hydro_areas(timeseries: Timeseries) -> List[str]:
     return means[means >= MATERIAL_HYDRO_TWH].sort_values(ascending=False).index.tolist()
 
 
-def _electricity_chapter(report: Report, ctx: ReportContext) -> List[str]:
-    """Electricity: every subsection, always, each saying so when it has nothing."""
+def _electricity_chapter(report: Report, ctx: ReportContext, cover: pd.DataFrame) -> None:
+    """Electricity: its key numbers, what stands out, then one figure per subsection.
+
+    Every subsection is always there, saying so when it has nothing. ``cover``
+    is ``peak_cover``.
+    """
+    data = ctx.carriers["elec"]
     report.heading("elec", "Electricity")
-    _chapter_opening(report, ctx, "elec")
+    if data["generation"].empty and data["demand"].empty and data["consumers"].empty:
+        report.add("Nothing in this scenario produces, consumes or demands electricity.")
+        report.add()
+        return
+    report.strip(_elec_strip(ctx))
+    report.findings(_elec_findings(ctx, cover))
     report.heading("elec-generation", "Generation", 3)
-    figures = _generation_subsection(report, ctx, "elec")
+    _generation_subsection(report, ctx, "elec")
     report.heading("elec-consumption", "Consumption", 3)
     _consumption_subsection(report, ctx, "elec")
     report.heading("elec-net-load", "Net load", 3)
-    figures += _netload_subsection(report, ctx)
+    _netload_subsection(report, ctx, cover)
     report.heading("elec-interconnection", "Interconnection", 3)
-    figures += _transfer_subsection(report, ctx)
+    _transfer_subsection(report, ctx, "elec")
     report.heading("elec-storage", "Storage", 3)
-    figures += _elec_storage_subsection(report, ctx)
+    _elec_storage_subsection(report, ctx)
     report.heading("elec-demand-management", "Demand management", 3)
     _demand_management_subsection(report, ctx)
-    return figures
 
 
-def _carrier_chapter(report: Report, ctx: ReportContext, carrier: str) -> List[str]:
-    """District heat, steam or hydrogen; corridors and storage only where the build has them."""
+def peak_cover(ctx: ReportContext) -> pd.DataFrame:
+    """Per area, and for the system: the net-load peak and what could cover it.
+
+    Columns, GW unless named: ``peak``, ``p1`` (the first percentile),
+    ``minimum``, ``surplus`` (% of hours below zero), ``vre`` (wind and solar
+    energy as % of demand), ``firm``, ``shifting`` (storage and demand
+    response), ``imports`` and ``left`` = firm + shifting + imports - peak,
+    NaN where a term is unknown. The system row adds the areas hour by hour, so
+    peaks that do not coincide are netted, and has no imports: trade between
+    its members cancels. Empty without the hourly series.
+    """
+    elec = ctx.carriers["elec"]
+    curves = netload_by_area(ctx.timeseries) if ctx.timeseries.available else {}
+    if not curves:
+        return pd.DataFrame()
+    split = firm_and_shifting(elec["capacity"])
+    transfer = elec["transfer"][0]
+    imports = (transfer["cross_border_MW"] * MW_TO_GW if transfer is not None
+               and not transfer.empty else pd.Series(dtype="float64"))
+    vre = potential_vre_share(elec["capacity_factor"], elec["demand"])
+    series = dict(curves)
+    if len(curves) > 1:
+        series["system"] = np.sum(np.vstack([v.astype("float64") for v in curves.values()]),
+                                  axis=0)
+
+    def part(area: str, column: str) -> float:
+        if split.empty:
+            return np.nan
+        if area == "system":
+            return float(split[column].sum())
+        return float(split.loc[area, column]) if area in split.index else np.nan
+
+    rows = {}
+    for area, values in series.items():
+        gw = values.astype("float64") * MW_TO_GW
+        imported = 0.0 if area == "system" else (
+            float(imports[area]) if area in imports.index else np.nan)
+        rows[area] = {
+            "peak": float(gw.max()), "p1": float(np.percentile(gw, 1)),
+            "minimum": float(gw.min()), "surplus": 100.0 * float((gw < 0).mean()),
+            "vre": float(vre[area]) if area in vre.index else np.nan,
+            "firm": part(area, "firm_GW"), "shifting": part(area, "shifting_GW"),
+            "imports": imported, "hours": len(gw),
+        }
+    table = pd.DataFrame.from_dict(rows, orient="index")
+    table["left"] = table["firm"] + table["shifting"] + table["imports"] - table["peak"]
+    return table
+
+
+def _elec_strip(ctx: ReportContext) -> List[Tuple[str, str]]:
+    """The chapter's key numbers: one per subsection, the figure a reader quotes."""
+    data, level = ctx.carriers["elec"], level_header(ctx.zones)
+    items = []
+    generation = data["generation"]
+    total = _total_gw(generation)
+    if total:
+        vre = float(generation[[c for c in generation.columns if c in VRE_LABELS]]
+                    .to_numpy(dtype="float64").sum())
+        items.append(("Generation", f"{_num(total)} GW, {_num(100.0 * vre / total, 0)}% of it "
+                                    f"wind and solar"))
+    demand = data["demand"]
+    if not demand.empty:
+        text = f"{_num(float(demand['mean'].sum()), 0)} TWh/yr"
+        hourly = ctx.timeseries.hourly.get("demand_elec")
+        if hourly is not None:
+            text += f", {_num(float(hourly.sum(axis=1).max()) * MW_TO_GW, 0)} GW in its highest hour"
+        items.append(("Demand", text))
+    share = potential_vre_share(data["capacity_factor"], data["demand"])
+    if "system" in share.index:
+        items.append(("Wind and solar energy", f"{_num(float(share['system']), 0)}% of demand "
+                                               f"over a year, none of it curtailed"))
+    table = data["storage"]
+    if table is not None and not table.empty:
+        text = (f"{_num(float(storage_discharge(table).sum()))} GW holding "
+                f"{_num(float(table['energy_GWh'].sum()), 0)} GWh")
+        groups = ctx.inventory.by_group
+        widest = STORAGE_GROUPS[-1][0]
+        if len(groups) and widest in groups.index:
+            text += f"; {_num(float(groups.loc[widest, 'usable_mean_TWh']))} TWh with inflow hydro"
+        items.append(("Storage", text))
+    response = ctx.demand_response
+    if response is not None and not response.empty:
+        totals = response.sum(axis=1)
+        items.append(("Demand response", f"{_num(float(totals.sum()))} GW in "
+                                         f"{plural(int((totals > 0).sum()), level)}"))
+    corridors = data["transfer"][2]
+    if corridors:
+        items.append(("Interconnection", f"{_num(corridors['total_GW'])} GW on "
+                                         f"{plural(corridors['pairs'], 'corridor')}"))
+    return items
+
+
+def _elec_findings(ctx: ReportContext, cover: pd.DataFrame) -> List[Finding]:
+    """What stands out, most weight first: the worst hour, energy, capacity that cannot run."""
+    data, level = ctx.carriers["elec"], level_header(ctx.zones)
+    out = []
+    if not cover.empty:
+        areas = cover.drop(index="system", errors="ignore")
+        known = areas[areas["left"].notna()]
+        short = known[known["left"] < 0].sort_values("left")
+        spare = float(cover.loc["system", "left"]) if "system" in cover.index else np.nan
+        system = (f" The system, its {plurals(level)} added hour by hour, has "
+                  f"{_num(spare, 0)} GW to spare." if np.isfinite(spare) else "")
+        if len(short):
+            out.append(Finding(
+                f"{plural(len(short), level)} cannot cover "
+                f"{'its' if len(short) == 1 else 'their'} own worst hour",
+                "Firm plant, storage, demand response and every import corridor at full fall short "
+                "of the net-load peak in "
+                + summarise([f"{a} by {_num(-v)} GW" for a, v in short["left"].items()])
+                + "." + system,
+                "warn", "screening", "elec-net-load", "Net load"))
+        elif len(known):
+            tightest = known["left"].idxmin()
+            out.append(Finding(
+                f"Every {level} can cover its own worst hour",
+                f"From firm plant, storage, demand response and imports at full. The tightest is "
+                f"{tightest}, with {_num(float(known.loc[tightest, 'left']))} GW to spare." + system,
+                "ok", "screening", "elec-net-load", "Net load"))
+
+    share = potential_vre_share(data["capacity_factor"], data["demand"])
+    if "system" in share.index:
+        areas = share.drop("system")
+        parts = []
+        over = areas[areas >= 100].sort_values(ascending=False)
+        if len(over):
+            parts.append(f"{plural(len(over), level)} could make {'its' if len(over) == 1 else 'their'} "
+                         f"whole year from them, so the question there is timing: "
+                         + summarise([f"{a} {_num(v, 0)}%" for a, v in over.items()]) + ".")
+        if not cover.empty and "system" in cover.index:
+            parts.append(f"Across the system they exceed demand in "
+                         f"{_num(float(cover.loc['system', 'surplus']), 0)}% of hours.")
+        out.append(Finding(
+            f"Wind and solar could make {_num(float(share['system']), 0)}% of the year's demand",
+            " ".join(parts) or "At the build's capacity factors, against mean demand.",
+            "info", "energy", "elec-net-load", "Net load"))
+
+    return out + _capacity_findings(data, "elec", ctx.zones)
+
+
+def _carrier_chapter(report: Report, ctx: ReportContext, carrier: str) -> None:
+    """District heat, steam or hydrogen in electricity's shape.
+
+    Corridors and storage get a subsection only where the build has them.
+    """
     data = ctx.carriers[carrier]
-    slug = data["slug"]
-    report.heading(slug, data["title"])
+    slug, title = data["slug"], data["title"]
+    report.heading(slug, title)
     if not _chapter_opening(report, ctx, carrier):
-        return []
+        return
+    report.strip(_carrier_strip(ctx, carrier))
+    report.findings(_carrier_findings(ctx, carrier))
     report.heading(f"{slug}-generation", "Generation", 3)
-    figures = _generation_subsection(report, ctx, carrier)
+    _generation_subsection(report, ctx, carrier)
     report.heading(f"{slug}-consumption", "Consumption", 3)
     _consumption_subsection(report, ctx, carrier)
     if data["transfer"][2]:
         report.heading(f"{slug}-interconnection", "Interconnection", 3)
-        _carrier_transfer_subsection(report, ctx, carrier)
+        _transfer_subsection(report, ctx, carrier)
     if _has_storage(data):
         report.heading(f"{slug}-storage", "Storage", 3)
         _carrier_storage_subsection(report, ctx, carrier)
-    return figures
+
+
+def _carrier_strip(ctx: ReportContext, carrier: str) -> List[Tuple[str, str]]:
+    """A carrier's key numbers, one per subsection."""
+    data, level = ctx.carriers[carrier], level_header(ctx.zones)
+    items = []
+    generated = _total_gw(data["generation"])
+    if generated:
+        links = data["links"] or {}
+        text = f"{_num(generated)} GW"
+        made = links.get("from_elec_GW", 0.0)
+        if made:
+            text += f", {_num(100.0 * made / generated, 0)}% of it made from electricity"
+        co = links.get("co_GW", 0.0)
+        if co:
+            text += f", {_num(100.0 * co / generated, 0)}% combined heat and power"
+        items.append(("Generation", text))
+    demand = data["demand"]
+    if not demand.empty:
+        text = f"{_num(float(demand['mean'].sum()), 0)} TWh/yr"
+        if data["demand_is_constant"] and len(data["peak"]):
+            text += f", {_num(float(data['peak'].sum()) * MW_TO_GW)} GW in every hour"
+        items.append(("Demand", text))
+    consumed = _capacity_gw(data["consumers"])
+    if consumed:
+        products = sorted({str(c).removeprefix("to ") for c in data["consumers"]["label"]})
+        items.append(("Consumers", f"{_num(consumed)} GW making "
+                                   + and_join([CARRIER_TITLES.get(p, p).lower()
+                                               if p in CARRIER_TITLES else p for p in products])))
+    if _has_storage(data):
+        items.append(("Storage", f"{_num(float(storage_discharge(data['storage']).sum()))} GW "
+                                 f"holding {_num(float(data['storage']['energy_GWh'].sum()), 0)} GWh"))
+    corridors = data["transfer"][2]
+    if corridors:
+        items.append(("Interconnection", f"{_num(corridors['total_GW'])} GW on "
+                                         f"{plural(corridors['pairs'], 'corridor')}"))
+    return items
+
+
+def _carrier_findings(ctx: ReportContext, carrier: str) -> List[Finding]:
+    """What stands out for a carrier other than electricity, most weight first."""
+    data, zones = ctx.carriers[carrier], ctx.zones
+    level, title, slug = level_header(zones), data["title"].lower(), data["slug"]
+    out = _capacity_findings(data, carrier, zones)
+    demand, generation = data["demand"], data["generation"]
+    if not demand.empty:
+        by_demand = demand.set_index("area")["mean"].sort_values(ascending=False)
+        making = (set(generation.index[generation.sum(axis=1) > 0])
+                  if not generation.empty else set())
+        without = [a for a in by_demand.index if a not in making and by_demand[a] > 0]
+        if without:
+            where = (f"{slug}-interconnection", "Interconnection") if data["transfer"][2] else (
+                f"{slug}-consumption", "Consumption")
+            out.append(Finding(
+                f"{plural(len(without), level)} {'demands' if len(without) == 1 else 'demand'} "
+                f"{title} but {'generates' if len(without) == 1 else 'generate'} none",
+                "What they use has to come from elsewhere: "
+                + summarise([f"{display_name(a, zones)} {_num(by_demand[a])} TWh/yr"
+                             for a in without], sep="; ") + ".",
+                "info", "screening", *where))
+    elif not generation.empty and carrier not in DEMAND_FAMILY:
+        out.append(Finding(
+            f"Nothing demands {title} directly",
+            f"Its only outlet is the units that consume it, and Backbone decides when they run.",
+            "info", "demand", f"{slug}-consumption", "Consumption"))
+    return out
+
+
+def _capacity_findings(data: Dict, carrier: str, zones: bool) -> List[Finding]:
+    """Production capacity that can never all run: far above every use, or with no use at all."""
+    uses = data["against_uses"]
+    if uses is None or uses.empty:
+        return []
+    level, title = level_header(zones), data["title"].lower()
+    anchor = f"{data['slug']}-consumption"
+    out = []
+    big = oversized(uses)
+    if len(big):
+        out.append(Finding(
+            f"Dispatchable {title} capacity is {OVERSIZE_RATIO:g} times every use or more in "
+            f"{plural(len(big), level)}",
+            "Largest excess first, with the GW that can never run: "
+            + summarise([f"{a} {_ratio_text(r)}, {_num(s)} GW"
+                         for a, r, s in zip(big.index, big["ratio"], big["stranded"])], sep="; ")
+            + ". Capacity this far above every use usually means a capacity in the source data "
+              "is wrong.",
+            "warn", "check", anchor, "Consumption"))
+    idle = uses[np.isinf(uses["ratio"])]
+    if len(idle):
+        out.append(Finding(
+            f"{plural(len(idle), level)} {'produces' if len(idle) == 1 else 'produce'} {title} "
+            f"with no use for it at all",
+            summarise([f"{a} {_num(p)} GW" for a, p in
+                       idle["production"].sort_values(ascending=False).items()])
+            + ". No demand, consumer or corridor takes it.",
+            "warn", "check", anchor, "Consumption"))
+    return out
 
 
 def _has_storage(data: Dict) -> bool:
@@ -5039,85 +6454,63 @@ def _chapter_opening(report: Report, ctx: ReportContext, carrier: str) -> bool:
     return True
 
 
-def _generation_subsection(report: Report, ctx: ReportContext, carrier: str) -> List[str]:
-    """Generation capacity, its links to electricity, its figures; for electricity, its yield."""
-    data = ctx.carriers[carrier]
-    zones = ctx.zones
+def _generation_subsection(report: Report, ctx: ReportContext, carrier: str) -> None:
+    """What a carrier is made with: capacity by technology, then what wind and solar yield."""
+    data, zones = ctx.carriers[carrier], ctx.zones
     generation, title = data["generation"], data["title"]
+    level = level_header(zones)
     if generation.empty:
         report.add(f"Nothing generates {title.lower()} in this scenario.")
         report.add()
-    else:
-        produced = _total_gw(generation)
-        labels = list(generation.columns)
-        ordered = generation.sum(axis=1).sort_values(ascending=False)
-        rows = []
-        for area in ordered.index:
-            row = [display_name(area, zones)]
-            row += [_num(generation.loc[area, l]) if generation.loc[area, l] else "-"
-                    for l in labels]
-            row.append(f"**{_num(ordered[area])}**")
-            rows.append(row)
-        rows.append(["**total**"] + [f"**{_num(generation[l].sum())}**" for l in labels]
-                    + [f"**{_num(produced)}**"])
-        report.add("Generation capacity, GW, output side only -- a unit that also consumes "
-                   "another carrier is counted once, here." + _moved_text(data))
-        report.add()
-        report.table([level_header(zones)] + labels + ["total"], rows)
-        links = _links_text(data, carrier)
-        if links:
-            report.add(links)
-            report.add()
-
-    names = []
-    name = figure_carrier(ctx.out_dir, data["slug"], title, generation, data["demand"],
-                          data["consumers"], zones)
-    if name:
-        names.append(name)
-        report.figure(
-            name,
-            f"{title} generation capacity and annual demand, in the same area order. Take-away: "
-            f"what each area has built for this carrier, read directly against what it uses.",
-            caveat=("Technologies are grouped by the grids each unit connects, not by its unit "
+        return
+    drawn = report.chart(chart_capacity(
+        data, zones, () if data["demand_is_constant"] else ctx.timeseries.years))
+    labels = [l for l in STACK_ORDER if l in generation.columns]
+    labels += [c for c in generation.columns if c not in labels]
+    ordered = generation.sum(axis=1).sort_values(ascending=False)
+    rows = [[display_name(area, zones)]
+            + [_num(generation.loc[area, l]) if generation.loc[area, l] else "-" for l in labels]
+            + [f"**{_num(ordered[area])}**"] for area in ordered.index]
+    rows.append(["**total**"] + [f"**{_num(generation[l].sum())}**" for l in labels]
+                + [f"**{_num(_total_gw(generation))}**"])
+    links = _links_text(data, carrier)
+    counted = ("Output capacity by technology, output side only: a unit that also consumes "
+               "another carrier is counted once, here." + _moved_text(data)
+               + (f" {links}" if links else ""))
+    if carrier == "elec":
+        counted += (" Technologies are grouped by the grids each unit connects, not by its unit "
                     "type's name: pumped hydro with natural inflow counts as hydro, closed-loop "
-                    "pumped hydro as storage. Capacity that fits no group is counted under Checks."
-                    if carrier == "elec" else None),
-        )
-    name = figure_carrier_mix(ctx.out_dir, data["slug"], title, generation, zones)
-    if name:
-        names.append(name)
-        report.figure(
-            name,
-            f"Each area's {title.lower()} generation capacity as shares of its own total, so a "
-            f"small area reads as clearly as a large one. Take-away: which technologies each "
-            f"area relies on.",
-        )
+                    "pumped hydro as storage, and capacity that fits no group is counted under "
+                    "Checks. Hydro is turbine capacity; what the water allows it is in "
+                    "[Hydro](#hydro).")
+    if drawn:
+        with report.fold(f"Numbers: capacity by {level} and technology, GW"):
+            report.table([level] + labels + ["total"], rows)
+            report.add(counted)
+            report.add()
+    else:
+        report.table([level] + labels + ["total"], rows)
+        report.add(counted)
+        report.add()
 
-    if carrier == "elec" and not data["capacity_factor"].empty:
-        factors = data["capacity_factor"]
-        flows = sorted(factors["flow"].unique())
-        rows = []
-        for area in sorted(factors["area"].unique()):
-            part = factors[factors["area"] == area].set_index("flow")
-            rows.append([display_name(area, zones)] + [
-                f"{part.loc[f, 'cf']:.0%} ({_num(part.loc[f, 'capacity_GW'])} GW)"
-                if f in part.index else "-" for f in flows
-            ])
-        report.add(f"What the wind and solar fleets actually yield, over "
-                   f"{plural(len(ctx.timeseries.years), 'climate year')}:")
+    factors = data["capacity_factor"]
+    if factors.empty:
+        return
+    flows = [f for f in VRE_FAMILIES if f in set(factors["flow"])]
+    cf = factors.pivot_table(index="area", columns="flow", values="cf", aggfunc="first")
+    cf = cf.sort_values(flows[0], ascending=False, na_position="last")
+    rows = [[display_name(area, zones)]
+            + [f"{cf.loc[area, f]:.0%}" if f in cf.columns and pd.notna(cf.loc[area, f]) else "-"
+               for f in flows]
+            for area in cf.index]
+    report.chart(chart_yield(factors, zones, ctx.timeseries.years))
+    with report.fold("Numbers: what wind and solar yield"):
+        report.table([level] + [VRE_FAMILIES[f][1] for f in flows], rows)
+        report.add(f"Capacity factors over {years_text(ctx.timeseries.years)}, "
+                   f"each {level}'s fleet weighted by capacity, so a 200 MW zone cannot count "
+                   f"for as much as a 12 GW one: `capacity factor = sum over nodes(capacity x "
+                   f"its own factor) / sum over nodes(capacity)`")
         report.add()
-        report.add("`capacity factor = sum over nodes(capacity x its own factor) / "
-                   "sum over nodes(capacity)`")
-        report.add()
-        report.table([level_header(zones)] + [f"{f} CF" for f in flows], rows)
-        report.add("*Weighted, so a 200 MW zone cannot count for as much as a 12 GW one.*")
-        report.add()
-    if carrier == "elec" and not ctx.hydro_table.empty:
-        report.add("Hydro here is turbine capacity. What the water allows it -- how much each "
-                   "storage holds, what flows in, and what the turbines must keep generating -- is "
-                   "in [Hydro](#hydro).")
-        report.add()
-    return names
 
 
 def _moved_text(data: Dict) -> str:
@@ -5220,37 +6613,42 @@ def _consumption_subsection(report: Report, ctx: ReportContext, carrier: str) ->
             rows.append(row)
         rows.append(["**total**"] + ([f"**{_num(float(by_demand.sum()))}**", ""] if demanded else [])
                     + [f"**{_num(float(pivot[c].sum()))}**" for c in pivot.columns])
+        headers = ([level_header(zones)] + (["demand TWh/yr", "peak GW"] if demanded else [])
+                   + [f"{c} GW" for c in pivot.columns])
 
-        if not demand.empty and data["demand_is_constant"]:
-            source = (" Demand is a constant hourly rate in `p_gn`'s `influx` column, the same in "
-                      "every climate year, so its peak is that rate.")
-        elif not demand.empty:
-            source = (f" Demand is the mean over {plural(len(timeseries.years), 'climate year')} "
-                      f"and its peak the highest hour in any of them; [What varies between the "
-                      f"years](#what-varies-between-the-years) shows how far single years move.")
-        else:
-            source = ""
-        if pivot.empty:
-            what = f"Demand for {title}."
-        else:
-            what = (f"{'Demand, and the units' if demanded else 'The units'} that consume "
-                    f"{title}, GW, by what they make from it. A consuming unit is not demand: "
-                    f"Backbone decides when it runs.")
-        report.add(what + source)
-        report.add()
-        report.table([level_header(zones)] + (["demand TWh/yr", "peak GW"] if demanded else [])
-                     + [str(c) for c in pivot.columns], rows)
+        notes = []
+        if demanded and data["demand_is_constant"]:
+            notes.append("Demand is a constant hourly rate in `p_gn`'s `influx` column, the same "
+                         "in every climate year, so its peak is that rate.")
+        elif demanded:
+            notes.append(f"Demand is the mean over {years_text(timeseries.years)} "
+                         f"and its peak the highest hour in any of them; [What varies between the "
+                         f"years](#what-varies-between-the-years) shows how far single years move.")
+        if not pivot.empty:
+            notes.append(f"The units that consume {title} to make "
+                         f"{and_join([str(c).removeprefix('to ') for c in pivot.columns])} run "
+                         f"when Backbone decides: they are consumers, not demand.")
         gloss = explain_grids(list(pivot.columns), ctx.inventory.ratio_facts)
         if gloss:
-            report.add(gloss)
+            notes.append(gloss)
+        if not data["charging"].empty:
+            # No number: this is the carrier's side of the charger and Storage reads
+            # the storage's side, and two totals for one unit would only disagree.
+            notes.append(f"Units that charge storage with {title} are under Storage, beside the "
+                         f"storage they fill.")
+        if report.chart(chart_demand(data, zones, timeseries.years)):
+            with report.fold(f"Numbers: demand and consuming units by {level_header(zones)}"):
+                report.table(headers, rows)
+                report.add(" ".join(notes))
+                report.add()
+        else:
+            report.table(headers, rows)
+            report.add(" ".join(notes))
             report.add()
-    if not data["charging"].empty:
-        # No number: this is the carrier's side of the charger and Storage reads
-        # the storage's side, and two totals for one unit would only disagree.
-        report.add(f"Units that charge storage with {title} are under Storage, beside the storage "
-                   f"they fill.")
-        report.add()
-    _uses_table(report, data, carrier, zones)
+    if data["against_uses"] is not None and not data["against_uses"].empty:
+        with report.fold("Dispatchable capacity against every use in the busiest hour"):
+            report.chart(chart_uses(data, zones))
+            _uses_table(report, data, carrier, zones)
 
 
 #: What "dispatchable" leaves out of generation, per carrier, said the way the
@@ -5262,7 +6660,10 @@ _LEFT_OUT = {
 
 
 def _uses_table(report: Report, data: Dict, carrier: str, zones: bool) -> None:
-    """Dispatchable generation against everything that could take its output."""
+    """Dispatchable generation against everything that could take its output.
+
+    What stands out in it is the chapter's findings, so the table says nothing more.
+    """
     uses = data["against_uses"]
     if uses is None or uses.empty:
         return
@@ -5277,7 +6678,7 @@ def _uses_table(report: Report, data: Dict, carrier: str, zones: bool) -> None:
         shown = _ratio_text(ratio) if np.isfinite(ratio) or np.isinf(ratio) else "-"
         rows.append([display_name(area, zones), cell(area, "production"), cell(area, "peak"),
                      cell(area, "consumers"), cell(area, "exports"),
-                     f"**{shown}**" if ratio >= OVERSIZE_RATIO else shown])
+                     Cell(shown, "bad") if ratio >= OVERSIZE_RATIO else shown])
     rows.append(["**total**", f"**{_num(float(uses['production'].sum()))}**", "", "", "", ""])
 
     left_out = (f" Dispatchable generation leaves out {_LEFT_OUT[carrier]}, which never all run "
@@ -5290,47 +6691,62 @@ def _uses_table(report: Report, data: Dict, carrier: str, zones: bool) -> None:
     report.table([level_header(zones), "dispatchable GW", "peak GW", "consumers & charging GW",
                   "exports GW", "dispatchable / uses"], rows)
 
-    big = oversized(uses)
-    if len(big):
-        named = summarise([f"{a} {_ratio_text(r)}, {_num(s)} GW"
-                           for a, r, s in zip(big.index, big["ratio"], big["stranded"])],
-                          sep="; ")
-        report.add(f"**In {plural(len(big), level_header(zones))} dispatchable {title} capacity "
-                   f"is at least {OVERSIZE_RATIO:g} times everything that could take it**, "
-                   f"largest excess first, with the GW that can never run: {named}. Capacity this "
-                   f"far above every use usually means a capacity in the source data is wrong.")
-        report.add()
-    idle = uses[np.isinf(uses["ratio"])]
-    if len(idle):
-        report.add(f"**{plural(len(idle), level_header(zones))} produce {title} with no use for "
-                   f"it at all**: "
-                   + summarise([f"{a} {_num(p)} GW" for a, p in
-                                idle["production"].sort_values(ascending=False).items()])
-                   + ". See the nowhere-to-go check.")
-        report.add()
 
-
-def _carrier_transfer_subsection(report: Report, ctx: ReportContext, carrier: str) -> None:
-    """A carrier's corridors as a table; the map is electricity's."""
+def _transfer_subsection(report: Report, ctx: ReportContext, carrier: str) -> None:
+    """A carrier's corridors: the map and the matrix, then the numbers per area folded."""
     data = ctx.carriers[carrier]
     per_area, _, facts = data["transfer"]
     zones = ctx.zones
-    text = (f"{plural(facts['pairs'], 'corridor')} carry {_num(facts['total_GW'])} GW of "
-            f"{data['title'].lower()}, each the mean of its two directions.")
+    level, title = level_header(zones), data["title"].lower()
+    if per_area is None or per_area.empty:
+        report.add(f"No {title} transfer capacity is written in this scenario.")
+        report.add()
+        return
+    text = f"{plural(facts['pairs'], 'corridor')} carry {_num(facts['total_GW'])} GW of {title}."
     if facts["inside"]:
         text += (f" {facts['inside']} of them {'links' if facts['inside'] == 1 else 'link'} two "
-                 f"nodes inside one {level_header(zones)} and {'counts' if facts['inside'] == 1 else 'count'} "
-                 f"as internal.")
+                 f"nodes inside one {level}.")
+    if facts["asymmetric"]:
+        largest = ", ".join(f"{name} {_num(spread, 0)} MW"
+                            for name, spread in facts["largest_asymmetries"])
+        text += (f" {facts['asymmetric']} differ by direction, the most in {largest}.")
+    if facts.get("transfer_loss") is not None:
+        text += f" Every corridor loses {_num(100 * facts['transfer_loss'], 1)}% of what it carries."
     report.add(text)
     report.add()
+    drawn = report.chart(chart_transfer(ctx, carrier))
+
+    peak = ctx.peak if carrier == "elec" else None
     total = (per_area["cross_border_MW"] + per_area["inter_zonal_MW"]).sort_values(ascending=False)
-    rows = [[display_name(area, zones), _num(total[area] * MW_TO_GW),
-             _num(per_area.loc[area, "cross_border_MW"] * MW_TO_GW)
-             if per_area.loc[area, "cross_border_MW"] else "-",
-             _num(per_area.loc[area, "inter_zonal_MW"] * MW_TO_GW)
-             if per_area.loc[area, "inter_zonal_MW"] else "-"]
-            for area in total.index]
-    report.table([level_header(zones), "total GW", "cross-border GW", "internal GW"], rows)
+    rows = []
+    for area in total.index:
+        row = [display_name(area, zones), _num(total[area] * MW_TO_GW),
+               _num(per_area.loc[area, "cross_border_MW"] * MW_TO_GW)
+               if per_area.loc[area, "cross_border_MW"] else "-",
+               _num(per_area.loc[area, "inter_zonal_MW"] * MW_TO_GW)
+               if per_area.loc[area, "inter_zonal_MW"] else "-"]
+        if peak is not None:
+            known = area in peak.index and peak[area] > 0
+            row += [_num(peak[area] * MW_TO_GW) if area in peak.index else "-",
+                    f"{_num(100.0 * total[area] / peak[area], 0)}%" if known else "-"]
+        rows.append(row)
+    headers = [level, "total GW", "cross-border GW", "internal GW"] + (
+        ["peak demand GW", "capacity / peak"] if peak is not None else [])
+    counted = (f"Each corridor is the mean of its two directions. Cross-border is capacity to "
+               f"other {plurals(level)}; internal links two nodes inside one {level}.")
+    if peak is not None:
+        counted += (f" Peak demand is the highest single hour across every climate year, taken on "
+                    f"the {level}'s own coincident hours, so above 100% is not an error: a small, "
+                    f"well-connected {level} can have more transfer capacity than its own peak.")
+    if drawn:
+        with report.fold(f"Numbers: transfer capacity by {level}"):
+            report.table(headers, rows)
+            report.add(counted)
+            report.add()
+    else:
+        report.table(headers, rows)
+        report.add(counted)
+        report.add()
 
 
 def _duration_table(report: Report, ratio_facts: Dict, grids: Sequence[str], what: str) -> None:
@@ -5389,21 +6805,28 @@ def _carrier_storage_subsection(report: Report, ctx: ReportContext, carrier: str
     report.add(f"{_num(float(table['energy_GWh'].sum()), 0)} GWh of storage in "
                f"{plural(int((discharge > 0).sum()), level_header(zones))}, with "
                f"{_num(float(discharge.sum()))} GW of discharge and "
-               f"{_num(float(table['charge_GW'].sum()))} GW of charging, all of it on "
-               f"{data['title'].lower()}.")
+               f"{_num(float(table['charge_GW'].sum()))} GW of charging.")
     report.add()
-    _duration_table(report, ctx.inventory.ratio_facts, grids, "Storage")
+    drawn = report.chart(chart_storage(ctx, carrier))
     rows = [[display_name(area, zones), _num(discharge[area]),
              _num(table.loc[area, "charge_GW"]), _num(table.loc[area, "energy_GWh"], 0)]
             for area in table["energy_GWh"].sort_values(ascending=False).index]
-    report.table([level_header(zones), "discharge GW", "charge GW", "energy GWh"], rows)
+    headers = [level_header(zones), "discharge GW", "charge GW", "energy GWh"]
+    if drawn:
+        with report.fold(f"Numbers: storage by {level_header(zones)}"):
+            report.table(headers, rows)
+            _duration_table(report, ctx.inventory.ratio_facts, grids, "Storage")
+    else:
+        report.table(headers, rows)
+        _duration_table(report, ctx.inventory.ratio_facts, grids, "Storage")
     _storage_gaps(report, ctx, grids)
 
 
-def _elec_storage_subsection(report: Report, ctx: ReportContext) -> List[str]:
+def _elec_storage_subsection(report: Report, ctx: ReportContext) -> None:
     """Electricity storage, the nested group with inflow hydro, and the pumps."""
     data = ctx.carriers["elec"]
     inventory, zones = ctx.inventory, ctx.zones
+    level = level_header(zones)
     table, grids = data["storage"], data["storage_grids"]
     groups = inventory.by_group
     widest = [key for key, _, _ in STORAGE_GROUPS][-1]
@@ -5411,40 +6834,20 @@ def _elec_storage_subsection(report: Report, ctx: ReportContext) -> List[str]:
     if (table is None or table.empty) and not has_groups:
         report.add("No electricity storage is built in this scenario.")
         report.add()
-        return []
+        return
 
     labels = [c for c in (table.columns if table is not None else [])
               if c not in ("charge_GW", "energy_GWh")]
     discharge = storage_discharge(table)
     if table is not None and not table.empty:
-        report.add(f"Electricity storage -- {GROUP_GLOSS['elec_literal']} -- holds "
-                   f"{_num(float(table['energy_GWh'].sum()), 0)} GWh, with "
-                   f"{_num(float(discharge.sum()))} GW of discharge and "
+        report.add(f"Electricity storage holds {_num(float(table['energy_GWh'].sum()), 0)} GWh, "
+                   f"with {_num(float(discharge.sum()))} GW of discharge and "
                    f"{_num(float(table['charge_GW'].sum()))} GW of charging."
                    + (f" Counting the storage the weather fills as well, "
                       f"{_num(float(groups.loc[widest, 'usable_mean_TWh']))} TWh is usable."
                       if has_groups else ""))
         report.add()
-    if has_groups:
-        rows = []
-        for key, label, _ in STORAGE_GROUPS:
-            if key not in groups.index:
-                continue
-            row = groups.loc[key]
-            rows.append([label, _num(row["usable_mean_TWh"]), _num(row["usable_envelope_TWh"]),
-                         _num(row["nameplate_TWh"])])
-        report.table(["group", "usable TWh", "seasonal envelope TWh", "nameplate TWh"], rows)
-        report.add("; ".join(f"**{label}** is {GROUP_GLOSS[key]}"
-                             for key, label, _ in STORAGE_GROUPS if key in GROUP_GLOSS) + ". "
-                   "The three measures differ only where the bounds follow the season; "
-                   "[Storage volume](#hydro-volume) says how. Inflow hydro discharges "
-                   "through its turbines, which are under Generation as hydro, so its power is "
-                   "not repeated here.")
-        report.add()
-        if ctx.timeseries.skipped:
-            report.add(f"Inflow hydro volumes need the timeseries, which were not read: "
-                       f"{ctx.timeseries.skipped}. The totals with it are incomplete.")
-            report.add()
+    report.chart(chart_storage(ctx, "elec"))
 
     # Per area: the storage the power system fills, then the inflow hydro it
     # sits beside -- its volume and the pumps that put water back.
@@ -5458,48 +6861,59 @@ def _elec_storage_subsection(report: Report, ctx: ReportContext) -> List[str]:
     base = table if table is not None and not table.empty else pd.DataFrame(
         columns=["charge_GW", "energy_GWh"], dtype="float64")
     areas = base.index.union(with_hydro[with_hydro > 0].index).union(pumps[pumps > 0].index)
-    if len(areas):
-        order = sorted(areas, key=lambda a: -(float(with_hydro.get(a, 0.0))
-                                              + float(base["energy_GWh"].get(a, 0.0))))
-        rows = []
-        for area in order:
-            row = [display_name(area, zones)]
-            row += [_num(base.loc[area, l]) if area in base.index and base.loc[area, l] else "-"
-                    for l in labels]
-            row += [_num(base.loc[area, "charge_GW"]) if area in base.index
-                    and base.loc[area, "charge_GW"] else "-",
-                    _num(base.loc[area, "energy_GWh"], 0) if area in base.index
-                    and base.loc[area, "energy_GWh"] else "-",
-                    _num(float(with_hydro.get(area, 0.0)), 0) if with_hydro.get(area, 0.0) else "-",
-                    _num(float(pumps.get(area, 0.0))) if pumps.get(area, 0.0) else "-"]
-            rows.append(row)
-        rows.append(["**total**"] + [f"**{_num(float(base[l].sum()))}**" for l in labels]
-                    + [f"**{_num(float(base['charge_GW'].sum()))}**",
-                       f"**{_num(float(base['energy_GWh'].sum()), 0)}**",
-                       f"**{_num(float(with_hydro.sum()), 0)}**",
-                       f"**{_num(float(pumps.sum()))}**"])
-        report.add("Discharge and charging power, GW, read on each storage's own rows, and usable "
-                   "energy, GWh. The last two columns are the inflow hydro beside it: the "
-                   "usable volume with it added, and the pumps that put water back.")
+    with report.fold(f"Numbers: storage by {level} and by group"):
+        if len(areas):
+            order = sorted(areas, key=lambda a: -(float(with_hydro.get(a, 0.0))
+                                                  + float(base["energy_GWh"].get(a, 0.0))))
+            rows = []
+            for area in order:
+                row = [display_name(area, zones)]
+                row += [_num(base.loc[area, l]) if area in base.index and base.loc[area, l]
+                        else "-" for l in labels]
+                row += [_num(base.loc[area, "charge_GW"]) if area in base.index
+                        and base.loc[area, "charge_GW"] else "-",
+                        _num(base.loc[area, "energy_GWh"], 0) if area in base.index
+                        and base.loc[area, "energy_GWh"] else "-",
+                        _num(float(with_hydro.get(area, 0.0)), 0)
+                        if with_hydro.get(area, 0.0) else "-",
+                        _num(float(pumps.get(area, 0.0))) if pumps.get(area, 0.0) else "-"]
+                rows.append(row)
+            rows.append(["**total**"] + [f"**{_num(float(base[l].sum()))}**" for l in labels]
+                        + [f"**{_num(float(base['charge_GW'].sum()))}**",
+                           f"**{_num(float(base['energy_GWh'].sum()), 0)}**",
+                           f"**{_num(float(with_hydro.sum()), 0)}**",
+                           f"**{_num(float(pumps.sum()))}**"])
+            report.table([level] + [f"{l} GW" for l in labels]
+                         + ["charging GW", "storage GWh", "with inflow hydro GWh",
+                            "inflow hydro pumps GW"], rows)
+            report.add("Discharge and charging power are read on each storage's own rows; "
+                       "energy is the usable volume. The last two columns are the inflow hydro "
+                       "beside it: the usable volume with it added, and the pumps that put water "
+                       "back.")
+            report.add()
+        if has_groups:
+            rows = []
+            for key, label, _ in STORAGE_GROUPS:
+                if key not in groups.index:
+                    continue
+                row = groups.loc[key]
+                rows.append([label, _num(row["usable_mean_TWh"]),
+                             _num(row["usable_envelope_TWh"]), _num(row["nameplate_TWh"])])
+            report.table(["group", "usable TWh", "seasonal envelope TWh", "nameplate TWh"], rows)
+            report.add("; ".join(f"**{label}** is {GROUP_GLOSS[key]}"
+                                 for key, label, _ in STORAGE_GROUPS if key in GROUP_GLOSS) + ". "
+                       "The three measures differ only where the bounds follow the season; "
+                       "[Storage volume](#hydro-volume) says how. Inflow hydro discharges "
+                       "through its turbines, which are under Generation as hydro.")
+            report.add()
+    if has_groups and ctx.timeseries.skipped:
+        report.add(f"Inflow hydro volumes need the timeseries, which were not read: "
+                   f"{ctx.timeseries.skipped}. The totals with it are incomplete.")
         report.add()
-        report.table([level_header(zones)] + [f"{l} GW" for l in labels]
-                     + ["charging GW", "storage GWh", "with inflow hydro GWh",
-                        "inflow hydro pumps GW"], rows)
-    _duration_table(report, inventory.ratio_facts, grids, "Electricity storage")
+    if any(g in (inventory.ratio_facts or {}).get("by_grid", {}) for g in grids):
+        with report.fold("Storage sized as hours of discharge"):
+            _duration_table(report, inventory.ratio_facts, grids, "Electricity storage")
     _storage_gaps(report, ctx, grids)
-
-    power = table[labels] if labels else pd.DataFrame()
-    name = figure_storage(ctx.out_dir, inventory, zones, power)
-    report.figure(
-        name,
-        "Left: the discharge power of electricity storage, with each duration-sized "
-        "technology's hours in the legend. Right: usable storage energy on a log scale, so "
-        "batteries and reservoirs show on one axis -- the narrow dark bar is electricity "
-        "storage, the wide light bar the total with inflow hydro, and the tick each area's "
-        "nameplate ceiling. Take-away: a handful of countries carry the system's seasonal energy "
-        "in hydro, the rest hold hours rather than months.",
-    )
-    return [name]
 
 
 def _demand_management_subsection(report: Report, ctx: ReportContext) -> None:
@@ -5518,12 +6932,10 @@ def _demand_management_subsection(report: Report, ctx: ReportContext) -> None:
     total = table.sum(axis=1)
     tiers = list(table.columns)
     priced = [f"`{t}` at {cost(t)}" for t in tiers if t in costs]
-    report.add(f"{_num(float(total.sum()))} GW of demand response in "
-               f"{plural(int((total > 0).sum()), level_header(zones))}: demand Backbone may "
-               f"leave unserved at a price, written as units that make electricity from nothing "
-               f"(`isSource` in `p_unit`), one per zone and tier"
-               + (f". The price is each tier's `vomCosts`: {and_join(priced)}." if priced else "."))
+    report.add(f"{_num(float(total.sum()))} GW of demand Backbone may leave unserved at a price"
+               + (f": {and_join(priced)}." if priced else "."))
     report.add()
+    drawn = report.chart(chart_demand_response(ctx))
     peak = ctx.peak
     rows = []
     for area in total.sort_values(ascending=False).index:
@@ -5534,11 +6946,21 @@ def _demand_management_subsection(report: Report, ctx: ReportContext) -> None:
                     + [f"**{_num(total[area])}**", share])
     rows.append(["**total**"] + [f"**{_num(float(table[t].sum()))}**" for t in tiers]
                 + [f"**{_num(float(total.sum()))}**", ""])
-    report.table([level_header(zones)] + [f"`{t}` GW" for t in tiers]
-                 + ["total GW", "share of peak demand"], rows)
-    report.add("`share of peak demand = demand response / the area's own highest hour of "
-               "electricity demand`")
-    report.add()
+    headers = ([level_header(zones)] + [f"`{t}` GW" for t in tiers]
+               + ["total GW", "share of peak demand"])
+    counted = ("Demand response is written as units that make electricity from nothing "
+               "(`isSource` in `p_unit`), one per zone and tier, priced by each tier's "
+               "`vomCosts`. `share of peak demand = demand response / the area's own highest "
+               "hour of electricity demand`")
+    if drawn:
+        with report.fold(f"Numbers: demand response by {level_header(zones)} and tier"):
+            report.table(headers, rows)
+            report.add(counted)
+            report.add()
+    else:
+        report.table(headers, rows)
+        report.add(counted)
+        report.add()
 
 
 def level_header(zones: bool) -> str:
@@ -5598,13 +7020,10 @@ def _build_section(report, record: BuildRecord, workbook: Workbook,
                    timeseries: Timeseries) -> None:
     """Which config and variants built the folder, and the settings that shape the data."""
     config = record.config
-    rows = []
-    if record.config_file:
-        rows.append(["Config", f"`{record.config_file}`"])
-    else:
-        rows.append(["Config", "no config in `src_files/` names this folder"])
-    rows.append(["Build", f"`{workbook.build}`" if workbook.build
-                 else "the default build (no variant suffix)"])
+    items = [("Config", f"`{record.config_file}`" if record.config_file
+              else "no config in `src_files/` names this folder"),
+             ("Build", f"`{workbook.build}`" if workbook.build
+              else "the default build, no variant suffix")]
 
     status = []
     if record.built_at:
@@ -5620,18 +7039,7 @@ def _build_section(report, record: BuildRecord, workbook: Workbook,
         notes = [plural(record.warnings, "warning")] if record.warnings else []
         notes += [plural(record.errors, "error")] if record.errors else []
         status.append(f"{' and '.join(notes)} in `summary.log`")
-    rows.append(["Built", ", ".join(status) if status else "not recorded"])
-
-    if record.variant_lines:
-        # "Variant 'dh-level': capitals in every country." -> "`dh-level`: capitals in every country"
-        variants = "; ".join(re.sub(r"^Variant '([^']+)'", r"`\1`", line).rstrip(".")
-                             for line in record.variant_lines)
-        choice = config.get("variant_choice") or {}
-        if not choice:
-            variants += ". This build chooses none, so each variant takes its default"
-        rows.append(["Variants", variants])
-    else:
-        rows.append(["Variants", "none declared in the source data"])
+    items.append(("Built", ", ".join(status) if status else "not recorded"))
 
     zones = sorted({zone_of(n) for n in workbook.nodes})
     where = (f"{plural(len(zones), 'bidding zone')} in "
@@ -5639,53 +7047,72 @@ def _build_section(report, record: BuildRecord, workbook: Workbook,
     excluded = [*(config.get("exclude_grids") or []), *(config.get("exclude_nodes") or [])]
     if excluded:
         where += f"; left out by the config: {summarise(excluded)}"
-    rows.append(["Areas", where])
-    rows.append(["Climate windows", _window_text(config, timeseries)])
-    rows.append(["Forecast branches", _forecast_text(config, record.forecast_files)])
-    if config.get("bb_horizon_weeks"):
-        rows.append(["Horizon", f"{config['bb_horizon_weeks']} weeks ahead of each solve"])
+    items.append(("Areas", where))
+    items.append(("Climate windows", _window_text(config, timeseries)))
+    solves = []
     if config.get("bb_t_jump"):
         jump = config["bb_t_jump"]
-        rows.append(["Solves", {24: "a day each", 168: "a week each"}.get(
-            jump, f"{jump // 24} days each") + f" (t_jump {jump} h)"])
-    report.table(["Setting", "Value"], rows)
-    if not config:
-        report.add("`cache/config_structural.json` is missing, so the settings the build used "
-                   "are not known beyond what the data shows.")
+        solves.append({24: "a day each", 168: "a week each"}.get(jump, f"{jump // 24} days each"))
+    if config.get("bb_horizon_weeks"):
+        solves.append(f"seeing {config['bb_horizon_weeks']} weeks ahead")
+    if solves:
+        items.append(("Solves", ", ".join(solves)))
+    items.append(("Forecast branches", _forecast_text(config, record.forecast_files)))
+
+    # A strip cell holds a line or two; a setting that needs a paragraph gets one.
+    short = [(k, v) for k, v in items if len(v) <= 120]
+    report.strip(short)
+    for label, value in items:
+        if (label, value) not in short:
+            report.add(f"**{label}**: {value}.")
+            report.add()
+
+    if record.variant_lines:
+        # "Variant 'dh-level': capitals in every country." -> "`dh-level`: capitals in every country"
+        report.add("**Variants**" + ("" if config.get("variant_choice") else
+                                    ", none of them chosen by this build, so each takes its "
+                                    "default") + ":")
         report.add()
+        for line in record.variant_lines:
+            report.add("- " + re.sub(r"^Variant '([^']+)'", r"`\1`", line).rstrip("."))
+        report.add()
+    else:
+        report.add("No variant is declared in the source data.")
+        report.add()
+    if not config:
+        report.callout("`cache/config_structural.json` is missing, so the settings the build "
+                       "used are not known beyond what the data shows.")
 
     changing = investment_and_timing(workbook)
     if changing:
-        report.add(f"**This report does not handle investment or changing fleets yet.** In this "
-                   f"build, {'; '.join(changing)}. Every capacity here is the starting fleet; "
-                   f"what Backbone may add, and when units come and go, is not in these "
-                   f"numbers.")
-        report.add()
+        report.callout(f"**This report does not handle investment or changing fleets yet.** In "
+                       f"this build, {'; '.join(changing)}. Every capacity here is the starting "
+                       f"fleet; what Backbone may add, and when units come and go, is not in "
+                       f"these numbers.")
 
 
 def _permissions_section(report, facts: Dict) -> None:
     """What a unit may do in this build. Counts, no interpretation."""
-    rows = [
-        ["Units whose availability is below 1",
-         f"{facts['derated_units']} of {facts['units']}",
-         "`p_unit` `availability`"],
-        ["Units whose availability is a time series",
-         f"{facts.get('series_availability_units', 0)} of {facts['units']}",
-         "`p_unit` `useTimeseriesAvailability`, `ts_unit`"],
-        ["Unit rows with a ramp limit",
-         (f"{facts['ramp_limited_rows']} of {facts['rows']}" if facts["ramp_columns_present"]
-          else f"0 of {facts['rows']} -- the columns are not written"),
-         "`p_gnu_io` `maxRampUp`, `maxRampDown`"],
-        ["Unit rows with a ramp cost", f"{facts['ramp_cost_rows']} of {facts['rows']}",
-         "`p_gnu_io` `rampUpCost`, `rampDownCost`"],
-        ["Unit-commitment rows",
-         "-" if facts["commitment_rows"] is None else str(facts["commitment_rows"]),
-         "`effLevelGroupUnit`"],
-        ["Nodes starting from a bound state",
-         f"{facts['bound_start_nodes']} of {facts['nodes']}",
-         "`p_gn` `boundStart`, `boundStartRelative`"],
-    ]
-    report.table(["What", "Count", "Where it is read from"], rows)
+    units, rows, nodes = facts["units"], facts["rows"], facts["nodes"]
+    series = facts.get("series_availability_units", 0)
+    commitment = facts["commitment_rows"]
+    report.meters([
+        ("Units whose availability is below 1", "`p_unit` `availability`",
+         facts["derated_units"], units, f"{facts['derated_units']} of {units}"),
+        ("Units whose availability is a time series",
+         "`p_unit` `useTimeseriesAvailability`, `ts_unit`", series, units,
+         f"{series} of {units}"),
+        ("Unit rows with a ramp limit", "`p_gnu_io` `maxRampUp`, `maxRampDown`",
+         facts["ramp_limited_rows"], rows,
+         f"{facts['ramp_limited_rows']} of {rows}" if facts["ramp_columns_present"]
+         else f"0 of {rows}: the columns are not written"),
+        ("Unit rows with a ramp cost", "`p_gnu_io` `rampUpCost`, `rampDownCost`",
+         facts["ramp_cost_rows"], rows, f"{facts['ramp_cost_rows']} of {rows}"),
+        ("Unit-commitment rows", "`effLevelGroupUnit`", commitment or 0, rows,
+         "-" if commitment is None else str(commitment)),
+        ("Nodes starting from a bound state", "`p_gn` `boundStart`, `boundStartRelative`",
+         facts["bound_start_nodes"], nodes, f"{facts['bound_start_nodes']} of {nodes}"),
+    ])
     meaning = []
     if not facts["ramp_limited_rows"]:
         meaning.append("with no ramp limit, any unit may go from nothing to full output in one "
@@ -5695,24 +7122,20 @@ def _permissions_section(report, facts: Dict) -> None:
     if not facts["commitment_rows"]:
         meaning.append("with no unit-commitment rows, no unit has a minimum load or a start cost")
     if facts["derated_units"]:
-        meaning.append(f"the capacity tables are plate ratings; {plural(facts['derated_units'], 'unit')} "
-                       f"can deliver only part of theirs")
+        meaning.append(f"the capacity tables are plate ratings; "
+                       f"{plural(facts['derated_units'], 'unit')} can deliver only part of theirs")
     else:
         meaning.append("with availability 1 everywhere, the capacity tables are plate ratings "
                        "with no outage derating")
-    report.add("These are counts, not findings: " + "; ".join(meaning) + ".")
-    report.add()
+    report.callout("These are counts, not findings: " + "; ".join(meaning) + ".")
 
 
-def _coverage_section(report, presence: pd.DataFrame, zone_presence: pd.DataFrame,
-                     shapes: ZoneShapes, zones: bool) -> None:
-    """What the build covers, in two counts and a list of what it does not.
+def _coverage_section(report: Report, ctx: ReportContext, presence: pd.DataFrame,
+                      zone_presence: pd.DataFrame) -> None:
+    """What the build covers: one line, the map, and per carrier where it is and is not.
 
     Absence is not a defect here and nothing below calls it one: an area with no
-    district heating is stating what the model contains, not a gap to fix. The
-    omissions are listed at the end all the same, because a reader who wants to
-    know whether Spain has district heat should not have to read a map to find
-    out that it does not.
+    district heating is stating what the model contains, not a gap to fix.
 
     Both counts always, whatever level the report is written at. A country total
     with no zone total behind it hides that Finland's district heat is in four
@@ -5722,45 +7145,43 @@ def _coverage_section(report, presence: pd.DataFrame, zone_presence: pd.DataFram
         report.add("No nodes are written in this scenario.")
         report.add()
         return
-
-    titles = {grid: title for grid, title, _ in CARRIERS}
+    zones = ctx.zones
+    level = level_header(zones)
     by_country = presence_by_country(zone_presence) if not zone_presence.empty else presence
     countries, zone_areas = len(by_country), len(zone_presence)
+    counts = {c: (int((by_country[c] != PRESENCE_ABSENT).sum()),
+                  int((zone_presence[c] != PRESENCE_ABSENT).sum())) for c in presence.columns}
 
-    report.add(f"The input data covers {plural(countries, 'country')}, "
-               f"{plural(zone_areas, 'bidding zone')}.")
-    report.add()
-    for carrier in presence.columns:
-        in_countries = int((by_country[carrier] != PRESENCE_ABSENT).sum())
-        in_zones = int((zone_presence[carrier] != PRESENCE_ABSENT).sum())
-        report.add(f"- {titles.get(carrier, carrier).lower()} is modelled for "
-                   f"{in_countries}/{countries} countries, {in_zones}/{zone_areas} bidding zones")
+    def named(carriers: List[str]) -> str:
+        return and_join([CARRIER_TITLES.get(c, c).lower() for c in carriers])
+
+    everywhere = [c for c, (_, z) in counts.items() if z == zone_areas]
+    partly = [c for c, (_, z) in counts.items() if 0 < z < zone_areas]
+    nowhere = [c for c, (_, z) in counts.items() if z == 0]
+    text = (f"{named(everywhere)} {'is' if len(everywhere) == 1 else 'are'} modelled in all "
+            f"{zone_areas} bidding zones of the {plural(countries, 'country')}" if everywhere
+            else f"The build covers {plural(countries, 'country')} in "
+                 f"{plural(zone_areas, 'bidding zone')}")
+    if partly:
+        text += ", " + and_join([f"{CARRIER_TITLES.get(c, c).lower()} in {counts[c][1]}"
+                                 for c in partly])
+    if nowhere:
+        text += f"; {named(nowhere)} in none"
+    report.add(_capitalised(text) + ".")
     report.add()
 
-    if not shapes.available:
-        report.add(f"There is no map in this report: {shapes.missing}.")
+    asset = ctx.shapes if zones else ctx.countries
+    if asset is None or not asset.available:
+        report.add(f"There is no map in this report: "
+                   f"{asset.missing if asset is not None else 'no map asset'}.")
         report.add()
+    report.chart(chart_coverage_map(ctx, presence))
 
-
-def _omissions_section(report, presence: pd.DataFrame, zones: bool) -> None:
-    """Which areas a carrier skips, and where it is built with nothing to serve.
-
-    One row per carrier that has something to say. A carrier modelled everywhere
-    and demanded everywhere is not listed, because a line reading "- none, -"
-    asks the reader to check that it is empty every time they read the report.
-    """
-    if presence.empty:
-        return
-    titles = {grid: title for grid, title, _ in CARRIERS}
-    level = level_header(zones)
-
-    def name(areas: list, out_of: int) -> str:
+    def listed(areas: list, out_of: int) -> str:
         """The areas, or the word for all of them. A list of sixteen is not a list."""
         if not areas:
             return "-"
-        if len(areas) == out_of:
-            return f"every {level}"
-        return summarise(areas)
+        return f"every {level}" if len(areas) == out_of else summarise(areas)
 
     rows = []
     for carrier in presence.columns:
@@ -5768,22 +7189,15 @@ def _omissions_section(report, presence: pd.DataFrame, zones: bool) -> None:
         absent = sorted(column.index[column == PRESENCE_ABSENT])
         hollow = sorted(column.index[column == PRESENCE_NODE])
         unread = sorted(column.index[column == PRESENCE_UNKNOWN])
-        if not (absent or hollow or unread):
-            continue
-        cells = [name(absent, len(column)), name(hollow, len(column) - len(absent))]
+        cells = [listed(absent, len(column)), listed(hollow, len(column) - len(absent))]
         if unread:
             note = f"demand not read for {len(unread)}"
             cells[1] = note if cells[1] == "-" else f"{cells[1]}; {note}"
-        rows.append([titles.get(carrier, carrier)] + cells)
-
-    if not rows:
-        report.add(f"Every carrier is modelled in every {level} and something demands each one.")
-        report.add()
-        return
-
-    report.add("Energy carriers not fully modelled:")
-    report.add()
-    report.table(["carrier", f"not modelled ({level})", "modelled, nothing demands it"], rows)
+        rows.append([CARRIER_TITLES.get(carrier, carrier), f"{counts[carrier][0]} of {countries}",
+                     f"{counts[carrier][1]} of {zone_areas}"] + cells)
+    with report.fold("Numbers: each carrier by country and bidding zone"):
+        report.table(["carrier", "countries", "bidding zones", f"not modelled ({level})",
+                      "modelled, nothing demands it"], rows)
 
 
 #: How each route states a storage's size, said for a reader.
@@ -5803,24 +7217,21 @@ def _hydro_chapter(report: Report, ctx: ReportContext) -> None:
         report.add("No hydro is built in this scenario.")
         report.add()
         return
+    level = level_header(zones)
     read = timeseries.hydro is not None
-    opening = (f"Hydro as water: {_num(float(table['storage_MWh'].sum()) * MWH_TO_TWH)} TWh of "
-               f"usable storage in {plural(table['area'].nunique(), level_header(zones))}")
-    if read:
-        opening += (f", receiving {_num(float(table['inflow_MWh_yr'].sum()) * MWH_TO_TWH, 0)} TWh "
-                    f"of inflow in a mean climate year")
-    report.add(opening + ". The turbines are under Electricity as generation and the pumps "
+    report.add("Hydro as water. The turbines are under Electricity as generation and the pumps "
                "under its Storage; this chapter is what the water allows them.")
     report.add()
+    report.strip(_hydro_strip(ctx))
+    report.findings(_hydro_findings(ctx))
 
     report.heading("hydro-storage", "Storage and inflow", 3)
-    report.add(f"Every hydro type by {level_header(zones)}, as the build states it: how much it "
-               f"stores, what its turbines can draw and must generate, what its pumps put back, "
-               f"and the water it receives.")
-    report.add()
+    drawn = report.chart(chart_hydro(
+        table, zones, timeseries.hydro.years if timeseries.hydro is not None else ()))
+    report.chart(chart_inflow_weeks(ctx))
     derated = bool(((table["output_MW"] - table["max_gen_MW"]).abs() > 0.5).any()
                    or table["timeseries_availability"].any())
-    headers = [level_header(zones), "type", "storage GWh", "turbine MW", "min generation MW"]
+    headers = [level, "type", "storage GWh", "turbine MW", "min generation MW"]
     if derated:
         headers.append("max generation MW")
     headers += ["pump MW", "inflow TWh/yr", "full-load h", "storage weeks"]
@@ -5837,46 +7248,152 @@ def _hydro_chapter(report: Report, ctx: ReportContext) -> None:
                 (_num(r.storage_weeks, 1 if r.storage_weeks >= 1 else 2)
                  if np.isfinite(r.storage_weeks) else "-")]
         rows.append(row)
-    report.table(headers, rows)
-    report.add("- **storage GWh**: the usable volume, the mean of `upwardLimit` minus "
-               "`downwardLimit` over the year; [Storage volume](#hydro-volume) has the other "
-               "two measures.")
-    report.add("- **turbine MW** and **pump MW**: what the turbines can draw out of the storage "
-               "and what the pumps can put into it, in water, on the storage's own row.")
-    report.add("- **min generation MW**: the `minGen` the turbines must keep generating, in MW "
-               "of electricity.")
+    terms = [
+        ("storage GWh", "the usable volume, the mean of `upwardLimit` minus `downwardLimit` over "
+                        "the year; [Storage volume](#hydro-volume) has the other two measures"),
+        ("turbine MW, pump MW", "what the turbines can draw out of the storage and what the pumps "
+                                "can put into it, in water, on the storage's own row"),
+        ("min generation MW", "the `minGen` the turbines must keep generating, in MW of "
+                              "electricity"),
+    ]
     if derated:
-        report.add("- **max generation MW**: the turbines' output capacity times their "
-                   "`availability`, shown because some turbine's availability is below 1; "
-                   "'timeseries' where it comes from a series this report does not read.")
-    report.add("- **full-load h**: mean annual inflow over turbine MW -- the hours the turbines "
-               "would run at full draw to pass one average year's water. Zero means no inflow.")
-    report.add("- **storage weeks**: the usable volume over a mean week of inflow -- how many "
-               "average weeks of water the storage can hold. Below 1 it is a pond that "
-               "passes its water on as it arrives; tens of weeks is a reservoir that can carry water "
-               "from one season into the next. '-' when no water arrives.")
-    report.add()
+        terms.append(("max generation MW", "the turbines' output capacity times their "
+                                           "`availability`; 'timeseries' where it comes from a "
+                                           "series this report does not read"))
+    terms += [
+        ("full-load h", "mean annual inflow over turbine MW: the hours the turbines would run at "
+                        "full draw to pass one average year's water. Zero means no inflow"),
+        ("storage weeks", "the usable volume over a mean week of inflow. Below 1 it is a pond "
+                          "that passes its water on as it arrives; tens of weeks is a reservoir "
+                          "that can carry water from one season into the next. '-' when no "
+                          "water arrives"),
+    ]
+    if drawn:
+        with report.fold(f"Numbers: every hydro type by {level}"):
+            report.table(headers, rows)
+            report.glance(terms)
+    else:
+        report.table(headers, rows)
+        report.glance(terms)
     if not read:
         report.add(f"The inflow columns need the hydro timeseries, which were not read"
                    + (f": {timeseries.skipped}" if timeseries.skipped else "") + ".")
-        report.add()
-    overflow = checks.overflow
-    over = overflow[overflow["state"] == CHECK_ACT] if len(overflow) else overflow
-    if len(over):
-        report.add(f"**{plural(len(over), 'storage node')} overflow even with turbines and `maxSpill` "
-                   f"at full**: "
-                   + summarise([f"`{r.node}` {_num(r.over_GWh, 1)} GWh in "
-                                f"{plural(r.windows_over, 'window')}"
-                                for r in over.itertuples()])
-                   + ". Water that cannot leave is met by a dummy variable or makes the problem "
-                     "infeasible.")
         report.add()
 
     report.heading("hydro-volume", "Storage volume", 3)
     _hydro_volume(report, ctx)
 
     report.heading("hydro-floor", "Closest to floor", 3)
-    _hydro_floor(report, checks)
+    _hydro_floor(report, checks, zones)
+
+
+def _hydro_storage_nodes(ctx: ReportContext) -> pd.DataFrame:
+    nodes = ctx.inventory.by_node
+    return nodes[nodes["grid"].astype(str).isin(ctx.hydro_set)] if len(nodes) else nodes
+
+
+def _hydro_strip(ctx: ReportContext) -> List[Tuple[str, str]]:
+    """Hydro's key numbers: the water, the machines on it, the storage nodes."""
+    table, level = ctx.hydro_table, level_header(ctx.zones)
+    nodes = _hydro_storage_nodes(ctx)
+    usable = float(table["storage_MWh"].sum()) * MWH_TO_TWH
+    ceiling = float(nodes["nameplate_MWh"].sum()) * MWH_TO_TWH if len(nodes) else 0.0
+    items = [("Usable storage", f"{_num(usable)} TWh" + (
+        f", {_num(ceiling)} TWh of nameplate" if ceiling > usable * 1.05 else ""))]
+    if ctx.timeseries.hydro is not None:
+        items.append(("Inflow", f"{_num(float(table['inflow_MWh_yr'].sum()) * MWH_TO_TWH, 0)} "
+                                f"TWh/yr in a mean climate year"))
+    items.append(("Turbines", f"{_num(float(table['turbine_MW'].sum()) * MW_TO_GW)} GW drawing "
+                              f"from storage"))
+    pumps = float(table["pump_MW"].sum()) * MW_TO_GW
+    if pumps:
+        items.append(("Pumps", f"{_num(pumps)} GW putting water back"))
+    minimum = float(table["min_gen_MW"].sum()) * MW_TO_GW
+    items.append(("Minimum generation", f"{_num(minimum)} GW" if minimum else "none"))
+    if len(nodes):
+        items.append(("Storage nodes", f"{len(nodes)} in "
+                                       f"{plural(table['area'].nunique(), level)}"))
+    return items
+
+
+def _hydro_findings(ctx: ReportContext) -> List[Finding]:
+    """What stands out about the water, the checks' failures first."""
+    table, checks, zones = ctx.hydro_table, ctx.hydro_result, ctx.zones
+    level = level_header(zones)
+    warn, info, ok = [], [], []
+
+    overflow = checks.overflow
+    if not checks.skipped and len(overflow):
+        over = overflow[overflow["state"] == CHECK_ACT]
+        if len(over):
+            warn.append(Finding(
+                f"{plural(len(over), 'storage node')} cannot pass "
+                f"{'its' if len(over) == 1 else 'their'} inflow",
+                "Even with turbines and `maxSpill` at full: "
+                + summarise([f"`{r.node}` {_num(r.over_GWh, 1)} GWh in "
+                             f"{plural(r.windows_over, 'window')}" for r in over.itertuples()])
+                + ". Water that cannot leave is met by a dummy variable or makes the problem "
+                  "infeasible.",
+                "warn", "check", "hydro-storage", "Storage and inflow"))
+        else:
+            ok.append(Finding(
+                "Every storage can pass its inflow",
+                f"Of the {plural(len(overflow), 'storage node')} receiving inflow, none "
+                f"overflows in {plural(checks.windows, 'climate window')} with its turbines and "
+                f"`maxSpill` at full.",
+                "ok", "check", "hydro-storage", "Storage and inflow"))
+
+    minimum = checks.minimum
+    if checks.minimums and len(minimum) and "state" in minimum.columns:
+        short = sorted(minimum.loc[minimum["state"] == CHECK_ACT, "node"])
+        close = sorted(minimum.loc[minimum["state"] == CHECK_WATCH, "node"])
+        if short:
+            warn.append(Finding(
+                f"{plural(len(short), 'storage node')} cannot carry "
+                f"{'its' if len(short) == 1 else 'their'} minimum generation",
+                f"{summarise(short)}. Backbone meets those hours only by paying `minGenPenalty`.",
+                "warn", "check", "hydro-floor", "Closest to floor"))
+        elif close:
+            info.append(Finding(
+                f"{plural(len(close), 'storage node')} {'comes' if len(close) == 1 else 'come'} "
+                f"close to {'its' if len(close) == 1 else 'their'} floor",
+                f"{summarise(close)}: near the floor for long stretches, or short only without "
+                f"pumping.", "info", "watch", "hydro-floor", "Closest to floor"))
+        else:
+            ok.append(Finding(
+                "Every minimum generation can be carried",
+                f"All {plural(checks.minimums, 'storage node')} with a minimum keep above their "
+                f"floor in every climate window.",
+                "ok", "check", "hydro-floor", "Closest to floor"))
+
+    by_area = (table.groupby("area", observed=True)["storage_MWh"].sum() * MWH_TO_TWH
+               ).sort_values(ascending=False)
+    total = float(by_area.sum())
+    if total > 0 and len(by_area) > 3:
+        count = int((by_area.cumsum() / total < 0.5).sum()) + 1
+        text = (summarise([f"{display_name(a, zones)} {_num(v)} TWh"
+                           for a, v in by_area.iloc[:count].items()], sep="; ")
+                + f", of {_num(total)} TWh in {plural(len(by_area), level)}.")
+        if ctx.timeseries.hydro is not None:
+            water = (table.groupby("area", observed=True)["inflow_MWh_yr"].sum()
+                     * MWH_TO_TWH).sort_values(ascending=False)
+            if len(water) and water.iloc[0] > 0:
+                text += (f" The most water arrives in {display_name(water.index[0], zones)}, "
+                         f"{_num(float(water.iloc[0]), 0)} TWh/yr.")
+        info.append(Finding(
+            f"{plural(count, level)} {'holds' if count == 1 else 'hold'} half the storage",
+            text, "info", "where", "hydro-storage", "Storage and inflow"))
+
+    nodes = _hydro_storage_nodes(ctx)
+    usable = float(nodes["usable_mean_MWh"].sum()) if len(nodes) else 0.0
+    ceiling = float(nodes["nameplate_MWh"].sum()) if len(nodes) else 0.0
+    if usable and ceiling > usable * 1.05:
+        info.append(Finding(
+            f"The nameplate is {_num(ceiling / usable)} times the usable volume",
+            "It counts reservoir space that the seasonal floor never lets go of. Every volume "
+            "here is the usable one, the mean room between the bounds.",
+            "info", "measure", "hydro-volume", "Storage volume"))
+    return warn + info + ok
 
 
 def _hydro_volume(report: Report, ctx: ReportContext) -> None:
@@ -5884,14 +7401,13 @@ def _hydro_volume(report: Report, ctx: ReportContext) -> None:
     nodes = ctx.inventory.by_node
     facts = ctx.inventory.facts
     hydro = nodes[nodes["grid"].astype(str).isin(ctx.hydro_set)] if len(nodes) else nodes
-    report.add("Storage whose bounds follow the season has no single size, so each is measured "
-               "three ways. **Usable** is the mean of `upwardLimit` minus `downwardLimit` over "
-               "the year: the room to move on an average hour. The **seasonal envelope** is "
-               "`max(upwardLimit)` minus `min(downwardLimit)`, the widest swing those bounds "
-               "permit across a year, and it is the one to hold against a seasonal demand. "
-               "**Nameplate** is the ceiling on its own.")
-    report.add()
+    measures = ("Storage whose bounds follow the season has no single size, so each is measured "
+                "three ways. **Usable** is the mean of `upwardLimit` minus `downwardLimit` over "
+                "the year. The **seasonal envelope** is `max(upwardLimit)` minus "
+                "`min(downwardLimit)`, and it is the one to hold against a seasonal demand. "
+                "**Nameplate** is the ceiling on its own.")
     if len(hydro):
+        drawn = report.chart(chart_hydro_volume(hydro, ctx.zones))
         rows = []
         for grid, part in sorted(hydro.groupby(hydro["grid"].astype(str), observed=True),
                                  key=lambda kv: -float(kv[1]["usable_mean_MWh"].sum())):
@@ -5905,20 +7421,22 @@ def _hydro_volume(report: Report, ctx: ReportContext) -> None:
                      f"**{_num(float(hydro['usable_mean_MWh'].sum()) * MWH_TO_TWH, 2)}**",
                      f"**{_num(float(hydro['usable_envelope_MWh'].sum()) * MWH_TO_TWH, 2)}**",
                      f"**{_num(float(hydro['nameplate_MWh'].sum()) * MWH_TO_TWH, 2)}**", ""])
-        report.table(["type", "storage nodes", "usable TWh", "seasonal envelope TWh", "nameplate TWh",
-                      "sized by"], rows)
-        usable = float(hydro["usable_mean_MWh"].sum())
-        ceiling = float(hydro["nameplate_MWh"].sum())
-        if usable and ceiling > usable * 1.05:
-            report.add(f"Here the nameplate is {_num(ceiling / usable)} times the usable volume: "
-                       f"it counts reservoir space that the seasonal floor never lets go of.")
-            report.add()
+        headers = ["type", "storage nodes", "usable TWh", "seasonal envelope TWh", "nameplate TWh",
+                   "sized by"]
         seasonal = [n for n in facts.get("timeseries_nodes", [])
                     if n in set(hydro["node"].astype(str))]
         if seasonal:
-            report.add(f"Seasonal bounds come from `ts_node_hydro_storage_limits`, for "
-                       f"{plural(len(seasonal), 'storage node')}: {summarise(seasonal)}. A constant "
-                       f"ceiling is `p_gnBoundaryPropertiesForStates`, with no floor.")
+            measures += (f" Seasonal bounds come from `ts_node_hydro_storage_limits`, for "
+                         f"{plural(len(seasonal), 'storage node')}: {summarise(seasonal)}. A "
+                         f"constant ceiling is `p_gnBoundaryPropertiesForStates`, with no floor.")
+        if drawn:
+            with report.fold("Numbers: storage volume by hydro type"):
+                report.table(headers, rows)
+                report.add(measures)
+                report.add()
+        else:
+            report.table(headers, rows)
+            report.add(measures)
             report.add()
     if ctx.timeseries.skipped:
         report.add(f"Storage energy could only be read from the workbook: "
@@ -5931,28 +7449,19 @@ def _hydro_volume(report: Report, ctx: ReportContext) -> None:
         report.add()
 
 
-def _hydro_floor(report: Report, checks: "HydroChecks") -> None:
+def _hydro_floor(report: Report, checks: "HydroChecks", zones: bool = True) -> None:
     """How close each storage node with a minimum generation comes to its floor."""
     if checks.minimums == 0:
         report.add("No hydro storage has a minimum generation in this scenario.")
         report.add()
         return
-    report.add(f"Each storage node with a minimum generation, followed hour by hour through every "
-               f"climate window: it gives exactly its minimum, at its turbines' efficiency, and "
-               f"spills whatever rises above its ceiling. **Closest to floor** is the least water "
-               f"it ever has left above its floor, in hours of that minimum. Below the floor the "
-               f"storage runs short, and Backbone meets those hours only by paying `minGenPenalty`. "
-               f"A storage node is watched when it spends {MIN_GEN_WATCH_HOURS} or more hours of one "
-               f"window within {MIN_GEN_MARGIN_HOURS:g} hours of its floor, or runs short only "
-               f"without pumping; it is acted on when it runs short even with its pumps at full, "
-               f"or when its minimum is more than its turbines can give.")
-    report.add()
     if checks.skipped:
         report.add(f"The water could not be followed: {checks.skipped}.")
         report.add()
 
     minimum = checks.minimum
     if len(minimum) and "state" in minimum.columns:
+        drawn = report.chart(chart_hydro_floor(minimum, zones))
         severity = {CHECK_ACT: 0, CHECK_WATCH: 1, CHECK_OK: 2}
         ordered = minimum.assign(_s=minimum["state"].map(severity)).sort_values(
             ["_s", "closest_hours"])
@@ -5974,12 +7483,30 @@ def _hydro_floor(report: Report, checks: "HydroChecks") -> None:
                 f"{r.windows_short} of {r.windows_run}", _num(r.short_GWh, 1),
                 pumps, state,
             ])
-        report.table(["storage node", "minimum MW", "turbines give MW", "closest to floor", "in",
-                      f"hours within {MIN_GEN_MARGIN_HOURS:g} h of floor", "windows short",
-                      "short GWh", "pumps MW", "state"], rows)
-        report.add("**Turbines give** is their capacity times availability; **in** is the climate "
-                   "window where the storage came closest.")
-        report.add()
+        headers = ["storage node", "minimum MW", "turbines give MW", "closest to floor", "in",
+                   f"hours within {MIN_GEN_MARGIN_HOURS:g} h of floor", "windows short",
+                   "short GWh", "pumps MW", "state"]
+        followed = (f"Each storage node with a minimum generation is followed hour by hour "
+                    f"through every climate window: it gives exactly its minimum, at its "
+                    f"turbines' efficiency, and spills whatever rises above its ceiling. "
+                    f"**Closest to floor** is the least water it ever has left above its floor, "
+                    f"in hours of that minimum; below the floor Backbone meets those hours only "
+                    f"by paying `minGenPenalty`. A node is watched when it spends "
+                    f"{MIN_GEN_WATCH_HOURS} or more hours of one window within "
+                    f"{MIN_GEN_MARGIN_HOURS:g} hours of its floor, or runs short only without "
+                    f"pumping; it is acted on when it runs short even with its pumps at full, or "
+                    f"when its minimum is more than its turbines can give. **Turbines give** is "
+                    f"their capacity times availability; **in** is the climate window where the "
+                    f"storage came closest.")
+        if drawn:
+            with report.fold("Numbers: every storage node with a minimum generation"):
+                report.table(headers, rows)
+                report.add(followed)
+                report.add()
+        else:
+            report.table(headers, rows)
+            report.add(followed)
+            report.add()
     if checks.not_simulated:
         report.add(f"{plural(len(checks.not_simulated), 'minimum')} cannot be followed this way "
                    f"and are left out: "
@@ -5987,195 +7514,90 @@ def _hydro_floor(report: Report, checks: "HydroChecks") -> None:
         report.add()
 
 
-def _transfer_subsection(report: Report, ctx: ReportContext) -> List[str]:
-    """Electricity corridors, as a table and a map."""
-    per_area, matrix, facts = ctx.carriers["elec"]["transfer"]
-    peak, zones = ctx.peak, ctx.zones
-    if per_area is None or per_area.empty:
-        report.add("No electricity transfer capacity is written in this scenario.")
-        report.add()
-        return []
-    report.add(f"{plural(facts['pairs'], 'corridor')} carry {_num(facts['total_GW'])} GW in "
-               f"total. A corridor has a capacity in each direction, and the tables use the "
-               f"mean of the two:")
-    report.add()
-    report.add("`corridor capacity = (the A-to-B capacity + the B-to-A capacity) / 2`")
-    report.add()
-    if facts["asymmetric"]:
-        largest = ", ".join(f"{name} {_num(spread, 0)} MW"
-                            for name, spread in facts["largest_asymmetries"])
-        report.add(f"{facts['asymmetric']} of {plural(facts['pairs'], 'corridor')} have a "
-                   f"different capacity each way; the largest differences are {largest}.")
-        report.add()
-    if facts.get("transfer_loss") is not None:
-        report.add(f"Every corridor carries the same transfer loss, "
-                   f"{_num(100 * facts['transfer_loss'], 1)}%.")
-        report.add()
-
-    rows = []
-    total = (per_area["cross_border_MW"] + per_area["inter_zonal_MW"]).sort_values(ascending=False)
-    for area in total.index:
-        share = None
-        if peak is not None and area in peak.index and peak[area] > 0:
-            share = 100.0 * total[area] / peak[area]
-        rows.append([
-            display_name(area, zones),
-            # The sort is on this column, so it is shown. Ordering a table by a
-            # quantity that appears nowhere in it leaves the reader unable to
-            # check the order, or to see how close two neighbouring rows are.
-            _num(total[area] * MW_TO_GW),
-            _num(per_area.loc[area, "cross_border_MW"] * MW_TO_GW),
-            _num(per_area.loc[area, "inter_zonal_MW"] * MW_TO_GW) if per_area.loc[area, "inter_zonal_MW"] else "-",
-            _num(peak[area], 0) if peak is not None and area in peak.index else "-",
-            f"{_num(share, 0)}%" if share is not None else "-",
-        ])
-    report.table([level_header(zones), "total GW", "cross-border GW", "internal GW",
-                  "peak demand MW", "capacity / peak"], rows)
-    if peak is not None:
-        report.add("`capacity / peak = (cross-border + internal) / the area's own highest hour`")
-        report.add()
-        report.add("*Peak demand is the highest single hour across every climate year, taken on "
-                   "the area's own coincident hours rather than by adding its zones' separate "
-                   "maxima. Above 100% is not an error: a small, well-connected area can have "
-                   "more transfer capacity than its own peak load.*")
-        report.add()
-
-    name = figure_interconnection(ctx.out_dir, matrix, per_area, peak, ctx.zone_matrix,
-                                  ctx.shapes, ctx.countries, ctx.neighbours)
-    report.figure(
-        name,
-        "Transfer capacity as a map, and each area's total as a share of its own peak demand. "
-        "Take-away: who is connected to whom, and who depends on those connections rather than "
-        "on its own plant.",
-    )
-    return [name]
-
-
-def _netload_subsection(report: Report, ctx: ReportContext) -> List[str]:
+def _netload_subsection(report: Report, ctx: ReportContext, cover: pd.DataFrame) -> None:
     """Demand less wind and solar, hour by hour, and what is left to meet its peak."""
     timeseries, zones = ctx.timeseries, ctx.zones
-    elec = ctx.carriers["elec"]
-    curves = netload_by_area(timeseries) if timeseries.available else {}
-    if not curves:
+    level = level_header(zones)
+    if cover.empty:
         report.add(f"Net load needs the hourly timeseries, which were not read"
                    + (f": {timeseries.skipped}" if timeseries.skipped else "") + ".")
         report.add()
-        return []
-    per_area_transfer = elec["transfer"][0]
-    split = firm_and_shifting(elec["capacity"])
-    imports = (per_area_transfer["cross_border_MW"] if per_area_transfer is not None
-               and not per_area_transfer.empty else pd.Series(dtype="float64"))
-    vre_share = potential_vre_share(elec["capacity_factor"], elec["demand"])
+        return
 
-    report.add(f"Net load is electricity demand minus wind and solar output, hour by hour, over "
-               f"all {plural(len(timeseries.years), 'climate year')} pooled -- "
-               f"{len(next(iter(curves.values()))):,} hours per area. It is a screening view of "
-               f"the input data, kept deliberately simple; what it leaves out is listed under "
-               f"the table.")
+    report.add(f"Net load is electricity demand minus wind and solar output, hour by hour over "
+               f"{years_text(timeseries.years)}. Its highest hour is what the "
+               f"rest has to cover: firm plant, storage and demand response, and imports.")
     report.add()
-    report.add("`net load = electricity demand - wind output - solar output`, and "
-               "`left over = firm + storage and DR + imports - peak`.")
-    report.add()
+    drawn = report.chart(chart_cover(cover, zones))
 
-    rows = []
-    for area, values in sorted(curves.items(), key=lambda kv: -kv[1].max()):
-        rows.append(_netload_row(area, values, split, imports, vre_share,
-                                 display_name(area, zones)))
+    def row(area: str, label: str, bold: bool = False) -> List:
+        values = cover.loc[area]
 
-    # The system row is the areas added hour by hour, not their peaks added: the
-    # question the section exists to answer is whether the worst hours coincide,
-    # and a sum of separate maxima assumes they do.
-    if len(curves) > 1:
-        system = np.sum(np.vstack([v.astype("float64") for v in curves.values()]), axis=0)
-        totals = pd.DataFrame({
-            "firm_GW": [float(split["firm_GW"].sum()) if not split.empty else np.nan],
-            "shifting_GW": [float(split["shifting_GW"].sum()) if not split.empty else np.nan],
-        }, index=["system"])
-        # Imports cancel inside the system, so the system covers its peak alone.
-        rows.append(_netload_row("system", system, totals,
-                                 pd.Series({"system": 0.0}), vre_share, "**system**",
-                                 bold=True))
+        def fmt(text: str):
+            return f"**{text}**" if bold else text
 
-    report.table([level_header(zones), "peak GW", "1st pct GW", "minimum GW", "hours in surplus",
-                  "VRE energy / demand", "firm GW", "storage & DR GW", "imports GW",
-                  "left over GW"], rows)
-    report.add("The last column sets firm generation, the storage and demand response that can "
-               "shift into that hour, and the whole import capacity against the peak. Negative "
-               "means the area cannot cover its own worst hour from those three alone, which is "
-               "what interconnection and a wider system are for. The system row adds the areas "
-               "hour by hour, so it already accounts for peaks that do not coincide, and its "
-               "imports are zero because trade between members cancels inside it.")
-    report.add()
-    if not vre_share.empty:
-        report.add("VRE energy over demand is installed wind and solar at their own "
-                   "capacity-weighted factors across a year, against mean annual demand. Below "
-                   "about 80% an area is short of energy; above 100% it could in principle make "
-                   "its whole year from wind and sun and its problem is timing.")
+        left = values["left"]
+        left_text = _num(float(left)) if np.isfinite(left) else "-"
+        return [
+            label,
+            fmt(left_text) if bold or not (np.isfinite(left) and left < 0) else Cell(left_text, "bad"),
+            fmt(_num(values["peak"])), fmt(_num(values["firm"])), fmt(_num(values["shifting"])),
+            fmt(_num(values["imports"])), fmt(f"{_num(values['surplus'], 1)}%"),
+            fmt(f"{_num(values['vre'], 0)}%" if np.isfinite(values["vre"]) else "-"),
+            fmt(_num(values["p1"])), fmt(_num(values["minimum"])),
+        ]
+
+    areas = cover.drop(index="system", errors="ignore").sort_values("left", na_position="last")
+    rows = [row(area, display_name(area, zones)) for area in areas.index]
+    if "system" in cover.index:
+        rows.append(row("system", "**system**", bold=True))
+    headers = [level, "left over GW", "net-load peak GW", "firm GW", "storage & DR GW",
+               "imports GW", "hours in surplus", "VRE energy / demand", "1st pct GW",
+               "minimum GW"]
+    counted = (f"`left over = firm + storage and DR + imports - net-load peak`, over "
+               f"{int(cover['hours'].iloc[0]):,} hours per {level}. The system row adds the "
+               f"{plurals(level)} hour by hour, so peaks that do not coincide are netted "
+               f"already, and its imports are zero because trade between its members cancels. "
+               f"VRE energy over demand is a year of wind and solar at their own "
+               f"capacity-weighted factors against mean demand: above 100% a {level} could make "
+               f"its whole year from them, and its problem is timing.")
+    if drawn:
+        with report.fold(f"Numbers: what covers the net-load peak, by {level}"):
+            report.table(headers, rows)
+            report.add(counted)
+            report.add()
+    else:
+        report.table(headers, rows)
+        report.add(counted)
         report.add()
+        report.callout(f"A screening of the input data, not a dispatch: whether a {level} covers "
+                       f"its peak, only a run of Backbone can say.")
 
+    elec = ctx.carriers["elec"]
     chp = sum((elec["links"] or {}).get("co_by_carrier", {}).values())
     derated = model_permissions(ctx.workbook)["derated_units"]
-    report.add("**What this table leaves out.** Each of these is a reason the left-over column "
-               "can be wrong, and none of them is small:")
-    report.add()
-    report.add("- **Wind and solar** are capacity times the capacity factor in the build: never "
-               "curtailed, never out of service.")
-    report.add("- **Firm capacity** is plate rating, with no outages"
-               + (f" and no derating, though {plural(derated, 'unit')} have availability below 1"
-                  if derated else "")
-               + ". Hydro counts at full turbine capacity whatever water it has.")
-    if chp:
-        report.add(f"- **Combined heat and power**, {_num(chp)} GW of the firm capacity, counts "
-                   f"at full electrical output. What it can give in an hour depends on the heat "
-                   f"or steam it must make then, and on how freely its two outputs may move "
-                   f"apart.")
-    report.add("- **Storage and demand response** count at full power, however empty the storage "
-               "or long the event.")
-    report.add("- **Imports** count every corridor at full, as if every neighbour had power to "
-               "spare in the same hour.")
-    report.add("- **Nothing is dispatched**: no ramp limits, no reserves, no forecast error.")
-    report.add()
-    report.add("Whether an area covers its peak is something only a run of Backbone can say.")
-    report.add()
-
-    name = figure_netload(ctx.out_dir, curves, zones)
-    report.figure(
-        name,
-        "Net load -- demand minus wind and solar -- for every hour of every climate year, "
-        "sorted highest to lowest, one panel per area on its own scale, with the system added "
-        "hour by hour in the last panel. Orange is the part of "
-        "the year when wind and solar alone exceed demand. Take-away: the left edge is what "
-        "firm capacity has to cover; the orange area is what has to be stored, exported or "
-        "curtailed. It ignores storage, trade and dispatch, and treats VRE as never curtailed "
-        "and never out of service, so it is a statement about the input data and not a forecast.",
-    )
-    return [name]
-
-
-def _netload_row(area, values, split, imports, vre_share, label, bold: bool = False):
-    """One row of the net-load table, for an area or for the system."""
-    gw = values.astype("float64") * MW_TO_GW
-    peak = float(gw.max())
-    firm = float(split.loc[area, "firm_GW"]) if area in split.index else None
-    shifting = float(split.loc[area, "shifting_GW"]) if area in split.index else None
-    imported = float(imports.get(area, np.nan)) * MW_TO_GW if area in imports.index else None
-    left = None
-    if firm is not None and shifting is not None and imported is not None:
-        left = firm + shifting + imported - peak
-
-    def mark(text: str) -> str:
-        return f"**{text}**" if bold else text
-
-    return [
-        label,
-        mark(_num(peak)), mark(_num(float(np.percentile(gw, 1)))), mark(_num(gw.min())),
-        mark(f"{_num(100.0 * (gw < 0).mean(), 1)}%"),
-        mark(f"{_num(vre_share[area], 0)}%" if area in vre_share.index else "-"),
-        mark(_num(firm) if firm is not None else "-"),
-        mark(_num(shifting) if shifting is not None else "-"),
-        mark(_num(imported) if imported is not None else "-"),
-        mark(_num(left) if left is not None else "-"),
-    ]
+    with report.fold("What the left-over column leaves out"):
+        report.add("Each of these is a reason the left-over column can be wrong, and none of them "
+                   "is small:")
+        report.add()
+        report.add("- **Wind and solar** are capacity times the capacity factor in the build: "
+                   "never curtailed, never out of service.")
+        report.add("- **Firm capacity** is plate rating, with no outages"
+                   + (f" and no derating, though {plural(derated, 'unit')} have availability "
+                      f"below 1" if derated else "")
+                   + ". Hydro counts at full turbine capacity whatever water it has.")
+        if chp:
+            report.add(f"- **Combined heat and power**, {_num(chp)} GW of the firm capacity, "
+                       f"counts at full electrical output. What it can give in an hour depends on "
+                       f"the heat or steam it must make then, and on how freely its two outputs "
+                       f"may move apart.")
+        report.add("- **Storage and demand response** count at full power, however empty the "
+                   "storage or long the event.")
+        report.add("- **Imports** count every corridor at full, as if every neighbour had power "
+                   "to spare in the same hour.")
+        report.add("- **Nothing is dispatched**: no ramp limits, no reserves, no forecast error.")
+        report.add()
+    report.chart(chart_netload(netload_by_area(timeseries), zones, timeseries.years))
 
 
 #: The quantities that move between climate years, in the order the chapter
@@ -6184,8 +7606,10 @@ _VARYING = (("demand_elec", "electricity demand"), ("demand_dheat", "district he
             ("vre", "wind and solar output"), ("inflow_hydro", "hydro inflow"))
 
 
-def _variation_section(report: Report, timeseries: Timeseries, material, zones) -> None:
+def _variation_section(report: Report, ctx: ReportContext) -> None:
     """How far single climate years move from the mean the rest of the report uses."""
+    timeseries, zones = ctx.timeseries, ctx.zones
+    level = level_header(zones)
     if not timeseries.available:
         report.add(f"The climate years were not read"
                    + (f": {timeseries.skipped}" if timeseries.skipped else "") + ".")
@@ -6193,92 +7617,159 @@ def _variation_section(report: Report, timeseries: Timeseries, material, zones) 
         return
 
     report.add(f"Every chapter above reports a mean climate year. This one is about the years "
-               f"themselves: {plural(len(timeseries.years), 'climate year')} "
-               f"({min(timeseries.years)}-{max(timeseries.years)}), how far a single year moves "
+               f"themselves: {years_text(timeseries.years)}, how far a single year moves "
                f"from that mean, and whether the bad ones arrive together.")
     report.add()
-    rows = []
-    for key, label in _VARYING:
-        part = timeseries.annual[timeseries.annual["key"] == key]
-        if part.empty:
-            continue
-        spreads = []
-        for area, group in part.groupby("area", observed=True):
-            mean = group["TWh"].mean()
-            if mean <= 0:
-                continue
-            spreads.append((area, 100 * (group["TWh"].min() / mean - 1),
-                            100 * (group["TWh"].max() / mean - 1)))
-        if not spreads:
-            continue
-        widest = max(spreads, key=lambda s: s[2] - s[1])
-        median_low = float(np.median([s[1] for s in spreads]))
-        median_high = float(np.median([s[2] for s in spreads]))
-        rows.append([label, f"{_num(median_low, 0)}% / +{_num(median_high, 0)}%",
-                     f"{widest[0]} at {_num(widest[1], 0)}% / +{_num(widest[2], 0)}%"])
-    report.add("The lowest and highest year, as a percentage of each area's own mean; the "
-               "typical range is the median across areas:")
-    report.add()
-    report.table(["quantity", "typical range", "widest area"], rows)
-    caveat = window_caveat(timeseries)
-    if caveat:
-        report.add(f"*{caveat}*")
+    spreads = year_spreads(timeseries)
+    if spreads and not years_differ(spreads):
+        report.add(f"These years carry the same weather: in no {level} does one of them move "
+                   + and_join([s["label"] for s in spreads])
+                   + " by as much as half a per cent from the mean, so there is nothing here to "
+                     "compare.")
         report.add()
+        note = window_caveat(timeseries)
+        if note:
+            report.callout(note)
+        return
+    items = [(_capitalised(s["label"]),
+              f"{_spread_text(s['low'], s['high'])} in a typical {level}; widest "
+              f"{s['widest']}, {_spread_text(s['widest_low'], s['widest_high'])}")
+             for s in spreads]
+    peak = _demand_peak_year(timeseries)
+    if peak:
+        year, agreeing, areas = peak
+        items.append(("Highest-demand year", f"{year}, system-wide and in {agreeing} of "
+                                             f"{plural(areas, level)}"))
+    report.strip(items)
+    report.findings(_variation_findings(timeseries, zones))
 
-    elec = annual_range(timeseries, "demand_elec")
-    if not elec.empty:
-        system = timeseries.annual[timeseries.annual["key"] == "demand_elec"].groupby(
-            "year", observed=True)["TWh"].sum()
-        peak_year = int(system.idxmax())
-        agreeing = sum(
-            1 for _, group in timeseries.annual[timeseries.annual["key"] == "demand_elec"]
-            .groupby("area", observed=True)
-            if len(group) and int(group.loc[group["TWh"].idxmax(), "year"]) == peak_year
-        )
-        report.add(f"Electricity demand is the least weather-sensitive quantity in the build, and "
-                   f"its extremes agree across areas: {peak_year} is the highest-demand year "
-                   f"system-wide and in {agreeing} of {plural(elec['area'].nunique(), 'area')}.")
-        report.add()
+    material = _material_hydro_areas(timeseries)
+    chart = chart_climate_years(timeseries, material, zones)
+    if chart is not None:
+        left_out = [a for a in timeseries.areas if a not in material]
+        chart.caveat = ("Read from the realised climate years, not the forecast branches: those "
+                        "are per-hour quantiles taken across the years, not alternative years of "
+                        "their own.")
+        if material and left_out:
+            chart.caveat = (f"Hydro inflow shows the {plural(len(material), level)} with at least "
+                            f"{_num(MATERIAL_HYDRO_TWH, 0)} TWh/yr of mean inflow; a large swing "
+                            f"on a small inflow says more about the denominator than about the "
+                            f"system. " + chart.caveat)
+    report.chart(chart)
+    note = window_caveat(timeseries)
+    if note:
+        report.callout(note)
 
     correlations = _correlations(timeseries)
     if not correlations.empty:
-        report.add("Does a low-resource year fall in the same year as a high-demand year in the "
-                   "same area? Pearson correlation of each area's annual anomalies, over the "
-                   "climate years:")
-        report.add()
+        drawn = report.chart(chart_correlations(correlations,
+                                                significance_floor(len(timeseries.years)), zones))
         rows = [[display_name(r["area"], zones),
                  _num(r["hydro"], 2) if np.isfinite(r["hydro"]) else "-",
                  _num(r["vre"], 2) if np.isfinite(r["vre"]) else "-"]
                 for _, r in correlations.iterrows()]
-        report.table([level_header(zones), "r(demand, hydro inflow)", "r(demand, wind and solar)"],
-                     rows)
-        total_areas = len(correlations)
-        floor = significance_floor(len(timeseries.years))
-        if floor is None:
-            report.add(f"With {plural(len(timeseries.years), 'climate year')} there are too few "
-                       f"points to say whether any of these correlations differs from noise.")
-            report.add()
+        headers = [level, "r(demand, hydro inflow)", "r(demand, wind and solar)"]
+        if drawn:
+            with report.fold(f"Numbers: correlation of annual anomalies by {level}"):
+                report.table(headers, rows)
+                report.add(f"Pearson correlation of each {level}'s annual anomalies over the "
+                           f"climate years, lowest first.")
+                report.add()
         else:
-            strong_hydro = int((correlations["hydro"].abs() >= floor).sum())
-            negative_vre = int((correlations["vre"] <= -floor).sum())
-            report.add(
-                f"With {plural(len(timeseries.years), 'climate year')} a correlation has to reach "
-                f"|r| = {_num(floor, 2)} before it is distinguishable from noise at the usual 5% "
-                f"level. Hydro inflow and demand: {strong_hydro} of "
-                f"{plural(total_areas, 'area')} clear it. Wind and solar: {negative_vre} of "
-                f"{plural(total_areas, 'area')} sit at or below -{_num(floor, 2)}"
-                + (", so a low-VRE year does tend to be a high-demand year, though the effect is "
-                   "barely resolved and its size should not be read off these numbers. When one "
-                   "climate year is picked to run, that is the relationship to pick against."
-                   if negative_vre > total_areas / 2 else "."))
-            report.add()
-    if material:
-        left_out = [a for a in timeseries.areas if a not in material]
-        report.add(f"The figure below shows the {plural(len(material), 'area')} with at least "
-                   f"{_num(MATERIAL_HYDRO_TWH, 0)} TWh/yr of mean inflow. The other "
-                   f"{len(left_out)} are left out because a large percentage swing on a very small "
-                   f"inflow says more about the denominator than about the system.")
-        report.add()
+            report.table(headers, rows)
+
+
+def _spread_text(low: float, high: float) -> str:
+    return f"{_num(low, 0)}% / +{_num(high, 0)}%"
+
+
+def years_differ(spreads: Sequence[Dict]) -> bool:
+    """Whether any area's year moves any quantity by half a per cent, the least a % shows."""
+    return any(max(abs(s["widest_low"]), abs(s["widest_high"])) >= 0.5 for s in spreads)
+
+
+def year_spreads(timeseries: Timeseries) -> List[Dict]:
+    """How far the lowest and highest climate year sit from each area's own mean.
+
+    One entry per quantity the build has: the median across areas of the lowest
+    and the highest year, in % of the area's mean, and the area whose range is
+    widest.
+    """
+    if timeseries.annual.empty:
+        return []
+    out = []
+    for key, label in _VARYING:
+        part = timeseries.annual[timeseries.annual["key"] == key]
+        spreads = []
+        for area, group in part.groupby("area", observed=True):
+            mean = group["TWh"].mean()
+            if mean > 0:
+                spreads.append((area, 100 * (group["TWh"].min() / mean - 1),
+                                100 * (group["TWh"].max() / mean - 1)))
+        if not spreads:
+            continue
+        widest = max(spreads, key=lambda s: s[2] - s[1])
+        out.append(dict(key=key, label=label,
+                        low=float(np.median([s[1] for s in spreads])),
+                        high=float(np.median([s[2] for s in spreads])),
+                        widest=widest[0], widest_low=widest[1], widest_high=widest[2]))
+    return out
+
+
+def _demand_peak_year(timeseries: Timeseries) -> Optional[Tuple[int, int, int]]:
+    """The system's highest-demand year, and in how many areas it is the highest as well."""
+    demand = timeseries.annual[timeseries.annual["key"] == "demand_elec"] if len(
+        timeseries.annual) else pd.DataFrame()
+    if demand.empty:
+        return None
+    year = int(demand.groupby("year", observed=True)["TWh"].sum().idxmax())
+    groups = [g for _, g in demand.groupby("area", observed=True) if len(g)]
+    agreeing = sum(1 for g in groups if int(g.loc[g["TWh"].idxmax(), "year"]) == year)
+    return year, agreeing, len(groups)
+
+
+def _variation_findings(timeseries: Timeseries, zones: bool) -> List[Finding]:
+    """Whether a poor year for the resource is a high-demand year, where the years can say."""
+    correlations = _correlations(timeseries)
+    years = len(timeseries.years)
+    floor = significance_floor(years)
+    level = level_header(zones)
+    if correlations.empty:
+        return []
+    if floor is None:
+        return [Finding("Too few climate years to read a correlation",
+                        f"With {plural(years, 'climate year')} no correlation below can be told "
+                        f"apart from noise.", "info", "correlation", "", "")]
+    out = []
+    vre = correlations["vre"].dropna()
+    if len(vre):
+        low = int((vre <= -floor).sum())
+        if low > len(vre) / 2:
+            out.append(Finding(
+                "A poor year for wind and solar tends to be a high-demand year",
+                f"In {low} of {plural(len(vre), level)} the two correlate at or below "
+                f"-{_num(floor, 2)}, the level that separates a correlation from noise with "
+                f"{plural(years, 'climate year')}. The effect is barely resolved, so its size "
+                f"should not be read off these numbers; when one climate year is picked to run, "
+                f"it is the relationship to pick against.",
+                "info", "correlation", "", ""))
+        else:
+            out.append(Finding(
+                f"Wind and solar and demand vary independently in most {plurals(level)}",
+                f"Only {low} of {plural(len(vre), level)} correlate at or below "
+                f"-{_num(floor, 2)}, the level that separates a correlation from noise with "
+                f"{plural(years, 'climate year')}.",
+                "info", "correlation", "", ""))
+    hydro = correlations["hydro"].dropna()
+    if len(hydro):
+        strong = int((hydro.abs() >= floor).sum())
+        dry = int((hydro <= -floor).sum())
+        out.append(Finding(
+            f"Hydro inflow and demand move together in {strong} of {plural(len(hydro), level)}",
+            f"Beyond noise at |r| of {_num(floor, 2)} or more; in {dry} of them a dry year is a "
+            f"high-demand year.",
+            "info", "correlation", "", ""))
+    return out
 
 
 def significance_floor(n_years: int) -> Optional[float]:
@@ -6321,67 +7812,76 @@ def _correlations(timeseries: Timeseries) -> pd.DataFrame:
     return out.sort_values("vre") if not out.empty else out
 
 
-def _price_section(report, workbook) -> None:
+def _price_section(report: Report, ctx: ReportContext) -> None:
+    """What fuel and carbon cost: the order the fuels compete in, before efficiency."""
+    workbook = ctx.workbook
     prices = fuel_prices(workbook)
-    # The per-zone spread is a one-line fact; the prices themselves are a column
-    # of the emissions table below, so they are not listed twice.
-    varying = prices[prices["distinct"] > 1] if not prices.empty else prices
-    if not prices.empty:
-        if varying.empty:
-            report.add("Every fuel costs the same in every zone.")
-        else:
-            report.add(f"{len(varying)} of {plural(len(prices), 'fuel')} cost different amounts in "
-                       f"different zones, and the table below shows each one's median: "
-                       + summarise([str(r["grid"]) for _, r in varying.iterrows()]) + ".")
-        report.add()
-
     price = co2_price(workbook)
-    factors = emission_factors(workbook)
+    costs = fuel_costs(workbook)
+    text = []
     if price is not None:
-        report.add(f"CO2 costs {_num(price, 0)} EUR/t, one value for the whole run.")
+        text.append(f"CO2 costs {_num(price, 0)} EUR/t, one value for the whole run.")
+    if not prices.empty:
+        varying = prices[prices["distinct"] > 1]
+        if varying.empty:
+            text.append("Every fuel costs the same in every zone.")
+        else:
+            text.append(f"{len(varying)} of {plural(len(prices), 'fuel')} cost different amounts "
+                        f"in different zones, and each is shown at its median: "
+                        + summarise([str(g) for g in varying["grid"]]) + ".")
+    if text:
+        report.add(" ".join(text))
         report.add()
-    if not factors.empty or not prices.empty:
-        # Every priced fuel gets a row, not only the ones with an emission factor:
-        # a table of seven under a sentence naming ten reads as if three were
-        # missing data, when in fact they emit nothing this model counts.
-        factor_by_fuel = {
-            str(row["fuel"]): row
-            for _, row in factors.iterrows()
-            if str(row["emission"]).lower() == "co2"
-        }
-        price_by_fuel = {str(row["grid"]): float(row["price"]) for _, row in prices.iterrows()}
+    if costs.empty:
+        return
 
-        rows = []
-        for fuel in sorted(set(price_by_fuel) | set(factor_by_fuel)):
-            factor_row = factor_by_fuel.get(fuel)
-            fuel_price = price_by_fuel.get(fuel)
-            carbon = (float(factor_row["factor"]) * price
-                      if factor_row is not None and price is not None else None)
-            total = None
-            if fuel_price is not None:
-                total = fuel_price + (carbon or 0.0)
-            rows.append({
-                "sort": total if total is not None else float("inf"),
-                "cells": [
-                    fuel,
-                    _num(fuel_price, 1) if fuel_price is not None else "-",
-                    _num(factor_row["factor"], 3) if factor_row is not None else "-",
-                    _num(carbon, 1) if carbon is not None else "-",
-                    _num(total, 1) if total is not None else "-",
-                ],
-            })
-        rows.sort(key=lambda r: r["sort"])
+    chart = chart_fuel_costs(costs, price)
+    unpriced = costs.loc[~np.isfinite(costs["price"]), "fuel"].tolist()
+    if chart is not None and unpriced:
+        chart.caveat = (f"Grids that carry carbon but no price are in the table only: "
+                        f"{summarise(unpriced)}.")
+    drawn = report.chart(chart)
 
-        report.add("What each fuel costs once its carbon is paid for, cheapest first.")
+    def cell(value: float, digits: int) -> str:
+        return _num(value, digits) if np.isfinite(value) else "-"
+
+    rows = [[r.fuel, cell(r.price, 1), cell(r.factor, 3), cell(r.carbon, 1), cell(r.total, 1)]
+            for r in costs.itertuples()]
+    headers = ["fuel", "fuel EUR/MWh", "t CO2/MWh", "carbon EUR/MWh",
+               "fuel + carbon, EUR/MWh of fuel"]
+    dash = ("A dash in the CO2 columns is a fuel this model charges no carbon for, not a gap "
+            "in the data.")
+    if drawn:
+        with report.fold("Numbers: fuel and carbon cost by fuel"):
+            report.table(headers, rows)
+            report.add(dash)
+            report.add()
+    else:
+        report.table(headers, rows)
+        report.add(dash)
         report.add()
-        report.table(["fuel", "fuel EUR/MWh", "t CO2/MWh", "carbon EUR/MWh",
-                      "fuel + carbon, EUR/MWh of fuel"], [r["cells"] for r in rows])
-        report.add("A dash in the CO2 columns is a fuel this model charges no carbon for, not a "
-                   "gap in the data. The last column orders *fuels*, not plants: it is per MWh "
-                   "burned, and dividing by each unit's efficiency to get a cost per MWh "
-                   "delivered can reorder it, because an efficient plant on a dear fuel can "
-                   "undercut an inefficient one on a cheap fuel.")
-        report.add()
+
+
+def fuel_costs(workbook: Workbook) -> pd.DataFrame:
+    """Per fuel: price, CO2 factor, carbon cost at the run's CO2 price, and the two together.
+
+    Every priced fuel and every fuel with a CO2 factor gets a row: a table that
+    left out the fuels that emit nothing would read as if their data were
+    missing. Cheapest first; a fuel with no price last.
+    """
+    prices, factors, price = fuel_prices(workbook), emission_factors(workbook), co2_price(workbook)
+    by_factor = ({str(r["fuel"]): float(r["factor"]) for _, r in factors.iterrows()
+                  if str(r["emission"]).lower() == "co2"} if not factors.empty else {})
+    by_price = ({str(r["grid"]): float(r["price"]) for _, r in prices.iterrows()}
+                if not prices.empty else {})
+    rows = []
+    for fuel in sorted(set(by_price) | set(by_factor)):
+        cost, factor = by_price.get(fuel, np.nan), by_factor.get(fuel, np.nan)
+        carbon = factor * price if price is not None and np.isfinite(factor) else np.nan
+        total = cost + (carbon if np.isfinite(carbon) else 0.0) if np.isfinite(cost) else np.nan
+        rows.append(dict(fuel=fuel, price=cost, factor=factor, carbon=carbon, total=total))
+    table = pd.DataFrame(rows, columns=["fuel", "price", "factor", "carbon", "total"])
+    return table.sort_values("total", na_position="last", kind="stable").reset_index(drop=True)
 
 
 def _not_summarized(report, workbook) -> None:
@@ -6390,17 +7890,73 @@ def _not_summarized(report, workbook) -> None:
     if not uc.empty:
         groups = uc["group"].nunique() if "group" in uc.columns else 0
         items.append(f"{plural(groups, 'user constraint group')} over {plural(len(uc), 'row')} "
-                     f"(`p_userconstraint`) -- scenario-specific shapes with nothing in common "
+                     f"(`p_userconstraint`): scenario-specific shapes with nothing in common "
                      f"across builds, so they are counted and not interpreted.")
     if not workbook.p_unit.empty:
-        items.append("Unit efficiency curves (`p_unit`) -- technology parameters rather than "
+        items.append("Unit efficiency curves (`p_unit`): technology parameters rather than "
                      "facts about countries at annual level.")
     if not workbook.availability_limits.empty:
-        items.append("When units become available or unavailable (`utAvailabilityLimits`) -- "
+        items.append("When units become available or unavailable (`utAvailabilityLimits`): "
                      "every capacity here is counted as available for the whole run.")
     for item in items:
         report.add(f"- {item}")
     report.add()
+
+
+#: Where each check's problem shows in the report, for its card under Checks.
+_CHECK_HOME = {
+    "Hydro minimum generation against inflow": ("hydro-floor", "Closest to floor"),
+    "Hydro inflow a storage cannot pass with turbines and spill at full":
+        ("hydro-storage", "Hydro: Storage and inflow"),
+    "Production with nowhere to go": ("where-the-model-is", "Where the model is"),
+    "Unit capacity the technology grouping has no home for":
+        ("elec-generation", "Electricity: Generation"),
+    "Flow with units but no capacity-factor timeseries":
+        ("elec-generation", "Electricity: Generation"),
+    "One-way transfer capacity (the other direction is zero)":
+        ("elec-interconnection", "Electricity: Interconnection"),
+    "Storage row claiming a constant but carrying none": ("elec-storage", "Electricity: Storage"),
+    "Constant influx on a node that also has a timeseries":
+        ("elec-consumption", "Electricity: Consumption"),
+    "Price at or below zero on a priced node":
+        ("fuel-co2-and-emissions", "Fuel, CO2 and emissions"),
+}
+
+
+def _check_home(ctx: ReportContext, check: Check) -> Tuple[str, str]:
+    """The section a check's finding sends its reader to, or none."""
+    if check.name.startswith("Production capacity at least"):
+        for carrier, title, slug in CARRIERS:
+            if len(oversized(ctx.carriers[carrier]["against_uses"])):
+                return f"{slug}-consumption", f"{title}: Consumption"
+    return _CHECK_HOME.get(check.name, ("", ""))
+
+
+def _checks_section(report: Report, ctx: ReportContext, checks: Sequence[Check]) -> None:
+    """What the checks found, as cards for the ones that ask something, then all of them."""
+    report.add("Values that cannot be what was meant, capacity that can never run, known gaps, "
+               "and hydro storage that cannot do what the data asks of it.")
+    report.add()
+    cards = []
+    for check in checks:
+        if check.state == CHECK_OK:
+            continue
+        anchor, where = _check_home(ctx, check)
+        result = _capitalised(check.result)
+        cards.append(Finding(check.name, result if result.endswith(".") else result + ".",
+                             "warn" if check.state == CHECK_ACT else "info", check.state,
+                             anchor, where))
+    if not cards:
+        cards.append(Finding(f"None of {plural(len(checks), 'check')} finds anything",
+                             "No value in this build is one the checks know to be wrong.",
+                             "ok", CHECK_OK, "", ""))
+    report.findings(cards)
+    with report.fold(f"All {plural(len(checks), 'check')} and what each found"):
+        report.table(["check", "state", "result"],
+                     [[c.name, Cell(c.state, "bad") if c.state == CHECK_ACT else c.state, c.result]
+                      for c in checks])
+        report.glance([(state, _capitalised(CHECK_MEANING[state]) + ".")
+                       for state in (CHECK_OK, CHECK_WATCH, CHECK_ACT, CHECK_NOT_RUN)])
 
 
 def _limits_section(report, workbook, timeseries, inventory, zones) -> None:
@@ -6456,7 +8012,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--zones", action="store_true",
-        help="report the bidding zones instead of rolling them up into countries",
+        help="write report.md by bidding zone and open report.html on the bidding zones, "
+             "instead of on the countries they roll up to",
     )
     parser.add_argument(
         "--no-neighbours", action="store_true",
@@ -6465,7 +8022,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--out-subdir", default="summary", metavar="NAME",
-        help="subfolder of built_folder for report.md and its figures "
+        help="subfolder of built_folder for report.html and report.md "
              "(default: summary). Each run rewrites those files and leaves any other alone",
     )
     return parser
@@ -6507,21 +8064,44 @@ def main(argv=None) -> int:
     countries = load_zone_shapes(COUNTRY_ASSET)
     if not shapes.available:
         print(f"Maps skipped: {shapes.missing}")
+    if not (PAGE_ASSETS / PLOTLY_BUNDLE).is_file():
+        print(f"Figures skipped: no {PLOTLY_BUNDLE} in {PAGE_ASSETS}")
 
     out_dir = folder / args.out_subdir
+    record = read_build_record(folder)
+    start = "zones" if args.zones else "countries"
     try:
         out_dir.mkdir(parents=True, exist_ok=True)
-        text, figures = build_report(workbook, classification, timeseries, out_dir, args.zones,
-                                     shapes, countries, not args.no_neighbours,
-                                     read_build_record(folder))
-        (out_dir / "report.md").write_text(text, encoding="utf-8")
+        # The page carries both levels and its reader picks; report.md is one of
+        # them, and the abstract beside it is that level's, so it is built last.
+        reports = {}
+        for level in sorted(LEVELS, key=lambda name: name == start):
+            reports[level] = build_report(workbook, classification, timeseries, out_dir,
+                                          level == "zones", shapes, countries,
+                                          not args.no_neighbours, record)
+        (out_dir / "report.md").write_text(reports[start].text(), encoding="utf-8")
+        pages = {level: reports[level].html() for level in LEVELS}
+        (out_dir / "report.html").write_text(
+            html_page(pages, page_levels(workbook), start, folder.name), encoding="utf-8")
     except OSError as exc:
         print(f"Could not write the report into {out_dir}: {exc}")
         return 1
 
-    print(f"{plural(len(figures), 'figure')} written")
-    print(f"Report written: {out_dir / 'report.md'}")
+    print(f"{plural(sum(1 for name in pages[start][3] if not name.startswith('@')), 'figure')} in the page")
+    print(f"Report written: {out_dir / 'report.html'} and report.md beside it")
     return 0
+
+
+def page_levels(workbook: Workbook) -> Dict[str, Dict]:
+    """What the page says of each level it can show: its label and its areas."""
+    zones = sorted({zone_of(n) for n in workbook.nodes})
+    out = {}
+    for level, (label, plural_noun) in LEVELS.items():
+        codes = zones if level == "zones" else sorted({country_of(z) for z in zones})
+        out[level] = {"label": label, "plural": plural_noun,
+                      "areas": [{"code": code, "name": display_name(code, level == "zones"),
+                                 "country": country_of(code)} for code in codes]}
+    return out
 
 
 def _inflow_grids_from_data(timeseries: Timeseries) -> set:

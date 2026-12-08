@@ -160,6 +160,9 @@ storages, connections between countries) into its subfolder `summary`:
 python build_input_summary.py input-ERA5_NationalTrends2026_2030
 ```
 
+Open `summary/report.html` in a browser. It is one file and can be sent on as it is. Its top
+bar switches between countries and bidding zones and picks the ones to show.
+
 **Make your own version.** Do not edit the config files that come with the repository: your
 changes would clash with the next update from git. Copy one, give the copy a new name, and edit
 the copy. The comments in a config file point to the documentation page of each part.

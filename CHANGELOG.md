@@ -382,6 +382,11 @@ not build and why, and has a documentation page of its own.
   and a name on the transfer map that would cover another zone's dot goes left of its own.
 - `input_data_summary.py`: an energy budget no unit charges (`nonRES`, `DRdaily`) is not
   electricity storage; NationalTrends2026 reported 155,313 GWh of it instead of 1,318.
+- `input_data_summary.py` also writes `report.html`, one file on the docs' look that opens
+  anywhere: a graphical abstract, key numbers and findings per chapter, and interactive
+  figures (hover, legend, views, export) with their numbers folded under them. It holds
+  countries and bidding zones both; the reader switches and picks areas. The tool no
+  longer needs matplotlib; plotly.js is kept in `tools/summary_page/`.
 - `tools/forecast_branch_energy.py`: each forecast branch's energy over its own
   length against the climate years, and the per-hour quantile that gives a stated
   energy.
