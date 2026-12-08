@@ -115,7 +115,8 @@ class elec_demand_TYNDP2024(BaseProcessor):
     #: cache serves every config and adding a country to a run costs nothing.
     ALLOWED_COUNTRIES = (
         'AT00', 'BE00', 'CH00', 'DE00', 'DKW1', 'DKE1', 'EE00', 'ES00',
-        'FI00', 'FR00', 'LT00', 'LV00', 'NL00', 'NOS0', 'NOM1',
+        'FI00', 'FIN0', 'FIW0', 'FIC0', 'FIE0', 'FISW', 'FISE', 'FIUU',
+        'FR00', 'LT00', 'LV00', 'NL00', 'NOS0', 'NOM1',
         'NON1', 'PL00', 'SE01', 'SE02', 'SE03', 'SE04', 'UK00',
         'ITN1', 'ITCN', 'ITCS', 'ITS1', 'ITCA', 'ITSI', 'ITSA', 'PT00',
         'CZ00', 'IE00',
