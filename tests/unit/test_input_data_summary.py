@@ -50,6 +50,7 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -1731,6 +1732,8 @@ class TestAClimateWindowIsReadAsWholeYears:
         for year in years:
             gx.write_df_to_gdx(records, str(gdx_folder / f"ts_influx_elec_{year}.gdx"), quiet,
                                "ts_influx", ["grid", "node", "f", "t"])
+        (folder / "scheduleInit.gms").write_text(
+            f"    mSettings('schedule', 'dataLength') =  {hours};\n", encoding="utf-8")
 
     @pytest.mark.gams
     @pytest.mark.parametrize("days", [365, 400, 730])
@@ -1752,6 +1755,20 @@ class TestAClimateWindowIsReadAsWholeYears:
         assert "shorter than a year" in timeseries.skipped
         assert timeseries.window_hours == 4800 and timeseries.years == [1990, 1991]
 
+    @pytest.mark.gams
+    def test_without_the_window_length_nothing_is_read(self, tmp_path):
+        """The series are filled to the window's length, which the records cannot give."""
+        self._write(tmp_path, 365 * 24)
+        (tmp_path / "scheduleInit.gms").unlink()
+        timeseries = summary.read_timeseries(tmp_path, make_workbook(nodes=["DE00_elec"]), True)
+        assert not timeseries.available and "dataLength" in timeseries.skipped
+
+    def test_the_window_length_is_backbones_own(self, tmp_path):
+        (tmp_path / "scheduleInit.gms").write_text(
+            "* comment\n    mSettings('schedule', 'dataLength') =  17520;\n", encoding="utf-8")
+        assert summary.data_length(tmp_path) == 17520
+        assert summary.data_length(tmp_path / "missing") is None
+
     def test_the_settings_say_which_rule_applied(self):
         long = summary.Timeseries(years=[1990, 1991], window_hours=730 * 24)
         short = summary.Timeseries(years=[1990], window_hours=200 * 24, skipped="short")
@@ -1759,6 +1776,240 @@ class TestAClimateWindowIsReadAsWholeYears:
         assert "Shorter than a year" in summary._window_text({}, short)
         assert summary.window_caveat(long) is not None
         assert summary.window_caveat(summary.Timeseries(years=[1990], window_hours=8760)) is None
+
+
+def _ev_workbook(fixed_charger_MW=30.0, fleet_bounds="constant", v2g=False):
+    """DE00's cars: a fixed node and a fleet holding 100 MWh above a 30 MWh floor."""
+    rows = [("elec", "DE00_elec", "DE00_EVcharger", "input", fixed_charger_MW),
+            ("EV", "DE00_EV_fixed", "DE00_EVcharger", "output", fixed_charger_MW),
+            ("elec", "DE00_elec", "DE00_EVfleetCharger", "input", 10.0),
+            ("EV", "DE00_EV_fleet", "DE00_EVfleetCharger", "output", 10.0)]
+    if v2g:
+        rows += [("EV", "DE00_EV_fleet", "DE00_EVgiveBack", "input", 5.0),
+                 ("elec", "DE00_elec", "DE00_EVgiveBack", "output", 5.0)]
+    on_series = 1 if fleet_bounds == "timeseries" else 0
+    return make_workbook(
+        p_gnu_io=_io(rows),
+        p_gn=pd.DataFrame({"grid": ["EV", "EV"], "node": ["DE00_EV_fixed", "DE00_EV_fleet"],
+                           "energyStoredPerUnitOfState": [0.0, 1.0]}),
+        p_unit=pd.DataFrame({"unit": ["DE00_EVcharger", "DE00_EVfleetCharger"],
+                             "availability": [1.0, 1.0], "useTimeseriesAvailability": [0, 1]}),
+        boundary=pd.DataFrame({"node": ["DE00_EV_fleet"] * 2,
+                               "param_gnBoundaryTypes": ["upwardLimit", "downwardLimit"],
+                               "useTimeseries": [on_series] * 2, "constant": [100.0, 30.0]}))
+
+
+def _ev_series(fixed, driving, connected):
+    """One climate window of hours: what the cars draw, and the fleet's connected share."""
+    def window(values):
+        return np.asarray([values], dtype="float32")
+    return summary.EVSeries(years=[1990], hours=len(fixed),
+                            demand={"DE00_EV_fixed": window(fixed),
+                                    "DE00_EV_fleet": window(driving)},
+                            connected={"DE00_EVfleetCharger": window(connected)})
+
+
+class TestElectricVehiclesAreCheckedFromTheCarsSide:
+    """A fixed node holds nothing, so its chargers must cover every hour. A fleet's
+    chargers fill it only while a car is connected; run charging at full whenever one
+    is, it has the most it can ever have, so a fleet short even then is short whatever
+    the run decides. Each window starts in the middle of the band."""
+
+    def _checks(self, workbook, series):
+        layout = summary.ev_layout(workbook)
+        return layout, summary.ev_checks(layout, series)
+
+    def test_a_node_that_holds_a_state_is_a_fleet_whatever_its_name(self):
+        workbook = _ev_workbook()
+        workbook.p_gn = workbook.p_gn.assign(node=["DE00_cars_a", "DE00_cars_b"])
+        layout = summary.ev_layout(workbook)
+        assert layout.of(summary.EV_FIXED) == ["DE00_cars_a"]
+        assert layout.of(summary.EV_FLEET) == ["DE00_cars_b"]
+
+    def test_the_fleets_battery_and_its_chargers_are_read_from_the_workbook(self):
+        layout = summary.ev_layout(_ev_workbook(v2g=True))
+        battery = layout.batteries.set_index("node").loc["DE00_EV_fleet"]
+        assert (battery["ceiling_MWh"], battery["floor_MWh"]) == (100.0, 30.0)
+        chargers = layout.chargers.set_index("unit")
+        assert bool(chargers.loc["DE00_EVfleetCharger", "series"])
+        assert not bool(chargers.loc["DE00_EVcharger", "series"])
+        assert list(layout.giving_back["unit"]) == ["DE00_EVgiveBack"]
+
+    def test_fixed_charging_above_its_chargers_is_flagged(self):
+        _, checks = self._checks(_ev_workbook(), _ev_series([10, 40, 10], [0, 0, 0], [1, 1, 1]))
+        row = checks.fixed.set_index("node").loc["DE00_EV_fixed"]
+        assert (row["hours_over"], row["state"]) == (1, summary.CHECK_ACT)
+
+    def test_fixed_charging_its_chargers_cover_is_not(self):
+        _, checks = self._checks(_ev_workbook(), _ev_series([10, 30, 10], [0, 0, 0], [1, 1, 1]))
+        assert (checks.fixed["state"] == summary.CHECK_OK).all()
+
+    def test_a_fleet_whose_cars_are_never_connected_runs_short(self):
+        layout, checks = self._checks(_ev_workbook(), _ev_series([0, 0, 0], [20, 20, 20], [0, 0, 0]))
+        fleet = checks.fleets.set_index("node").loc["DE00_EV_fleet"]
+        assert fleet["state"] == summary.CHECK_ACT and fleet["short_hours"] >= 1
+        row = summary.ev_check_rows(checks, layout)[0]
+        assert row.state == summary.CHECK_ACT and "DE00_EV_fleet" in row.result
+
+    def test_a_fleet_charged_whenever_a_car_is_connected_keeps_its_floor(self):
+        """65 MWh at the start, 10 MWh/h net out for three hours: 35 MWh at the end."""
+        layout, checks = self._checks(_ev_workbook(), _ev_series([0, 0, 0], [20, 20, 20], [1, 1, 1]))
+        assert (checks.fleets["state"] == summary.CHECK_OK).all()
+        assert summary.ev_check_rows(checks, layout)[0].state == summary.CHECK_OK
+
+    def test_a_fleet_with_series_bounds_is_named_not_simulated(self):
+        _, checks = self._checks(_ev_workbook(fleet_bounds="timeseries"),
+                                 _ev_series([0, 0, 0], [20, 20, 20], [0, 0, 0]))
+        assert checks.fleets.empty
+        assert [node for node, _ in checks.not_simulated] == ["DE00_EV_fleet"]
+
+    def test_a_build_without_cars_is_a_quiet_ok(self):
+        layout = summary.ev_layout(make_workbook())
+        row = summary.ev_check_rows(summary.ev_checks(layout, None), layout)[0]
+        assert row.state == summary.CHECK_OK
+
+    def test_cars_whose_series_were_not_read_are_not_judged(self):
+        layout = summary.ev_layout(_ev_workbook())
+        checks = summary.ev_checks(layout, None, "gamsapi is not importable")
+        assert summary.ev_check_rows(checks, layout)[0].state == summary.CHECK_NOT_RUN
+
+
+class TestFixedChargingIsElectricityDemand:
+    """A fixed node holds nothing, so its chargers draw what its cars draw, in that
+    hour: that is demand. A fleet charges when the run chooses and stays a consumer."""
+
+    def _added(self, demand=(100.0, 100.0, 100.0), fixed=(10.0, 20.0, 10.0), efficiency=0.8):
+        workbook = _ev_workbook()
+        workbook.p_unit = workbook.p_unit.assign(eff00=[efficiency, 1.0])
+        timeseries = summary.Timeseries(
+            years=[1990], areas=["DE00"], hours_per_year=3,
+            hourly={"demand_elec": np.asarray(demand, dtype="float32").reshape(-1, 1)},
+            annual=pd.DataFrame({"key": ["demand_elec"], "area": ["DE00"], "year": [1990],
+                                 "TWh": [1.0]}),
+            ev=_ev_series(list(fixed), [20.0, 20.0, 20.0], [1.0, 1.0, 1.0]))
+        summary.add_fixed_charging(timeseries, workbook, zones=True)
+        return workbook, timeseries
+
+    def test_the_fixed_draw_over_the_chargers_efficiency_is_added_and_the_fleets_is_not(self):
+        _, timeseries = self._added()
+        assert timeseries.hourly["demand_elec"][:, 0].tolist() == pytest.approx([112.5, 125.0, 112.5])
+        assert timeseries.hourly[summary.EV_FIXED_KEY][:, 0].tolist() == pytest.approx([12.5, 25.0, 12.5])
+        added = 50.0 * summary.MWH_TO_TWH * summary.annualise(3)
+        assert timeseries.annual["TWh"].tolist() == pytest.approx([1.0 + added])
+
+    def test_its_chargers_leave_the_consumers(self):
+        workbook, timeseries = self._added()
+        assert timeseries.units_in_demand == {"DE00_EVcharger"}
+        consumers = summary.consumption_capacity(workbook, "elec", True, timeseries.units_in_demand)
+        assert dict(zip(consumers["label"], consumers["capacity"])) == {"to EV": 10.0}
+
+    def test_without_a_demand_series_nothing_is_added(self):
+        workbook = _ev_workbook()
+        timeseries = summary.Timeseries(years=[1990], areas=["DE00"], hours_per_year=3,
+                                        ev=_ev_series([10.0] * 3, [20.0] * 3, [1.0] * 3))
+        summary.add_fixed_charging(timeseries, workbook, zones=True)
+        assert summary.EV_FIXED_KEY not in timeseries.hourly and not timeseries.units_in_demand
+
+    def test_its_part_of_the_peak_is_where_it_falls_not_its_own_peak(self):
+        """Its own highest hour, 25 MW, meets demand's lowest; the peak hours get 12.5."""
+        _, timeseries = self._added(demand=(100.0, 50.0, 100.0))
+        assert summary._part_of_peak(timeseries) == pytest.approx(12.5)
+
+
+def test_only_the_lowest_forecast_branch_is_read():
+    records = pd.DataFrame({"f": ["f01", "f00"], "t": ["t000001"] * 2, "value": [9.0, 1.0]})
+    assert summary._lowest_branch(records)["value"].tolist() == [1.0]
+
+
+class TestWhatNoChapterShowsIsCounted:
+    """The build less what the chapters show is zero, or the rest is named.
+
+    A unit is in a chapter when any of its rows is on a grid a chapter reads: a CHP
+    burning a fuel no group knows is still in a table, as other, where the grouping's
+    own check names it. What makes only a fuel is in none.
+    """
+
+    _BIOGAS_CHP = [("biogas", "DE00_biogas", "DE00_biogasCHP", "input", 300.0),
+                   ("elec", "DE00_elec", "DE00_biogasCHP", "output", 100.0),
+                   ("dheat", "DE00_dheat", "DE00_biogasCHP", "output", 150.0)]
+    _HEAT_REACTOR = [("nuclear", "FI00_nuclear", "FI00_heatReactor", "input", 220.0),
+                     ("dheat", "FI00_dheat", "FI00_heatReactor", "output", 200.0)]
+    _DIGESTER = [("biomass", "DE00_biomass", "DE00_digester", "input", 400.0),
+                 ("biogas", "DE00_biogas", "DE00_digester", "output", 300.0)]
+
+    def _unshown(self, workbook, timeseries=None, families=()):
+        return summary.unshown_inputs(workbook, summary.HYDRO_INFLOW_GRIDS_FALLBACK,
+                                      timeseries or summary.Timeseries(), families)
+
+    def test_units_on_carrier_grids_leave_nothing_out(self):
+        workbook = make_workbook(p_gnu_io=_io(self._BIOGAS_CHP + self._HEAT_REACTOR))
+        unshown = self._unshown(workbook)
+        assert not unshown.found
+        assert (unshown.table["total"] == unshown.table["shown"]).all()
+        assert summary.unshown_check_row(unshown).state == summary.CHECK_OK
+
+    def test_a_chp_burning_an_unknown_fuel_is_other_and_named_by_the_grouping(self):
+        classification = summary.classify_capacity(make_workbook(p_gnu_io=_io(self._BIOGAS_CHP)))
+        assert summary.capacity_by_area(classification, "dheat", True).loc["DE00", "other"] == \
+            pytest.approx(0.15)
+        assert set(classification.unlabelled["unit"]) == {"DE00_biogasCHP"}
+
+    def test_a_heat_only_reactor_is_nuclear_under_district_heat(self):
+        classification = summary.classify_capacity(make_workbook(p_gnu_io=_io(self._HEAT_REACTOR)))
+        capacity = summary.capacity_by_area(classification, "dheat", True)
+        assert capacity.loc["FI00", "nuclear"] == pytest.approx(0.2)
+
+    def test_a_unit_that_makes_only_a_fuel_is_in_no_chapter(self):
+        unshown = self._unshown(make_workbook(p_gnu_io=_io(self._BIOGAS_CHP + self._DIGESTER)))
+        assert unshown.units.to_dict("records") == [{
+            "unit": "DE00_digester", "grids": "biomass to biogas",
+            "output_MW": 300.0, "input_MW": 400.0}]
+        output = unshown.table.set_index("what").loc["unit capacity, output side (`p_gnu_io`)"]
+        assert output["total"] - output["shown"] == pytest.approx(0.3)
+        row = summary.unshown_check_row(unshown)
+        assert row.state == summary.CHECK_WATCH and "DE00_digester" in row.result
+
+    def test_a_corridor_on_a_grid_no_chapter_reads_is_counted(self):
+        workbook = make_workbook(p_gnn=pd.DataFrame({
+            "grid": ["elec", "biogas"], "from_node": ["DE00_elec", "DE00_biogas"],
+            "to_node": ["NL00_elec", "NL00_biogas"], "transferCap": [1000.0, 50.0]}))
+        assert self._unshown(workbook).transfer == {"biogas": 50.0}
+
+    def test_constant_demand_on_a_grid_no_chapter_reads_is_counted(self):
+        workbook = make_workbook(p_gn=pd.DataFrame({
+            "grid": ["steam", "cooling"], "node": ["FI00_steam", "FI00_cooling"],
+            "influx": [-100.0, -10.0]}))
+        unshown = self._unshown(workbook)
+        expected = 10.0 * summary.HOURS_PER_YEAR * summary.MWH_TO_TWH
+        assert unshown.constant == {"cooling": pytest.approx(expected)}
+
+    def test_a_constant_beside_a_carriers_series_is_counted_only_where_no_series_replaces_it(self):
+        """Electricity reads its demand as series; a constant on a node without one is lost."""
+        workbook = make_workbook(p_gn=pd.DataFrame({
+            "grid": ["elec", "elec"], "node": ["FI00_elec", "SE01_elec"],
+            "influx": [-1000.0, -100.0]}))
+        timeseries = summary.Timeseries(
+            years=[1995], areas=["FI00"], hours_per_year=8760,
+            demand_nodes={"elec": {"FI00_elec"}},
+            annual=pd.DataFrame({"key": ["demand_elec"], "area": ["FI00"],
+                                 "year": [1995], "TWh": [80.0]}))
+        unshown = self._unshown(workbook, timeseries)
+        expected = 100.0 * summary.HOURS_PER_YEAR * summary.MWH_TO_TWH
+        assert unshown.constant == {"elec": pytest.approx(expected)}
+
+    def test_a_demand_family_no_chapter_reads_is_named(self):
+        unshown = self._unshown(make_workbook(), families=[
+            "ts_influx_elec", "ts_influx_cooling", "ts_unit_availability"])
+        assert unshown.families == ["ts_influx_cooling"]
+        assert unshown.unread == ["ts_unit_availability"]
+
+    @pytest.mark.parametrize("name, family", [
+        ("ts_influx_elec_1995.gdx", "ts_influx_elec"),
+        ("ts_influx_elec_forecasts.gdx", "ts_influx_elec"),
+        ("ts_unit_EV_connected_2025.gdx", "ts_unit_EV_connected"),
+        ("ts_priceChange.gdx", "ts_priceChange")])
+    def test_a_file_name_gives_its_family(self, name, family):
+        assert summary.family_of(name) == family
 
 
 def test_the_page_carries_everything_it_shows():

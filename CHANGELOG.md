@@ -388,6 +388,10 @@ not build and why, and has a documentation page of its own.
   countries and bidding zones both; the reader switches and picks areas. The tool no
   longer needs matplotlib, which left `environment.yml`; plotly.js is kept in
   `tools/summary_page/`.
+- `input_data_summary.py`: an Electric vehicles chapter (energy, charging, fleet
+  batteries, a check that the chargers can serve the cars); fixed EV charging is in
+  electricity demand, the fleets' chargers stay consumers. Not summarized sets the
+  build's unit capacity, corridors and demand against what the chapters show.
 - `GDX_exchange.values_over_t`: a parameter's records as a row per t label of a given
   range, a missing hour 0. The summary and `forecast_branch_energy.py` read through it,
   filled to `scheduleInit.gms`'s `dataLength`; both run three to four times faster.

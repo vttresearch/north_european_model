@@ -1,9 +1,10 @@
 """
 input_data_summary.py -- what is in one built input-data folder, as a report.
 
-Reads <built_folder>/inputData.xlsx and the per-climate-year ts_influx_*, ts_cf_*
-and ts_node_hydro_storage_limits_* GDX files in its timeseries/ subfolder, plus
-what the build recorded about itself: cache/config_structural.json,
+Reads <built_folder>/inputData.xlsx and the per-climate-year ts_influx_*, ts_cf_*,
+ts_unit_EV_connected_* and ts_node_hydro_storage_limits_* GDX files in its
+timeseries/ subfolder, filled to the window length its scheduleInit.gms gives,
+plus what the build recorded about itself: cache/config_structural.json,
 cache/general_flags.json and summary.log.
 Writes the report twice into a subfolder of the built folder, from one text:
 report.html, one file that carries its figures, their data, its styles and its
@@ -44,7 +45,11 @@ Then one chapter per carrier, each for a mean climate year. Electricity has
 generation, consumption, net load, interconnection, storage -- in two nested
 groups, what the power system fills itself and what the weather fills for it --
 and demand management. Hydro follows, from the water's side: volume by type,
-inflow, and how close each hydro storage comes to its floor. District heat, industrial
+inflow, and how close each hydro storage comes to its floor. Electric vehicles
+follow, from the cars' side: what they draw, when, what the fleets' batteries
+hold, and whether their chargers can serve them. Fixed charging, which the
+cars draw in the hour they draw it, is in electricity demand; a fleet's is
+the run's choice, and its chargers are consumers. District heat, industrial
 steam and hydrogen each have generation, consumption, interconnection and
 storage. Every megawatt is counted once in a chapter: storage discharge is
 under storage rather than generation, demand response under demand management,
@@ -52,7 +57,9 @@ and storage charging under storage rather than consumption. Consumption ends by
 setting dispatchable generation against everything that could take its output.
 
 Then what varies between the climate years, fuel, CO2 and emission prices, what
-Backbone may do with the units, and the checks.
+Backbone may do with the units, and the checks. Last, what the report leaves
+out: the build's unit capacity, corridors and demand set against what the
+chapters show, with whatever no chapter shows named.
 
 Climate windows: a window of a year or longer is reported; a shorter one is not.
 The build starts a window in every climate year, so a window longer than 365
@@ -166,7 +173,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from src.timeseries.timeseries_helpers import timeseries_folder  # noqa: E402
+from src.timeseries.timeseries_helpers import t_range, timeseries_folder  # noqa: E402
 
 
 # ============================================================================
@@ -246,6 +253,18 @@ CARRIER_TITLES = {grid: title for grid, title, _ in CARRIERS}
 #: has no hourly demand in the build.
 DEMAND_FAMILY = {"elec": "ts_influx_elec", "dheat": "ts_influx_dheat"}
 
+#: Electric vehicles: the grid their nodes are on, and the two families the build
+#: writes for them, what the cars draw from each node and the share of a fleet
+#: charger with a car connected. A node on the grid that holds a state is a
+#: fleet's battery; one that holds none is the fixed share, whose charger gives
+#: the cars what they draw in the hour they draw it. See docs/ev-fleets.html.
+EV_GRID = "EV"
+EV_DEMAND_FAMILY = "ts_influx_EV_fleets"
+EV_CONNECTED_FAMILY = "ts_unit_EV_connected"
+EV_FIXED, EV_FLEET = "fixed", "fleet"
+#: The hourly series of what fixed EV charging adds to electricity demand, MW.
+EV_FIXED_KEY = "ev_fixed"
+
 #: flow -> (gdx family, capacity label). 'solar thermal' has units but no
 #: ts_cf family, so it is not here.
 VRE_FAMILIES = {
@@ -254,6 +273,13 @@ VRE_FAMILIES = {
     "PV": ("ts_cf_PV", "solar"),
     "CSP": ("ts_cf_CSP", "solar thermal"),
 }
+
+#: Every timeseries family a chapter reads. A ts_influx family outside it is
+#: demand or inflow no chapter shows, and the reconciliation under Not
+#: summarized names it; any other family is listed there as not read.
+READ_FAMILIES = frozenset(
+    set(DEMAND_FAMILY.values()) | {family for family, _ in VRE_FAMILIES.values()}
+    | {"ts_influx_hydro", "ts_node_hydro_storage_limits", EV_DEMAND_FAMILY, EV_CONNECTED_FAMILY})
 
 OTHER_LABEL = "other"
 
@@ -919,19 +945,21 @@ def _label_for(
     return OTHER_LABEL, f"input grid '{in_grid}' is in no technology group"
 
 
-def consumption_capacity(workbook: Workbook, carrier: str, zones: bool) -> pd.DataFrame:
+def consumption_capacity(workbook: Workbook, carrier: str, zones: bool,
+                         leave_out: Iterable[str] = ()) -> pd.DataFrame:
     """Input-side capacity on a carrier, labelled by what it produces.
 
     This is what makes the hydrogen section say anything: its electrolysers are
     elec-consuming and its turbines are H2-consuming, and neither appears in a
-    generation total.
+    generation total. ``leave_out``: units whose consumption is in demand
+    (``Timeseries.units_in_demand``), which are not consumers as well.
     """
     io = workbook.p_gnu_io
     if io.empty or "input_output" not in io.columns:
         return pd.DataFrame(columns=["area", "label", "capacity"])
 
     active = col_or(io, "isActive", 1.0).fillna(1.0) == 1
-    io = io[active]
+    io = io[active & ~io["unit"].astype(str).isin(set(leave_out))]
     inputs = io[(io["input_output"].astype(str) == "input")
                 & (io["grid"].astype(str) == carrier)].copy()
     if inputs.empty:
@@ -1879,6 +1907,15 @@ class BuildRecord:
     warnings: int = 0
     errors: int = 0
     forecast_files: List[str] = field(default_factory=list)
+    #: Every timeseries family in the folder's timeseries/, per-year or not.
+    families: List[str] = field(default_factory=list)
+
+
+def family_of(file_name: str) -> str:
+    """'ts_influx_elec_1995.gdx' and 'ts_influx_elec_forecasts.gdx' -> 'ts_influx_elec'."""
+    stem = Path(file_name).stem
+    head, _, tail = stem.rpartition("_")
+    return head if head and ((len(tail) == 4 and tail.isdigit()) or tail == "forecasts") else stem
 
 
 #: Status marks the build log opens its lines with.
@@ -1929,6 +1966,7 @@ def read_build_record(folder: Path) -> BuildRecord:
             record.errors += 1
     record.forecast_files = sorted(
         p.name for p in timeseries_folder(folder).glob("ts_*_forecasts.gdx"))
+    record.families = sorted({family_of(p.name) for p in timeseries_folder(folder).glob("ts_*.gdx")})
     return record
 
 
@@ -1980,6 +2018,11 @@ class Timeseries:
     hydro: Optional["HydroSeries"] = None
     #: carrier -> the nodes its demand series is non-zero on.
     demand_nodes: Dict[str, set] = field(default_factory=dict)
+    #: Per-node EV series over each whole window, for the EV chapter and its check.
+    ev: Optional["EVSeries"] = None
+    #: Units whose consumption is in a demand series rather than among the consumers:
+    #: the fixed EV chargers, once ``add_fixed_charging`` has put their draw in demand.
+    units_in_demand: set = field(default_factory=set)
 
     @property
     def available(self) -> bool:
@@ -2043,47 +2086,46 @@ def _records(container, path: Optional[Path], parameter: str) -> Optional[pd.Dat
     return records
 
 
-def _node_hourly(records: Optional[pd.DataFrame]) -> Optional[pd.DataFrame]:
-    """One file's records as a t x node frame, or None for no records.
+def data_length(folder: Path) -> Optional[int]:
+    """Hours in a climate window: ``dataLength`` in the folder's scheduleInit.gms.
 
-    Pivoted once per file: the area sums and the per-node hydro series are both
-    read from it.
+    The series are filled to it, because the records cannot say where their own
+    range ends.
     """
-    if records is None or records.empty:
+    path = folder / "scheduleInit.gms"
+    if not path.is_file():
         return None
-    return (
-        records.assign(node=records["node"].astype(str))
-        .pivot_table(index="t", columns="node", values="value", aggfunc="sum", observed=True)
-        .sort_index()
-    )
+    found = re.search(r"'dataLength'\)\s*=\s*(\d+)\s*;",
+                      path.read_text(encoding="utf-8", errors="replace"))
+    return int(found.group(1)) if found else None
 
 
 def _collapse_to_areas(
-    wide: Optional[pd.DataFrame],
+    by_node: Optional[Tuple[List[str], np.ndarray]],
     areas: List[str],
     weight_by_node: Optional[Dict[str, float]] = None,
     sign: float = 1.0,
     ) -> Optional[np.ndarray]:
-    """A t x node frame as an (hours x areas) array, summed into areas.
+    """Per-node series, as ``values_over_t`` gives them, summed into an (hours x areas) array.
 
     `weight_by_node` turns a per-unit capacity factor into MW. A node with no
     weight contributes nothing, which is how a capacity-factor series for a node
     carrying no units of that flow is ignored rather than counted as 1 MW.
     """
-    if wide is None:
+    if by_node is None:
         return None
-    out = pd.DataFrame(0.0, index=wide.index, columns=areas, dtype="float64")
-    for col in wide.columns:
-        area = _AREA_CACHE.get(col)
-        if area is None or area not in out.columns:
+    names, matrix = by_node
+    column_of = {area: i for i, area in enumerate(areas)}
+    out = np.zeros((matrix.shape[0], len(areas)), dtype="float64")
+    for j, node in enumerate(names):
+        area = _AREA_CACHE.get(node)
+        if area not in column_of:
             continue
-        if weight_by_node is None:
-            out[area] += wide[col].fillna(0.0)
-        else:
-            weight = float(weight_by_node.get(col, 0.0))
-            if weight:
-                out[area] += wide[col].fillna(0.0) * weight
-    return out.to_numpy(dtype="float32") * sign
+        weight = 1.0 if weight_by_node is None else float(weight_by_node.get(node, 0.0))
+        if weight:
+            series = matrix[:, j]
+            out[:, column_of[area]] += np.where(np.isnan(series), 0.0, series) * weight
+    return out.astype("float32") * sign
 
 
 @dataclass
@@ -2093,8 +2135,8 @@ class HydroSeries:
     The rest of the timeseries layer collapses nodes into areas as it reads. The
     hydro checks cannot: a minimum binds one storage node, and two nodes summed
     can hold water neither of them has. Every array is (windows, hours), in the
-    order of ``years``, float32, NaN where a window has no data for that node --
-    no file, or hours past the end of a shorter window.
+    order of ``years``, float32, NaN where a window has no data for that node:
+    no file, or a bound with no record of it.
     """
     years: List[int] = field(default_factory=list)
     hours: int = 0
@@ -2104,21 +2146,26 @@ class HydroSeries:
     downward: Dict[str, np.ndarray] = field(default_factory=dict)  # MWh, 0 where none is written
 
 
-def _t_positions(labels) -> Optional[np.ndarray]:
-    """The 0-based hour of each t label -- 't000123' is 122 -- or None if any is not one."""
-    text = pd.Index(labels).astype(str)
-    digits = text.str.slice(1)
-    if not len(text) or not (text.str.startswith("t").all() and digits.str.isdigit().all()):
-        return None
-    return digits.astype(int).to_numpy() - 1
+@dataclass
+class EVSeries:
+    """Per EV node and per fleet charger, the series over each whole climate window.
+
+    Kept per node rather than per area, like ``HydroSeries``: a fleet's battery
+    binds one node, and two fleets added together can hold what neither has.
+    Every array is (windows, hours) float32 in the order of ``years``, NaN where a
+    window has no file.
+    """
+    years: List[int] = field(default_factory=list)
+    hours: int = 0
+    demand: Dict[str, np.ndarray] = field(default_factory=dict)     # node -> MWh/h the cars draw
+    connected: Dict[str, np.ndarray] = field(default_factory=dict)  # unit -> share with a car
 
 
 def _without_initial_step(records: pd.DataFrame) -> pd.DataFrame:
     """ts_node records without t000000, which is not an hour of the window.
 
     The build writes t000000 into ts_node as a copy of t000001, because Backbone
-    reads a storage's starting state at that step. ``_t_positions`` would place
-    it at hour -1, which numpy reads as the last hour, and a mean over the hours
+    reads a storage's starting state at that step. A mean over the records
     would count t000001 twice.
     """
     if "t" not in records.columns:
@@ -2126,33 +2173,16 @@ def _without_initial_step(records: pd.DataFrame) -> pd.DataFrame:
     return records[records["t"] != "t000000"]
 
 
-def _node_matrix(wide: Optional[pd.DataFrame]) -> Optional[Tuple[List[str], np.ndarray]]:
-    """A t x node frame as ``(nodes, dense (hours, nodes) float32)``, placed by t label.
-
-    GDX stores no zeros, so an hour that every node spends at zero has no row at
-    all, and an array built from the rows present would pull every later hour
-    one step early. Placed by label instead, the missing cells being the zero
-    they stand for.
-    """
-    if wide is None or wide.empty:
-        return None
-    positions = _t_positions(wide.index)
-    if positions is None:
-        return None
-    matrix = np.zeros((int(positions.max()) + 1, wide.shape[1]), dtype="float32")
-    matrix[positions, :] = wide.fillna(0.0).to_numpy(dtype="float32")
-    return [str(c) for c in wide.columns], matrix
-
-
 def _stack_windows(
     per_window: Sequence[Optional[Tuple[List[str], np.ndarray]]],
     absent_node: float,
     ) -> Dict[str, np.ndarray]:
-    """node -> (windows, hours), one row per window in order.
+    """node -> (windows, hours) float32, one row per window in order.
 
     A window with no file stays NaN. A node missing from a window that does
-    have a file is ``absent_node``: zero for inflow, which GDX does not store,
-    and NaN for a storage bound, which cannot be read as a ceiling of zero.
+    have a file is ``absent_node``: zero for inflow, which is what GAMS reads
+    for a key with no record, and NaN for a storage bound, which cannot be read
+    as a ceiling of zero.
     """
     present = [part for part in per_window if part is not None]
     if not present:
@@ -2173,20 +2203,8 @@ def _stack_windows(
     return out
 
 
-def _pad_hours(series: Dict[str, np.ndarray], hours: int) -> Dict[str, np.ndarray]:
-    """Every array widened with NaN to ``hours``, so inflow and bounds line up."""
-    out = {}
-    for node, array in series.items():
-        if array.shape[1] < hours:
-            wider = np.full((array.shape[0], hours), np.nan, dtype="float32")
-            wider[:, :array.shape[1]] = array
-            array = wider
-        out[node] = array
-    return out
-
-
 def _read_storage_limit_series(
-    gx, container, folder: Path, years: Sequence[int],
+    gx, container, folder: Path, years: Sequence[int], t_labels: Sequence[str],
     ) -> Tuple[Dict[str, np.ndarray], Dict[str, np.ndarray]]:
     """Per-node upward and downward limits for every climate window, hour by hour.
 
@@ -2205,13 +2223,10 @@ def _read_storage_limit_series(
         usable = (records is not None and not records.empty
                   and "param_gnBoundaryTypes" in records.columns)
         if usable:
-            records = _without_initial_step(records)
-        if usable and "f" in records.columns:
-            branch = min(str(f) for f in records["f"].unique())
-            records = records[records["f"].astype(str) == branch]
+            records = _lowest_branch(records)
         for kind, collected in parts.items():
-            part = records[records["param_gnBoundaryTypes"].astype(str) == kind] if usable else None
-            collected.append(_node_matrix(_node_hourly(part)) if usable and len(part) else None)
+            part = records[records["param_gnBoundaryTypes"] == kind] if usable else None
+            collected.append(gx.values_over_t(part, "node", t_labels))
         return None
 
     gx.read_gdx_parameter_over_files(
@@ -2223,16 +2238,58 @@ def _read_storage_limit_series(
     # A node bounded only from above has a floor of zero wherever it has a ceiling.
     for node, top in upward.items():
         floor = downward.get(node)
-        if floor is None or floor.shape != top.shape:
-            filled = np.where(np.isnan(top), np.nan, 0.0).astype("float32")
-            if floor is not None:
-                width = min(floor.shape[1], top.shape[1])
-                filled[:, :width] = np.where(np.isnan(floor[:, :width]),
-                                             filled[:, :width], floor[:, :width])
-            downward[node] = filled
-        else:
-            downward[node] = np.where(np.isnan(floor) & ~np.isnan(top), 0.0, floor).astype("float32")
+        if floor is None:
+            floor = np.where(np.isnan(top), np.nan, 0.0)
+        downward[node] = np.where(np.isnan(floor) & ~np.isnan(top), 0.0, floor).astype("float32")
     return upward, {n: a for n, a in downward.items() if n in upward}
+
+
+def _lowest_branch(records: pd.DataFrame) -> pd.DataFrame:
+    """The lowest forecast branch of a frame that carries ``f``: f00 in a per-year file."""
+    if records is None or records.empty or "f" not in records.columns:
+        return records
+    branches = sorted(str(f) for f in records["f"].unique())
+    if len(branches) == 1:
+        return records
+    return records[records["f"] == branches[0]]
+
+
+def _read_ev_series(gx, container, folder: Path, years: Sequence[int],
+                    t_labels: Sequence[str]) -> Optional[EVSeries]:
+    """What the cars draw from each EV node, and each fleet charger's connected share.
+
+    Every climate window whole, per node and per unit: the fleet check runs each
+    fleet hour by hour through each window, as the hydro checks run a storage.
+    None when the build writes no EV demand file.
+    """
+    if not year_files(folder, EV_DEMAND_FAMILY) or not years:
+        return None
+
+    def collect(family: str, parameter: str, index: str) -> Dict[str, np.ndarray]:
+        available = year_files(folder, family)
+        if not available:
+            return {}
+        ordered = [available.get(y, folder / f"{family}_{y}.gdx") for y in years]
+        parts: List[Optional[Tuple[List[str], np.ndarray]]] = []
+
+        def reduce_one(_gdx_file, records):
+            records = _lowest_branch(records)
+            if records is not None and "param_unit" in records.columns:
+                records = records[records["param_unit"] == "availability"]
+            parts.append(gx.values_over_t(records, index, t_labels))
+            return None
+
+        gx.read_gdx_parameter_over_files(
+            ordered, parameter, reduce_one, container=container,
+            progress_desc=family if sys.stdout.isatty() else None)
+        return _stack_windows(parts, absent_node=0.0)
+
+    # Demand is stored negative, the way Backbone consumes it.
+    demand = {node: -array for node, array in collect(EV_DEMAND_FAMILY, "ts_influx", "node").items()}
+    if not demand:
+        return None
+    return EVSeries(years=list(years), hours=len(t_labels), demand=demand,
+                    connected=collect(EV_CONNECTED_FAMILY, "ts_unit", "unit"))
 
 
 def _vre_capacity_by_node(workbook: Workbook) -> Dict[str, Dict[str, float]]:
@@ -2280,6 +2337,18 @@ def read_timeseries(folder: Path, workbook: Workbook, zones: bool) -> Timeseries
     if not years:
         return Timeseries(skipped="no per-climate-year ts_influx GDX file in this folder's "
                                   "timeseries/")
+    window = data_length(folder)
+    if not window:
+        return Timeseries(years=years, skipped="scheduleInit.gms gives no `dataLength`, so "
+                                               "the length of a climate window is unknown")
+    if window < HOURS_PER_YEAR:
+        return Timeseries(
+            years=years, window_hours=window,
+            skipped=(f"its climate windows are {window / 24:,.4g} days, shorter than a "
+                     f"year, so they cover only part of the seasons and no annual "
+                     f"figure can be made from them"),
+        )
+    t_labels = t_range(window)
 
     # Areas come from the nodes the workbook declares, so a node appearing only
     # in a GDX cannot silently invent a column.
@@ -2292,11 +2361,9 @@ def read_timeseries(folder: Path, workbook: Workbook, zones: bool) -> Timeseries
     cf_seen: Dict[Tuple[str, str], List[float]] = {}
     annual_parts: List[pd.DataFrame] = []
     hours = 0
-    window = 0
     node_parts: List[Optional[Tuple[List[str], np.ndarray]]] = []
     grid_of: Dict[str, str] = {}
     demand_nodes: Dict[str, set] = {}
-    last_label = f"t{HOURS_PER_YEAR:06d}"
 
     def sweep(key, family, parameter, sign=1.0, weights=None, flow=None, keep_nodes=False):
         """One family, every climate year, reduced per file.
@@ -2308,7 +2375,7 @@ def read_timeseries(folder: Path, workbook: Workbook, zones: bool) -> Timeseries
         whole, for the one family the hydro checks need them from -- without a
         second read of it.
         """
-        nonlocal hours, window
+        nonlocal hours
         available = year_files(gdx_folder, family)
         if not available:
             return
@@ -2319,37 +2386,31 @@ def read_timeseries(folder: Path, workbook: Workbook, zones: bool) -> Timeseries
         frames: List[Optional[np.ndarray]] = []
 
         def reduce_one(gdx_file, records):
-            nonlocal window
-            wide = _node_hourly(records)
-            array = _collapse_to_areas(wide, areas, weight_by_node=weights, sign=sign)
+            by_node = gx.values_over_t(records, "node", t_labels)
+            array = _collapse_to_areas(by_node, areas, weight_by_node=weights, sign=sign)
             if array is not None:
-                window = max(window, array.shape[0])
                 array = array[:HOURS_PER_YEAR]
-            if key.startswith("demand_") and wide is not None:
-                live = wide.columns[wide.abs().sum(axis=0).to_numpy() > 0]
-                demand_nodes.setdefault(key[len("demand_"):], set()).update(map(str, live))
+            if key.startswith("demand_") and by_node is not None:
+                names, matrix = by_node
+                live = np.nansum(np.abs(matrix), axis=0) > 0
+                demand_nodes.setdefault(key[len("demand_"):], set()).update(
+                    name for name, on in zip(names, live) if on)
             frames.append(array)
             if keep_nodes:
-                node_parts.append(_node_matrix(wide))
-                if wide is not None and "grid" in records.columns:
+                node_parts.append(by_node)
+                if by_node is not None and "grid" in records.columns:
                     pairs = records[["grid", "node"]].drop_duplicates()
                     grid_of.update(zip(pairs["node"].astype(str), pairs["grid"].astype(str)))
-            if flow is not None and records is not None and not records.empty:
-                first_year = records[records["t"].astype(str) <= last_label]
-                means = (
-                    first_year.assign(node=first_year["node"].astype(str))
-                    .groupby("node", observed=True)["value"].mean()
-                )
-                for node, mean_cf in means.items():
-                    cf_seen.setdefault((flow, str(node)), []).append(float(mean_cf))
+            if flow is not None and by_node is not None:
+                names, matrix = by_node
+                for node, mean_cf in zip(names, np.nanmean(matrix[:HOURS_PER_YEAR], axis=0)):
+                    cf_seen.setdefault((flow, node), []).append(float(mean_cf))
             if array is None:
                 return None
             year = int(Path(gdx_file).stem.rsplit("_", 1)[-1])
-            # Annualised on the hours actually summed, which is a whole year
-            # unless a series ends early.
             return pd.DataFrame({
                 "key": key, "area": areas, "year": year,
-                "TWh": array.sum(axis=0) * MWH_TO_TWH * annualise(array.shape[0]),
+                "TWh": array.sum(axis=0, dtype="float64") * MWH_TO_TWH * annualise(array.shape[0]),
             })
 
         annual = gx.read_gdx_parameter_over_files(
@@ -2367,15 +2428,6 @@ def read_timeseries(folder: Path, workbook: Workbook, zones: bool) -> Timeseries
     for carrier, family in DEMAND_FAMILY.items():
         # Demand is stored negative, the way Backbone consumes it.
         sweep(f"demand_{carrier}", family, "ts_influx", sign=-1.0)
-        if window and window < HOURS_PER_YEAR:
-            # Read once, before anything else is: the length is the same in
-            # every family, and the rest of the read would be thrown away.
-            return Timeseries(
-                years=years, window_hours=window,
-                skipped=(f"its climate windows are {window / 24:,.4g} days, shorter than a "
-                         f"year, so they cover only part of the seasons and no annual "
-                         f"figure can be made from them"),
-            )
     sweep("inflow_hydro", "ts_influx_hydro", "ts_influx", keep_nodes=True)
     for flow, (family, _) in VRE_FAMILIES.items():
         sweep(f"vre_{flow}", family, "ts_cf",
@@ -2396,16 +2448,11 @@ def read_timeseries(folder: Path, workbook: Workbook, zones: bool) -> Timeseries
     hydro = None
     inflow = _stack_windows(node_parts, absent_node=0.0)
     if inflow:
-        upward, downward = _read_storage_limit_series(gx, container, gdx_folder, years)
-        window = max(array.shape[1] for array in [*inflow.values(), *upward.values()])
-        hydro = HydroSeries(
-            years=list(years), hours=window, grid_of=grid_of,
-            inflow=_pad_hours(inflow, window),
-            upward=_pad_hours(upward, window),
-            downward=_pad_hours(downward, window),
-        )
+        upward, downward = _read_storage_limit_series(gx, container, gdx_folder, years, t_labels)
+        hydro = HydroSeries(years=list(years), hours=window, grid_of=grid_of,
+                            inflow=inflow, upward=upward, downward=downward)
 
-    return Timeseries(
+    timeseries = Timeseries(
         years=years,
         areas=areas,
         hours_per_year=hours,
@@ -2417,7 +2464,10 @@ def read_timeseries(folder: Path, workbook: Workbook, zones: bool) -> Timeseries
         window_hours=window,
         hydro=hydro,
         demand_nodes=demand_nodes,
+        ev=_read_ev_series(gx, container, gdx_folder, years, t_labels),
     )
+    add_fixed_charging(timeseries, workbook, zones)
+    return timeseries
 
 
 def _combine_vre(hourly: Dict[str, np.ndarray]) -> None:
@@ -3185,6 +3235,601 @@ def hydro_checks(workbook: Workbook, timeseries: Timeseries, grids: set) -> Hydr
         overflow["spare_share"] = np.where(release > 0, overflow["spare_MW"] / release, np.nan)
         result.overflow = overflow.sort_values("spare_share").reset_index(drop=True)
     return result
+
+
+# ============================================================================
+# Electric vehicles
+# ============================================================================
+
+@dataclass
+class EVLayout:
+    """The build's electric vehicles as its workbook writes them.
+
+    ``nodes``: node, zone and kind -- a fleet where the node holds a state, the
+    fixed share where it does not, so a renamed node keeps its kind. ``chargers``:
+    every unit that fills an EV node, with its output capacity on that node, its
+    constant availability, and whether an availability series replaces it.
+    ``batteries``: each fleet's ceiling and floor in MWh where the workbook writes
+    them as constants. ``giving_back``: units that draw from an EV node.
+    """
+    nodes: pd.DataFrame
+    chargers: pd.DataFrame
+    batteries: pd.DataFrame
+    giving_back: pd.DataFrame
+
+    def of(self, kind: str) -> List[str]:
+        if self.nodes.empty:
+            return []
+        return sorted(self.nodes.loc[self.nodes["kind"] == kind, "node"])
+
+
+def ev_layout(workbook: Workbook) -> EVLayout:
+    """Every node on the EV grid, the units on it, and each fleet's battery."""
+    layout = EVLayout(
+        nodes=pd.DataFrame(columns=["node", "zone", "kind"]),
+        chargers=pd.DataFrame(columns=["unit", "node", "kind", "capacity_MW", "availability",
+                                       "series"]),
+        batteries=pd.DataFrame(columns=["node", "ceiling_MWh", "floor_MWh", "bounds"]),
+        giving_back=pd.DataFrame(columns=["unit", "node", "capacity_MW"]))
+    gn = workbook.p_gn
+    if gn.empty or not {"grid", "node"} <= set(gn.columns):
+        return layout
+    rows = gn[(gn["grid"].astype(str) == EV_GRID) & (col_or(gn, "isActive", 1.0).fillna(1.0) == 1)]
+    if rows.empty:
+        return layout
+    held = pd.to_numeric(col_or(rows, "energyStoredPerUnitOfState", 0.0),
+                         errors="coerce").fillna(0.0) > 0
+    nodes = pd.DataFrame({"node": rows["node"].astype(str).to_numpy(),
+                          "kind": np.where(held.to_numpy(), EV_FLEET, EV_FIXED)})
+    nodes["zone"] = [zone_of(n) for n in nodes["node"]]
+    layout.nodes = nodes
+    kind_of = dict(zip(nodes["node"], nodes["kind"]))
+
+    io = workbook.p_gnu_io
+    if not io.empty and {"node", "unit", "input_output", "capacity"} <= set(io.columns):
+        io = io[col_or(io, "isActive", 1.0).fillna(1.0) == 1]
+        on = io[io["node"].astype(str).isin(kind_of)]
+        side = on["input_output"].astype(str).to_numpy()
+        unit_names = on["unit"].astype(str).to_numpy()
+        node_names = on["node"].astype(str).to_numpy()
+        capacity = pd.to_numeric(on["capacity"], errors="coerce").fillna(0.0).to_numpy("float64")
+        availability, _ = _unit_numbers(workbook)
+        p_unit = workbook.p_unit
+        series = (set(p_unit.loc[pd.to_numeric(col_or(p_unit, "useTimeseriesAvailability", 0.0),
+                                               errors="coerce").fillna(0.0) == 1, "unit"].astype(str))
+                  if not p_unit.empty and "unit" in p_unit.columns else set())
+        filling, drawing = side == "output", side == "input"
+        layout.chargers = pd.DataFrame({
+            "unit": unit_names[filling], "node": node_names[filling],
+            "kind": [kind_of[n] for n in node_names[filling]],
+            "capacity_MW": capacity[filling],
+            # A unit p_unit does not list has no availability to read; its chargers'
+            # capacity is all there is to go on.
+            "availability": [availability.get(u, 1.0) for u in unit_names[filling]],
+            "series": [u in series for u in unit_names[filling]],
+        })
+        layout.giving_back = pd.DataFrame({"unit": unit_names[drawing], "node": node_names[drawing],
+                                           "capacity_MW": capacity[drawing]})
+
+    bounds = _boundary_sources(workbook)
+    batteries = []
+    for node in layout.of(EV_FLEET):
+        found = bounds.get(node, {})
+        top, bottom = found.get("upwardLimit"), found.get("downwardLimit", ("constant", 0.0))
+        constant = top is not None and top[0] == "constant" and bottom[0] == "constant"
+        batteries.append({"node": node,
+                          "ceiling_MWh": top[1] if constant else np.nan,
+                          "floor_MWh": bottom[1] if constant else np.nan,
+                          "bounds": "constant" if constant else
+                          ("timeseries" if top is not None else "none")})
+    layout.batteries = pd.DataFrame(batteries, columns=layout.batteries.columns)
+    return layout
+
+
+def add_fixed_charging(timeseries: Timeseries, workbook: Workbook, zones: bool) -> None:
+    """Fixed EV charging into electricity demand: by the hour, and per area and year.
+
+    A fixed node holds no state, so its chargers draw in each hour what its cars
+    draw then, over the chargers' efficiency: demand as fixed as any ts_influx.
+    A fleet charges when the run chooses, and its chargers stay consumers. Only
+    where electricity demand is read as series. ``hourly[EV_FIXED_KEY]`` keeps
+    what was added, and ``units_in_demand`` the chargers, which leave the
+    consumers so that no megawatt is counted twice.
+    """
+    demand, ev = timeseries.hourly.get("demand_elec"), timeseries.ev
+    if demand is None or ev is None:
+        return
+    layout = ev_layout(workbook)
+    _, efficiency = _unit_numbers(workbook)
+    hours, years = timeseries.hours_per_year, timeseries.years
+    column_of = {area: i for i, area in enumerate(timeseries.areas)}
+    added = np.zeros(demand.shape, dtype="float64")
+    units: set = set()
+    for node in layout.of(EV_FIXED):
+        need = ev.demand.get(node)
+        area = _AREA_CACHE.get(node) or area_of(node, zones)
+        chargers = layout.chargers[layout.chargers["node"] == node]
+        capacity = chargers["capacity_MW"].astype("float64").to_numpy()
+        if (need is None or area not in column_of or not capacity.sum() > 0
+                or need.shape[0] * hours != demand.shape[0]):
+            continue
+        # Backbone shares a node's load between its chargers, so their efficiency
+        # counts in proportion to their capacity.
+        effs = np.array([efficiency.get(str(u), np.nan) for u in chargers["unit"]])
+        effs = np.where(np.isfinite(effs) & (effs > 0), effs, 1.0)
+        draw = np.nan_to_num(need[:, :hours].astype("float64")) * capacity.sum() / (capacity @ effs)
+        added[:, column_of[area]] += draw.reshape(-1)
+        units.update(str(u) for u in chargers["unit"])
+    if not units:
+        return
+    timeseries.hourly["demand_elec"] = (demand + added).astype("float32")
+    timeseries.hourly[EV_FIXED_KEY] = added.astype("float32")
+    timeseries.units_in_demand = units
+
+    # The annual rows of the years read, which a missing demand file leaves out.
+    per_year = added.reshape(len(years), hours, -1).sum(axis=1) * MWH_TO_TWH * annualise(hours)
+    annual = timeseries.annual.copy()
+    is_demand = annual["key"] == "demand_elec"
+    read = set(annual.loc[is_demand, "year"])
+    extra = {(area, year): float(per_year[k, column_of[area]])
+             for k, year in enumerate(years) if year in read
+             for area in timeseries.areas if per_year[k, column_of[area]]}
+    annual.loc[is_demand, "TWh"] = [twh + extra.pop((area, year), 0.0) for area, year, twh in
+                                    zip(annual.loc[is_demand, "area"], annual.loc[is_demand, "year"],
+                                        annual.loc[is_demand, "TWh"])]
+    if extra:
+        annual = pd.concat([annual, pd.DataFrame(
+            [{"key": "demand_elec", "area": a, "year": y, "TWh": v} for (a, y), v in extra.items()])],
+            ignore_index=True)
+    timeseries.annual = annual
+
+
+def ev_charging(layout: EVLayout, series: EVSeries, node: str) -> np.ndarray:
+    """(windows, hours) MWh/h the chargers of one EV node can put into it.
+
+    Capacity times availability, or times the share with a car connected where a
+    series replaces the availability. A charger that claims a series the build
+    did not write gives nothing, as it would in Backbone.
+    """
+    total = np.zeros((len(series.years), series.hours), dtype="float64")
+    chargers = layout.chargers
+    for on_node, unit, capacity, availability, on_series in zip(
+            chargers["node"], chargers["unit"], chargers["capacity_MW"],
+            chargers["availability"], chargers["series"]):
+        if str(on_node) != node:
+            continue
+        if on_series:
+            share = series.connected.get(str(unit))
+            if share is not None:
+                total += float(capacity) * np.nan_to_num(share.astype("float64"))
+        else:
+            total += float(capacity) * float(availability)
+    return total
+
+
+@dataclass
+class EVChecks:
+    """Whether each EV node's chargers can serve its cars, per bidding-zone node."""
+    fixed: pd.DataFrame = field(default_factory=pd.DataFrame)
+    fleets: pd.DataFrame = field(default_factory=pd.DataFrame)
+    not_simulated: List[Tuple[str, str]] = field(default_factory=list)
+    windows: int = 0
+    skipped: Optional[str] = None
+
+
+def ev_checks(layout: EVLayout, series: Optional[EVSeries],
+              skipped: Optional[str] = None) -> EVChecks:
+    """Fixed charging against its chargers, and each fleet run through every window.
+
+    A fixed node holds nothing, so its chargers must give in every hour what its
+    cars draw in that hour. A fleet is run hour by hour as a storage that charges
+    at full whenever a car is connected and gives the cars their driving: charging
+    at full is the most a fleet can have in every hour, so a fleet that still falls
+    below its floor is short whatever Backbone decides. Each window starts in the
+    middle of the band, as the hydro checks do.
+    """
+    result = EVChecks()
+    if layout.nodes.empty:
+        return result
+    if series is None or not series.demand:
+        result.skipped = skipped or f"no `{EV_DEMAND_FAMILY}_<year>.gdx` file was read"
+        return result
+    result.windows = len(series.years)
+    no_file = np.isnan(next(iter(series.demand.values())))
+
+    rows = []
+    for node in layout.of(EV_FIXED):
+        need = series.demand.get(node)
+        if need is None or not np.nanmax(need, initial=0.0) > 0:
+            continue
+        gives = ev_charging(layout, series, node)
+        over = np.nan_to_num(need.astype("float64")) > gives + 1e-3
+        rows.append({"node": node, "peak_MW": float(np.nanmax(need)),
+                     "charger_MW": float(layout.chargers.loc[layout.chargers["node"] == node,
+                                                             "capacity_MW"].sum()),
+                     "hours_over": int(over.sum()),
+                     "windows_over": int(over.any(axis=1).sum())})
+    fixed = pd.DataFrame(rows, columns=["node", "peak_MW", "charger_MW", "hours_over",
+                                        "windows_over"])
+    fixed["state"] = np.where(fixed["hours_over"] > 0, CHECK_ACT, CHECK_OK)
+    result.fixed = fixed
+
+    names, inflow, tops, bottoms = [], [], [], []
+    for battery in layout.batteries.itertuples():
+        if battery.bounds != "constant" or not np.isfinite(battery.ceiling_MWh):
+            result.not_simulated.append(
+                (battery.node, "its bounds are a series this report does not read"
+                 if battery.bounds == "timeseries" else "no upwardLimit is written"))
+            continue
+        driving = series.demand.get(battery.node)
+        driving = (np.where(no_file, np.nan, 0.0) if driving is None
+                   else driving.astype("float64"))
+        names.append(battery.node)
+        inflow.append((ev_charging(layout, series, battery.node) - driving).astype("float32"))
+        tops.append(battery.ceiling_MWh)
+        bottoms.append(battery.floor_MWh)
+    if names:
+        run = run_storage(np.stack(inflow, axis=2), np.asarray(tops, dtype="float32"),
+                          np.asarray(bottoms, dtype="float32"), 0.0)
+        fleets = pd.DataFrame({
+            "node": names,
+            "windows_run": (run["hours_run"] > 0).sum(axis=0),
+            "windows_short": (run["below_hours"] > 0).sum(axis=0),
+            "short_hours": run["below_hours"].sum(axis=0),
+            "short_GWh": run["below_MWh"].sum(axis=0) / 1e3,
+        })
+        fleets["state"] = np.where(fleets["short_hours"] > 0, CHECK_ACT, CHECK_OK)
+        result.fleets = fleets
+    return result
+
+
+@dataclass
+class EVReport:
+    """The EV chapter's numbers at one level.
+
+    ``by_area`` has, per area: ``fixed_TWh`` and ``fleet_TWh`` (what the cars draw
+    from the fixed nodes, and what the fleets' cars drive), ``total_TWh``,
+    ``elec_TWh`` (electricity demand, which holds the fixed share where
+    ``in_demand``), ``fixed_peak_GW``
+    (the area's highest hour of fixed charging), the chargers' GW by kind,
+    ``connected_GW`` (fleet chargers times their mean share with a car),
+    ``giving_back_GW``, and each fleet's battery: ``ceiling_GWh``,
+    ``floor_GWh``, ``usable_GWh``, ``days`` of its mean driving the usable band
+    holds and ``fill_hours`` at the mean connected charger. Energy is NaN when
+    the series were not read. ``day`` is the whole system's mean day, MW by hour.
+    """
+    layout: EVLayout
+    checks: EVChecks
+    by_area: pd.DataFrame = field(default_factory=pd.DataFrame)
+    day: pd.DataFrame = field(default_factory=pd.DataFrame)
+    read: bool = False
+    fixed_peak_MW: float = float("nan")
+    #: Fixed charging is in electricity demand (``add_fixed_charging``), and so much
+    #: of its highest hour and of net load's.
+    in_demand: bool = False
+    in_demand_TWh: float = float("nan")
+    of_peak_MW: float = float("nan")
+    of_netload_MW: float = float("nan")
+
+
+def _year_blocks(array: np.ndarray, hours: int) -> np.ndarray:
+    """The hours the annual figures count, as (windows with a file, hours)."""
+    block = array[:, :hours].astype("float64")
+    return block[~np.isnan(block).all(axis=1)]
+
+
+def ev_report(layout: EVLayout, checks: EVChecks, timeseries: Timeseries,
+              zones: bool) -> EVReport:
+    """The cars per area and for the system, from the layout and the per-node series."""
+    report = EVReport(layout=layout, checks=checks)
+    if layout.nodes.empty:
+        return report
+    series = timeseries.ev
+    year = timeseries.hours_per_year or HOURS_PER_YEAR
+    report.read = series is not None and bool(series.demand)
+    area_of_node = {n: area_of(n, zones) for n in layout.nodes["node"]}
+    areas = sorted(set(area_of_node.values()))
+    table = pd.DataFrame(index=pd.Index(areas, name="area"), dtype="float64")
+
+    def per_area(frame: pd.DataFrame, value: str, kind: Optional[str] = None) -> pd.Series:
+        part = frame if kind is None else frame[frame["kind"] == kind]
+        if part.empty:
+            return pd.Series(0.0, index=table.index)
+        sums = part.assign(area=[area_of_node.get(str(n), area_of(str(n), zones))
+                                 for n in part["node"]]).groupby("area")[value].sum()
+        return sums.reindex(table.index).fillna(0.0).astype("float64")
+
+    chargers = layout.chargers
+    table["fixed_charger_GW"] = per_area(chargers, "capacity_MW", EV_FIXED) * MW_TO_GW
+    table["fleet_charger_GW"] = per_area(chargers, "capacity_MW", EV_FLEET) * MW_TO_GW
+    table["giving_back_GW"] = per_area(layout.giving_back, "capacity_MW") * MW_TO_GW
+    batteries = layout.batteries
+    table["ceiling_GWh"] = per_area(batteries, "ceiling_MWh") / 1e3
+    table["floor_GWh"] = per_area(batteries, "floor_MWh") / 1e3
+    table["usable_GWh"] = table["ceiling_GWh"] - table["floor_GWh"]
+
+    demand = annual_range(timeseries, "demand_elec")
+    table["elec_TWh"] = (demand.set_index("area")["mean"].reindex(table.index)
+                         if not demand.empty else np.nan)
+    for column in ("fixed_TWh", "fleet_TWh", "total_TWh", "fixed_peak_GW", "connected_GW"):
+        table[column] = np.nan
+    if report.read:
+        fixed_sum = {a: None for a in areas}
+        for kind, column in ((EV_FIXED, "fixed_TWh"), (EV_FLEET, "fleet_TWh")):
+            values = pd.Series(0.0, index=table.index)
+            for node in layout.of(kind):
+                if node not in series.demand:
+                    continue
+                block = _year_blocks(series.demand[node], year)
+                if not len(block):
+                    continue
+                area = area_of_node[node]
+                values[area] += float(np.nansum(block, axis=1).mean()) * MWH_TO_TWH * annualise(
+                    block.shape[1])
+                if kind == EV_FIXED:
+                    hourly = np.nan_to_num(block)
+                    fixed_sum[area] = hourly if fixed_sum[area] is None else fixed_sum[area] + hourly
+            table[column] = values
+        table["total_TWh"] = table["fixed_TWh"] + table["fleet_TWh"]
+        table["fixed_peak_GW"] = [float(fixed_sum[a].max()) * MW_TO_GW
+                                  if fixed_sum[a] is not None else 0.0 for a in areas]
+        connected = pd.Series(0.0, index=table.index)
+        for row in chargers[chargers["kind"] == EV_FLEET].itertuples():
+            share = series.connected.get(str(row.unit)) if row.series else None
+            mean = (float(np.nanmean(_year_blocks(share, year))) if share is not None
+                    else (0.0 if row.series else float(row.availability)))
+            connected[area_of_node[str(row.node)]] += float(row.capacity_MW) * mean * MW_TO_GW
+        table["connected_GW"] = connected
+        report.day = _ev_day(layout, series, year)
+        system = [s for s in fixed_sum.values() if s is not None]
+        if system:
+            fixed_system = np.sum(system, axis=0)
+            report.fixed_peak_MW = float(fixed_system.max())
+    added = timeseries.hourly.get(EV_FIXED_KEY)
+    report.in_demand = added is not None
+    if added is not None:
+        # The electricity the chargers draw, a mean of the climate years with a file.
+        sums = added.astype("float64").reshape(len(timeseries.years), year, -1).sum(axis=(1, 2))
+        drawn = sums[sums > 0]
+        report.in_demand_TWh = (float(drawn.mean()) * MWH_TO_TWH * annualise(year)
+                                if len(drawn) else 0.0)
+    report.of_peak_MW = _part_of_peak(timeseries)
+    report.of_netload_MW = _part_of_peak(timeseries, ("vre",))
+
+    driving_per_day = table["fleet_TWh"] * 1e3 / 365.0
+    with np.errstate(divide="ignore", invalid="ignore"):
+        table["days"] = np.where(driving_per_day > 0, table["usable_GWh"] / driving_per_day, np.nan)
+        table["fill_hours"] = np.where(table["connected_GW"] > 0,
+                                       table["usable_GWh"] / table["connected_GW"], np.nan)
+    report.by_area = table
+    return report
+
+
+def _ev_day(layout: EVLayout, series: EVSeries, year: int) -> pd.DataFrame:
+    """The system's mean day, MW by hour: fixed charging, fleet driving, chargers connected.
+
+    Every day of every window counted, weekdays and weekends together. Hour 0 is
+    the first hour of a window, which the build starts at midnight.
+    """
+    days = year // 24
+    if not days:
+        return pd.DataFrame()
+
+    def mean_day(arrays: List[np.ndarray]) -> np.ndarray:
+        blocks = [_year_blocks(a, days * 24) for a in arrays]
+        blocks = [b for b in blocks if len(b)]
+        if not blocks:
+            return np.zeros(24)
+        total = np.sum([np.nan_to_num(b) for b in blocks], axis=0)
+        return total.reshape(total.shape[0], days, 24).mean(axis=(0, 1))
+
+    day = pd.DataFrame(index=pd.RangeIndex(24, name="hour"))
+    day["fixed"] = mean_day([series.demand[n] for n in layout.of(EV_FIXED) if n in series.demand])
+    day["driving"] = mean_day([series.demand[n] for n in layout.of(EV_FLEET) if n in series.demand])
+    day["connected"] = mean_day([ev_charging(layout, series, n) for n in layout.of(EV_FLEET)])
+    return day
+
+
+def _part_of_peak(timeseries: Timeseries, subtract: Sequence[str] = ()) -> float:
+    """MW of the system's highest hour of electricity demand that fixed EV charging
+    makes, or of demand less the ``subtract`` series: net load, with ``("vre",)``.
+
+    The highest hour with it less the highest hour without it, so the fixed share
+    counts where it falls, not at its own peak, and the peak may move.
+    """
+    demand, fixed = timeseries.hourly.get("demand_elec"), timeseries.hourly.get(EV_FIXED_KEY)
+    if demand is None or fixed is None:
+        return float("nan")
+    system = demand.astype("float64").sum(axis=1)
+    for key in subtract:
+        part = timeseries.hourly.get(key)
+        if part is not None:
+            system = system - part.astype("float64").sum(axis=1)
+    return float(system.max() - (system - fixed.astype("float64").sum(axis=1)).max())
+
+
+def ev_check_rows(result: EVChecks, layout: EVLayout) -> List["Check"]:
+    """The EV check as a row of the Checks table."""
+    name = "Electric vehicles their chargers cannot serve"
+    if layout.nodes.empty:
+        return [Check(name, f"none: no node is on grid `{EV_GRID}`", CHECK_OK)]
+    if result.skipped:
+        return [Check(name, f"the EV series were not read: {result.skipped}", CHECK_NOT_RUN)]
+    fixed, fleets = result.fixed, result.fleets
+    over = fixed[fixed["state"] == CHECK_ACT] if len(fixed) else fixed
+    short = fleets[fleets["state"] == CHECK_ACT] if len(fleets) else fleets
+    parts = []
+    if len(over):
+        parts.append(f"fixed charging above its chargers on {plural(len(over), 'node')}: "
+                     + summarise([f"{r.node} in {plural(r.hours_over, 'hour')}"
+                                  for r in over.itertuples()]))
+    if len(short):
+        parts.append(f"{plural(len(short), 'fleet')} below {'its' if len(short) == 1 else 'their'} "
+                     f"floor even charging at full whenever a car is connected: "
+                     + summarise([f"{r.node} {_num(r.short_GWh)} GWh short"
+                                  for r in short.itertuples()]))
+    if parts:
+        return [Check(name, "; ".join(parts), CHECK_ACT)]
+    text = (f"none of {plural(len(fixed) + len(fleets), 'EV node')}: every fixed charger covers "
+            f"its cars in every hour, and every fleet stays above its floor in "
+            f"{plural(result.windows, 'climate window')}")
+    if result.not_simulated:
+        text += (f"; {plural(len(result.not_simulated), 'fleet')} not run: "
+                 + summarise([f"{n} ({why})" for n, why in result.not_simulated], sep="; "))
+    return [Check(name, text, CHECK_OK)]
+
+
+# ============================================================================
+# What no chapter shows
+# ============================================================================
+
+#: The check that reconciles the build with the chapters.
+UNSHOWN_CHECK = "Input data no chapter shows"
+
+
+@dataclass
+class Unshown:
+    """The build against what the chapters show: ``total - shown`` per kind, and the rest named.
+
+    ``table``: what, unit, total, shown. ``units``: every unit with capacity and
+    no row on a grid a chapter reads, with its grids and its capacity per side.
+    ``constant``: grid -> TWh/yr of constant demand no chapter counts.
+    ``families``: ts_influx families no chapter reads. ``transfer``: grid -> MW.
+    ``unread``: the other timeseries families no chapter reads, which the build
+    passes to Backbone as they are and which are not a gap.
+    """
+    table: pd.DataFrame = field(default_factory=pd.DataFrame)
+    units: pd.DataFrame = field(default_factory=pd.DataFrame)
+    constant: Dict[str, float] = field(default_factory=dict)
+    families: List[str] = field(default_factory=list)
+    transfer: Dict[str, float] = field(default_factory=dict)
+    unread: List[str] = field(default_factory=list)
+
+    @property
+    def found(self) -> bool:
+        return bool(len(self.units) or self.constant or self.families or self.transfer)
+
+
+def chapter_grids(workbook: Workbook, inflow_grids: set) -> set:
+    """Every grid whose unit rows some chapter reads.
+
+    The carriers, the storage each carrier's chapter reports, hydro and the EV
+    grid. A unit with a row on one of them is in the report, every row of it: its
+    fuel through what it makes, what it makes through what it consumes.
+    """
+    grids = set(CARRIER_GRIDS) | hydro_grids(workbook, inflow_grids) | {EV_GRID}
+    for carrier in CARRIER_GRIDS:
+        grids |= set(storage_grids_serving(workbook, carrier, inflow_grids))
+    return grids
+
+
+def unshown_inputs(workbook: Workbook, inflow_grids: set, timeseries: Timeseries,
+                   families: Sequence[str] = ()) -> Unshown:
+    """Unit capacity, transfer capacity and demand in the build that no chapter shows.
+
+    A chapter shows a unit when the unit has a row on a grid the chapter reads.
+    The technology grouping is a separate question: a unit it has no group for is
+    still in a table, as 'other', and the grouping's own check counts it.
+    """
+    result = Unshown()
+    rows = []
+
+    io = workbook.p_gnu_io
+    if not io.empty and {"grid", "unit", "input_output", "capacity"} <= set(io.columns):
+        io = io[col_or(io, "isActive", 1.0).fillna(1.0) == 1]
+        work = pd.DataFrame({
+            "grid": io["grid"].astype(str).to_numpy(), "unit": io["unit"].astype(str).to_numpy(),
+            "side": io["input_output"].astype(str).to_numpy(),
+            "MW": pd.to_numeric(io["capacity"], errors="coerce").fillna(0.0).to_numpy("float64")})
+        shown_grids = chapter_grids(workbook, inflow_grids)
+        seen = {u for u, grids in work.groupby("unit")["grid"] if set(grids) & shown_grids}
+        work["shown"] = work["unit"].isin(seen)
+        for side in ("output", "input"):
+            part = work[work["side"] == side]
+            rows.append({"what": f"unit capacity, {side} side (`p_gnu_io`)", "unit": "GW",
+                         "total": float(part["MW"].sum()) * MW_TO_GW,
+                         "shown": float(part.loc[part["shown"], "MW"].sum()) * MW_TO_GW})
+        missing = work[~work["shown"]]
+        units = []
+        for unit, part in missing.groupby("unit", sort=True):
+            if not part["MW"].sum() > 0:
+                continue
+            ins = sorted(set(part.loc[part["side"] == "input", "grid"]))
+            outs = sorted(set(part.loc[part["side"] == "output", "grid"]))
+            units.append({"unit": unit, "grids": f"{', '.join(ins) or 'nothing'} to "
+                                                 f"{', '.join(outs) or 'nothing'}",
+                          "output_MW": float(part.loc[part["side"] == "output", "MW"].sum()),
+                          "input_MW": float(part.loc[part["side"] == "input", "MW"].sum())})
+        result.units = pd.DataFrame(units, columns=["unit", "grids", "output_MW", "input_MW"])
+
+    gnn = workbook.p_gnn
+    if not gnn.empty and {"grid", "transferCap"} <= set(gnn.columns):
+        capacity = pd.to_numeric(gnn["transferCap"], errors="coerce").fillna(0.0)
+        grid = gnn["grid"].astype(str)
+        shown = grid.isin(CARRIER_GRIDS)
+        rows.append({"what": "transfer capacity, both directions (`p_gnn`)", "unit": "GW",
+                     "total": float(capacity.sum()) * MW_TO_GW,
+                     "shown": float(capacity[shown].sum()) * MW_TO_GW})
+        result.transfer = {str(g): float(v) for g, v in
+                           capacity[~shown].groupby(grid[~shown]).sum().items() if v > 0}
+
+    # A constant counts where its chapter reads constants: a carrier whose demand is
+    # read as a series counts only the series, and a node that has one ignores its
+    # constant in Backbone too, which is its own check.
+    gn = workbook.p_gn
+    if not gn.empty and {"grid", "node", "influx"} <= set(gn.columns):
+        influx = pd.to_numeric(gn["influx"], errors="coerce").fillna(0.0)
+        demand = gn[influx < 0].assign(TWh=-influx[influx < 0] * HOURS_PER_YEAR * MWH_TO_TWH)
+        total = shown_twh = 0.0
+        for grid, node, twh in zip(demand["grid"].astype(str), demand["node"].astype(str),
+                                   demand["TWh"]):
+            by_series = grid in DEMAND_FAMILY and not annual_range(
+                timeseries, f"demand_{grid}").empty
+            if by_series and node in timeseries.demand_nodes.get(grid, set()):
+                continue
+            total += float(twh)
+            if grid in CARRIER_GRIDS and not by_series:
+                shown_twh += float(twh)
+            else:
+                result.constant[grid] = result.constant.get(grid, 0.0) + float(twh)
+        if total:
+            rows.append({"what": "constant demand (`p_gn` influx)", "unit": "TWh/yr",
+                         "total": total, "shown": shown_twh})
+
+    influx_families = [f for f in families if f.startswith("ts_influx_")]
+    result.families = sorted(f for f in influx_families if f not in READ_FAMILIES)
+    if influx_families:
+        rows.append({"what": "demand and inflow series (`ts_influx` families)", "unit": "families",
+                     "total": float(len(influx_families)),
+                     "shown": float(len(influx_families) - len(result.families))})
+    result.unread = sorted(f for f in families
+                           if not f.startswith("ts_influx_") and f not in READ_FAMILIES)
+    result.table = pd.DataFrame(rows, columns=["what", "unit", "total", "shown"])
+    return result
+
+
+def unshown_check_row(unshown: Unshown) -> "Check":
+    """The reconciliation as a row of the Checks table: watched, since the data may be right."""
+    if not unshown.found:
+        return Check(UNSHOWN_CHECK, "none: every unit, corridor and demand of the build is in a "
+                                    "chapter", CHECK_OK)
+    parts = []
+    units = unshown.units
+    if len(units):
+        gw = float(units[["output_MW", "input_MW"]].max(axis=1).sum()) * MW_TO_GW
+        parts.append(f"{_num(gw)} GW on {plural(len(units), 'unit')} with no row on a grid any "
+                     f"chapter reads: " + summarise([f"{r.unit} ({r.grids})"
+                                                     for r in units.itertuples()], sep="; "))
+    if unshown.constant:
+        parts.append("constant demand " + summarise([f"on {g}, {_num(v)} TWh/yr"
+                                                     for g, v in unshown.constant.items()]))
+    if unshown.families:
+        parts.append("`ts_influx` series no chapter reads: " + summarise(unshown.families))
+    if unshown.transfer:
+        parts.append("transfer capacity " + summarise([f"on {g}, {_num(v * MW_TO_GW)} GW"
+                                                       for g, v in unshown.transfer.items()]))
+    return Check(UNSHOWN_CHECK, "; ".join(parts) + ". No total in the report counts it",
+                 CHECK_WATCH)
 
 
 # ============================================================================
@@ -4598,6 +5243,124 @@ def chart_inflow_weeks(ctx: "ReportContext") -> Optional[Chart]:
                       f"alone.")
 
 
+#: The colours of the EV chapter's series, which are roles rather than technologies.
+EV_COLOUR = {"fixed charging": "@s:1", "fleet driving": "@s:2",
+             "fleet chargers with a car connected": "@s:0"}
+
+
+def _paint(view: Dict, colours: Dict[str, str]) -> Dict:
+    """A view's bars in the colours of their roles, plain: no pattern."""
+    for trace in view["data"]:
+        if trace.get("type") == "bar" and trace.get("name") in colours:
+            trace["marker"] = {"color": colours[trace["name"]],
+                               "line": {"color": "@surface", "width": 1}}
+    return view
+
+
+def chart_ev_energy(table: pd.DataFrame, zones: bool, years: Sequence[int] = (),
+                    in_demand: bool = False) -> Optional[Chart]:
+    """What the cars draw per area, the fixed share and the fleets stacked: TWh/yr, and
+    against the area's electricity demand, which holds the fixed share if ``in_demand``."""
+    if table is None or table.empty or not (table["total_TWh"].fillna(0.0) > 0).any():
+        return None
+    level = level_header(zones)
+    work = table.sort_values("total_TWh", ascending=False)
+    energy = pd.DataFrame({"fixed charging": work["fixed_TWh"],
+                           "fleet driving": work["fleet_TWh"]}).fillna(0.0)
+    series = list(energy.columns)
+    views = [_paint(_rows_view("TWh/yr", energy, series, "what the cars draw, TWh/yr", zones,
+                               tick=" TWh"), EV_COLOUR)]
+    elec = work["elec_TWh"]
+    if elec.notna().any():
+        share = energy.div(elec.where(elec > 0), axis=0).fillna(0.0) * 100.0
+        views.append(_paint(_rows_view("Against electricity demand", share, series,
+                                       f"share of the {level}'s electricity demand", zones,
+                                       tick="%"), EV_COLOUR))
+    return Chart("ev-energy", f"What electric vehicles draw by {level}", views,
+                 note=f"The mean of {years_text(years) if years else 'the climate years'}. Fixed "
+                      f"charging is bought in the hour the cars draw it, the fleets' driving when "
+                      f"the run chooses. Electricity demand holds "
+                      + ("the fixed share." if in_demand else "neither."))
+
+
+def chart_ev_day(day: pd.DataFrame, years: Sequence[int] = ()) -> Optional[Chart]:
+    """The system's mean day: fixed charging, the fleets' driving, and the chargers that
+    can fill the fleets, hour by hour."""
+    if day is None or day.empty:
+        return None
+    names = {"fixed": "fixed charging", "driving": "fleet driving",
+             "connected": "fleet chargers with a car connected"}
+    hours = list(range(24))
+    data = []
+    for column, name in names.items():
+        if column not in day.columns or not day[column].abs().sum() > 0:
+            continue
+        data.append({
+            "type": "scatter", "mode": "lines", "name": name, "x": hours,
+            "y": _values(day[column].to_numpy() * MW_TO_GW, 2), "line": {"shape": "hv",
+            "color": EV_COLOUR[name], "width": 2.5, "dash": "dot" if column == "connected" else
+            "solid"},
+            "hovertemplate": "<b>%{y:,.1f} GW</b> " + name + "<br>%{x}:00-%{x}:59<extra></extra>",
+        })
+    if not data:
+        return None
+    view = {"label": "GW", "data": data,
+            "layout": {"height": 400,
+                       "xaxis": {"title": {"text": "hour of the day"}, "range": [0, 23],
+                                 "tickvals": list(range(0, 24, 3)),
+                                 "ticktext": [f"{h:02d}:00" for h in range(0, 24, 3)]},
+                       "yaxis": {"title": {"text": "GW, the mean of every day"},
+                                 "rangemode": "tozero"}}}
+    return Chart("ev-day", "A mean day of the cars", [view],
+                 note=f"Every day of {years_text(years) if years else 'the climate years'} "
+                      f"averaged, weekdays and weekends together, for the whole system: picking "
+                      f"areas does not change it. Connected chargers are what the fleets can "
+                      f"charge in that hour.")
+
+
+def chart_ev_fleets(table: pd.DataFrame, zones: bool) -> Optional[Chart]:
+    """How long each area's fleets last on their batteries, and how fast they refill."""
+    if table is None or table.empty or not (table["usable_GWh"].fillna(0.0) > 0).any():
+        return None
+    work = table[table["usable_GWh"].fillna(0.0) > 0]
+    work = work.reindex(by_name(work.index, zones))
+    names = [display_name(a, zones) for a in work.index]
+
+    def view(label: str, column: str, axis: str, unit: str, colour: str) -> Optional[Dict]:
+        if not work[column].notna().any():
+            return None
+        return {
+            "label": label,
+            "data": [{"type": "scatter", "mode": "markers", "name": label, "y": names,
+                      "x": _values(work[column], 2),
+                      "customdata": [[_num(g, 0), _num(c)] for g, c in
+                                     zip(work["usable_GWh"], work["connected_GW"])],
+                      "marker": {"color": colour, "size": 11,
+                                 "line": {"color": "@surface", "width": 1.5}},
+                      "hovertemplate": f"<b>%{{x:,.1f}} {unit}</b><br>%{{y}}<br>%{{customdata[0]}} "
+                                       f"GWh usable, %{{customdata[1]}} GW of chargers connected on "
+                                       f"average<extra></extra>"}],
+            "layout": {"showlegend": False,
+                       "xaxis": {"title": {"text": axis}, "rangemode": "tozero"},
+                       "yaxis": {"autorange": "reversed", "categoryorder": "array",
+                                 "categoryarray": names}},
+            "rows": {"axis": "y", "px": 22, "pad": 84},
+        }
+
+    views = [v for v in (
+        view("Days of driving", "days", "days of the fleets' mean driving the usable band holds",
+             "days", EV_COLOUR["fleet driving"]),
+        view("Hours to fill", "fill_hours", "hours to fill the usable band at the mean connected "
+                                            "charger", "h", EV_COLOUR["fleet chargers with a car "
+                                                                     "connected"])) if v]
+    if not views:
+        return None
+    return Chart("ev-fleets", f"What the fleets' batteries hold by {level_header(zones)}", views,
+                 note="The usable band is the battery from its floor to full. Days are the band "
+                      "over a mean day of the fleets' driving, hours to fill the band over the "
+                      "chargers connected on average.")
+
+
 def chart_fuel_costs(costs: pd.DataFrame, co2: Optional[float]) -> Optional[Chart]:
     """Each priced fuel's cost per MWh burned, its carbon stacked on its price, cheapest first."""
     shown = costs[np.isfinite(costs["price"])]
@@ -4926,7 +5689,7 @@ def capacity_against_uses(workbook: Workbook, classification: Classification,
     production = (rows.assign(area=[area_of(n, zones) for n in rows["node"]])
                   .groupby("area", observed=True)["capacity"].sum()) if len(rows) else \
         pd.Series(dtype="float64")
-    consumption = consumption_capacity(workbook, carrier, zones)
+    consumption = consumption_capacity(workbook, carrier, zones, timeseries.units_in_demand)
     consumers = (consumption.groupby("area", observed=True)["capacity"].sum()
                  if not consumption.empty else pd.Series(dtype="float64"))
     table = pd.DataFrame({
@@ -5616,6 +6379,8 @@ class ReportContext:
     neighbours: bool
     demand_response: pd.DataFrame
     demand_response_costs: Dict[str, Tuple[float, float]]
+    ev: EVReport
+    unshown: Unshown
 
 
 def build_report(
@@ -5658,7 +6423,7 @@ def build_report(
     carrier_data: Dict[str, Dict] = {}
     for carrier, title, slug in CARRIERS:
         capacity = capacity_by_area(classification, carrier, zones)
-        consumption = consumption_capacity(workbook, carrier, zones)
+        consumption = consumption_capacity(workbook, carrier, zones, timeseries.units_in_demand)
         consumers, charging = split_consumption(consumption, storage)
         storage_grids = storage_grids_serving(workbook, carrier, inflow)
         carrier_data[carrier] = {
@@ -5691,6 +6456,13 @@ def build_report(
         production_without_sink(workbook, timeseries),
         {carrier: data["against_uses"] for carrier, data in carrier_data.items()})
     checks += hydro_check_rows(hydro_result)
+    # Per bidding-zone node whatever the level, as the hydro checks are: the EV series
+    # are node-keyed and pass through the country roll-up untouched.
+    layout = ev_layout(workbook)
+    ev_result = ev_checks(layout, timeseries.ev, timeseries.skipped)
+    checks += ev_check_rows(ev_result, layout)
+    unshown = unshown_inputs(workbook, inflow, timeseries, record.families)
+    checks.append(unshown_check_row(unshown))
 
     response, response_costs = demand_response(workbook, classification, zones)
     ctx = ReportContext(
@@ -5699,6 +6471,7 @@ def build_report(
         hydro_table=hydro_table, hydro_result=hydro_result, peak=_peak_demand(timeseries),
         shapes=shapes, countries=countries,
         neighbours=neighbours, demand_response=response, demand_response_costs=response_costs,
+        ev=ev_report(layout, ev_result, timeseries, zones), unshown=unshown,
     )
     cover = peak_cover(ctx)
 
@@ -5710,6 +6483,7 @@ def build_report(
     _coverage_section(body, ctx, presence, zone_presence)
     _electricity_chapter(body, ctx, cover)
     _hydro_chapter(body, ctx)
+    _ev_chapter(body, ctx)
     for carrier, _, _ in CARRIERS:
         if carrier != "elec":
             _carrier_chapter(body, ctx, carrier)
@@ -5722,7 +6496,7 @@ def build_report(
     body.heading("checks", "Checks")
     _checks_section(body, ctx, checks)
     body.heading("not-summarized", "Not summarized")
-    _not_summarized(body, workbook)
+    _not_summarized(body, workbook, unshown)
     body.heading("what-this-cannot-see", "What this cannot see")
     _limits_section(body, workbook, timeseries, inventory, zones)
     body.footer(f"Written by `tools/input_data_summary.py` from "
@@ -6624,10 +7398,22 @@ def _consumption_subsection(report: Report, ctx: ReportContext, carrier: str) ->
             notes.append(f"Demand is the mean over {years_text(timeseries.years)} "
                          f"and its peak the highest hour in any of them; [What varies between the "
                          f"years](#what-varies-between-the-years) shows how far single years move.")
+        in_demand = carrier == "elec" and ctx.ev.in_demand
+        if demanded and in_demand:
+            notes.append(f"It includes fixed EV charging, {_num(ctx.ev.in_demand_TWh)} TWh/yr: its "
+                         f"chargers give the cars what they draw in the hour they draw it. "
+                         f"[Electric vehicles](#ev) has the cars.")
         if not pivot.empty:
-            notes.append(f"The units that consume {title} to make "
-                         f"{and_join([str(c).removeprefix('to ') for c in pivot.columns])} run "
-                         f"when Backbone decides: they are consumers, not demand.")
+            made = [str(c).removeprefix("to ") for c in pivot.columns]
+            others = [m for m in made if m != EV_GRID or in_demand]
+            if others:
+                notes.append(f"The units that consume {title} to make {and_join(others)} run "
+                             f"when Backbone decides: they are consumers, not demand.")
+            if EV_GRID in made and not in_demand:
+                notes.append(f"The chargers that make `{EV_GRID}` fill the cars' nodes: a fixed "
+                             f"one gives the cars what they draw in the hour they draw it, a "
+                             f"fleet's charges when the run chooses. [Electric vehicles](#ev) has "
+                             f"the cars.")
         gloss = explain_grids(list(pivot.columns), ctx.inventory.ratio_facts)
         if gloss:
             notes.append(gloss)
@@ -7514,6 +8300,214 @@ def _hydro_floor(report: Report, checks: "HydroChecks", zones: bool = True) -> N
         report.add()
 
 
+def _ev_chapter(report: Report, ctx: ReportContext) -> None:
+    """Electric vehicles from the cars' side: what they draw, when, and what the fleets hold."""
+    report.heading("ev", "Electric vehicles")
+    ev, zones = ctx.ev, ctx.zones
+    if ev.layout.nodes.empty:
+        report.add(f"No node in this build is on grid `{EV_GRID}`.")
+        report.add()
+        return
+    fleets = ev.layout.of(EV_FLEET)
+    if ev.in_demand:
+        where = ("Fixed charging is in electricity demand"
+                 + (", and the fleets' chargers are under Electricity as units that consume it, "
+                    "since the run chooses when they charge" if fleets else "")
+                 + " ([Consumption](#elec-consumption)).")
+    else:
+        where = ("Their chargers are under Electricity as units that consume it "
+                 "([Consumption](#elec-consumption)), and none of this is in electricity demand.")
+    text = ("The cars from their side: what they draw from their nodes, when, and what the "
+            "fleets' batteries hold. " + where)
+    if not fleets:
+        text += " Every car charges on the fixed profile in this build: no EV node holds a state."
+    report.add(text)
+    report.add()
+    report.strip(_ev_strip(ctx))
+    report.findings(_ev_findings(ctx))
+
+    level, table = level_header(zones), ev.by_area
+    report.heading("ev-energy", "Energy and charging", 3)
+    if not ev.read:
+        report.add(f"What the cars draw needs the EV series, which were not read: "
+                   f"{ev.checks.skipped or ctx.timeseries.skipped}.")
+        report.add()
+    drawn = report.chart(chart_ev_energy(table, zones, ctx.timeseries.years, ev.in_demand))
+    report.chart(chart_ev_day(ev.day, ctx.timeseries.years))
+    back = bool(table["giving_back_GW"].sum() > 0)
+    headers = [level, "fixed charging TWh/yr", "fleet driving TWh/yr", "total TWh/yr",
+               "against electricity demand", "fixed charging, highest hour GW",
+               "fixed chargers GW", "fleet chargers GW", "connected on average GW"]
+    headers += ["giving back GW"] if back else []
+
+    def share(twh: float, elec: float) -> str:
+        return f"{_num(100.0 * twh / elec)}%" if np.isfinite(twh) and elec and np.isfinite(elec) \
+            else "-"
+
+    rows = []
+    for area in table.sort_values("total_TWh", ascending=False, na_position="last").index:
+        r = table.loc[area]
+        rows.append([display_name(area, zones), _num(r["fixed_TWh"]), _num(r["fleet_TWh"]),
+                     _num(r["total_TWh"]), share(r["total_TWh"], r["elec_TWh"]),
+                     _num(r["fixed_peak_GW"]), _num(r["fixed_charger_GW"]),
+                     _num(r["fleet_charger_GW"]), _num(r["connected_GW"])]
+                    + ([_num(r["giving_back_GW"])] if back else []))
+    totals = table.sum(numeric_only=True, min_count=1)
+    demand = ctx.carriers["elec"]["demand"]
+    system = float(demand["mean"].sum()) if not demand.empty else float("nan")
+    rows.append(["**total**", f"**{_num(totals['fixed_TWh'])}**", f"**{_num(totals['fleet_TWh'])}**",
+                 f"**{_num(totals['total_TWh'])}**", f"**{share(totals['total_TWh'], system)}**",
+                 f"**{_num(ev.fixed_peak_MW * MW_TO_GW)}**",
+                 f"**{_num(totals['fixed_charger_GW'])}**", f"**{_num(totals['fleet_charger_GW'])}**",
+                 f"**{_num(totals['connected_GW'])}**"]
+                + ([f"**{_num(totals['giving_back_GW'])}**"] if back else []))
+    terms = [
+        ("fixed charging, fleet driving", f"what the cars draw from the fixed nodes and from the "
+                                          f"fleets' batteries, a mean of "
+                                          f"{years_text(ctx.timeseries.years)}"),
+        ("against electricity demand", f"the cars' energy as a share of the {level}'s electricity "
+                                       f"demand, which "
+                                       + (("includes fixed charging"
+                                           + (" and not the fleets'" if fleets else ""))
+                                          if ev.in_demand else "does not include it")),
+        ("fixed charging, highest hour", f"the {level}'s fixed nodes added hour by hour; the total "
+                                         f"is the system's, so peaks that do not coincide are "
+                                         f"netted"),
+        ("connected on average", "fleet chargers times their mean share with a car connected"),
+    ]
+    if back:
+        terms.append(("giving back", "units that draw from an EV node, at their capacity on it"))
+    if drawn:
+        with report.fold(f"Numbers: the cars by {level}"):
+            report.table(headers, rows)
+            report.glance(terms)
+    else:
+        report.table(headers, rows)
+        report.glance(terms)
+
+    if not fleets:
+        return
+    report.heading("ev-fleets", "Fleets", 3)
+    drawn = report.chart(chart_ev_fleets(table, zones))
+    rows = []
+    for area in by_name(table.index[table["ceiling_GWh"] > 0], zones):
+        r = table.loc[area]
+        rows.append([display_name(area, zones), _num(r["ceiling_GWh"], 0),
+                     f"{_num(100.0 * r['floor_GWh'] / r['ceiling_GWh'], 0)}%",
+                     _num(r["usable_GWh"], 0), _num(r["days"]), _num(r["fill_hours"]),
+                     _num(r["fleet_charger_GW"]), _num(r["connected_GW"])])
+    headers = [level, "battery GWh", "floor", "usable GWh", "days of driving", "hours to fill",
+               "fleet chargers GW", "connected on average GW"]
+    terms = [("battery, floor", "the fleet node's `upwardLimit` and its `downwardLimit` as a share "
+                                "of it"),
+             ("days of driving", "the usable band over a mean day of the fleets' driving"),
+             ("hours to fill", "the usable band over the chargers connected on average")]
+    if drawn:
+        with report.fold(f"Numbers: the fleets by {level}"):
+            report.table(headers, rows)
+            report.glance(terms)
+    else:
+        report.table(headers, rows)
+        report.glance(terms)
+    skipped = ev.checks.not_simulated
+    if skipped:
+        report.add(f"{plural(len(skipped), 'fleet')} {'is' if len(skipped) == 1 else 'are'} "
+                   f"missing from the battery columns and the check: "
+                   + summarise([f"`{n}` ({why})" for n, why in skipped], sep="; ") + ".")
+        report.add()
+
+
+def _ev_strip(ctx: ReportContext) -> List[Tuple[str, str]]:
+    """The cars' key numbers: energy, the fixed share, the fleets, the chargers."""
+    ev = ctx.ev
+    table = ev.by_area
+    items = []
+    if ev.read:
+        total = float(table["total_TWh"].sum())
+        demand = ctx.carriers["elec"]["demand"]
+        text = f"{_num(total, 0)} TWh/yr"
+        if not demand.empty and float(demand["mean"].sum()) > 0:
+            text += (f", {_num(100.0 * total / float(demand['mean'].sum()))}% "
+                     + ("against" if ev.in_demand else "on top of") + " electricity demand")
+        items.append(("Energy", text))
+        fixed = float(table["fixed_TWh"].sum())
+        if fixed > 0:
+            items.append(("Fixed share", f"{_num(fixed, 0)} TWh/yr"
+                                         + (" in electricity demand" if ev.in_demand else "")
+                                         + f", {_num(ev.fixed_peak_MW * MW_TO_GW)} GW in its "
+                                           f"highest hour"))
+    if ev.layout.of(EV_FLEET):
+        usable = f"{_num(float(table['usable_GWh'].sum()), 0)} GWh of usable battery"
+        items.append(("Fleets", f"{_num(float(table['fleet_TWh'].sum()), 0)} TWh/yr of driving "
+                                f"from {usable}" if ev.read else usable))
+    parts = []
+    fixed_chargers, fleet_chargers = (float(table["fixed_charger_GW"].sum()),
+                                      float(table["fleet_charger_GW"].sum()))
+    if fixed_chargers:
+        parts.append(f"{_num(fixed_chargers)} GW fixed")
+    if fleet_chargers:
+        connected = float(table["connected_GW"].sum())
+        parts.append(f"{_num(fleet_chargers)} GW for the fleets"
+                     + (f", {_num(connected)} GW of it with a car connected on average"
+                        if ev.read and connected > 0 else ""))
+    if parts:
+        items.append(("Chargers", "; ".join(parts)))
+    back = float(table["giving_back_GW"].sum())
+    if back > 0:
+        items.append(("Giving back", f"{_num(back)} GW can draw from the cars"))
+    return items
+
+
+def _ev_findings(ctx: ReportContext) -> List[Finding]:
+    """What stands out about the cars: chargers that cannot serve them first."""
+    ev = ctx.ev
+    checks = ev.checks
+    fixed, fleets = checks.fixed, checks.fleets
+    over = fixed[fixed["state"] == CHECK_ACT] if len(fixed) else fixed
+    short = fleets[fleets["state"] == CHECK_ACT] if len(fleets) else fleets
+    out = []
+    if len(over):
+        out.append(Finding(
+            f"{plural(len(over), 'fixed EV node')} {'draws' if len(over) == 1 else 'draw'} more "
+            f"than {'its' if len(over) == 1 else 'their'} chargers give",
+            summarise([f"`{r.node}` in {plural(r.hours_over, 'hour')}, {_num(r.peak_MW, 0)} MW "
+                       f"at most against {_num(r.charger_MW, 0)} MW of chargers"
+                       for r in over.itertuples()], sep="; ")
+            + ". Backbone meets those hours only with a dummy on the node.",
+            "warn", "check", "ev-energy", "Energy and charging"))
+    if len(short):
+        out.append(Finding(
+            f"{plural(len(short), 'fleet')} {'falls' if len(short) == 1 else 'fall'} below "
+            f"{'its' if len(short) == 1 else 'their'} floor",
+            "Even charging at full whenever a car is connected: "
+            + summarise([f"`{r.node}` {_num(r.short_GWh)} GWh short in "
+                         f"{plural(r.windows_short, 'climate window')}"
+                         for r in short.itertuples()], sep="; ")
+            + ". Backbone meets that driving only with a dummy.",
+            "warn", "check", "ev-fleets", "Fleets"))
+    if not checks.skipped and not len(over) and not len(short) and (len(fixed) or len(fleets)):
+        out.append(Finding(
+            "Every charger can serve its cars",
+            f"Every fixed charger covers what its cars draw in every hour, and every fleet stays "
+            f"above its floor in {plural(checks.windows, 'climate window')} charging at full "
+            f"whenever a car is connected.",
+            "ok", "check", "ev-energy", "Energy and charging"))
+    part = ev.of_peak_MW
+    if np.isfinite(part) and part > 0:
+        fleet = float(ev.by_area["fleet_TWh"].sum())
+        netload = ev.of_netload_MW
+        out.append(Finding(
+            f"Fixed EV charging is {_num(part * MW_TO_GW)} GW of electricity demand's highest hour",
+            f"It is in electricity demand: {_num(ev.in_demand_TWh, 0)} TWh/yr, "
+            f"{_num(ev.fixed_peak_MW * MW_TO_GW)} GW in its own highest hour"
+            + (f", and {_num(netload * MW_TO_GW)} GW of net load's highest hour"
+               if np.isfinite(netload) and netload > 0 else "") + "."
+            + (f" The fleets' {_num(fleet, 0)} TWh/yr is not: the run chooses when they charge."
+               if fleet > 0 else ""),
+            "info", "demand", "elec-consumption", "Consumption"))
+    return out
+
+
 def _netload_subsection(report: Report, ctx: ReportContext, cover: pd.DataFrame) -> None:
     """Demand less wind and solar, hour by hour, and what is left to meet its peak."""
     timeseries, zones = ctx.timeseries, ctx.zones
@@ -7595,6 +8589,15 @@ def _netload_subsection(report: Report, ctx: ReportContext, cover: pd.DataFrame)
                    "storage or long the event.")
         report.add("- **Imports** count every corridor at full, as if every neighbour had power "
                    "to spare in the same hour.")
+        ev = ctx.ev
+        left_out = (float(ev.by_area["fleet_TWh" if ev.in_demand else "total_TWh"].sum())
+                    if ev.read else 0.0)
+        if left_out > 0:
+            report.add((f"- **EV fleets** are not in the demand: {_num(left_out, 0)} TWh/yr of "
+                        f"driving, charged when the run chooses. Fixed EV charging is."
+                        if ev.in_demand else
+                        f"- **Electric vehicles** are not in the demand: {_num(left_out, 0)} "
+                        f"TWh/yr.") + " [Electric vehicles](#ev) has them.")
         report.add("- **Nothing is dispatched**: no ramp limits, no reserves, no forecast error.")
         report.add()
     report.chart(chart_netload(netload_by_area(timeseries), zones, timeseries.years))
@@ -7884,7 +8887,8 @@ def fuel_costs(workbook: Workbook) -> pd.DataFrame:
     return table.sort_values("total", na_position="last", kind="stable").reset_index(drop=True)
 
 
-def _not_summarized(report, workbook) -> None:
+def _not_summarized(report, workbook, unshown: Unshown) -> None:
+    """What the report reads and leaves uninterpreted, then the build against the chapters."""
     items = []
     uc = workbook.userconstraint
     if not uc.empty:
@@ -7898,9 +8902,52 @@ def _not_summarized(report, workbook) -> None:
     if not workbook.availability_limits.empty:
         items.append("When units become available or unavailable (`utAvailabilityLimits`): "
                      "every capacity here is counted as available for the whole run.")
+    if unshown.unread:
+        items.append(f"The timeseries {and_join([f'`{f}`' for f in unshown.unread])}: the build "
+                     f"passes them to Backbone, and no number here reads them.")
     for item in items:
         report.add(f"- {item}")
     report.add()
+
+    if not unshown.found:
+        report.add("Every unit, corridor and demand of the build is in a chapter.")
+        report.add()
+    else:
+        report.add("**Some of the build is in no chapter**, and no total in the report counts it.")
+        report.add()
+        if unshown.constant:
+            report.add("- Constant demand: " + and_join(
+                [f"{_num(v)} TWh/yr on `{g}`" for g, v in unshown.constant.items()]) + ".")
+        if unshown.families:
+            report.add("- Demand or inflow series no chapter reads: "
+                       + and_join([f"`{f}`" for f in unshown.families]) + ".")
+        if unshown.transfer:
+            report.add("- Transfer capacity: " + and_join(
+                [f"{_num(v * MW_TO_GW)} GW on `{g}`" for g, v in unshown.transfer.items()]) + ".")
+        report.add()
+        if len(unshown.units):
+            report.table(["unit with no row on a grid a chapter reads", "from and to",
+                          "output MW", "input MW"],
+                         [[f"`{r.unit}`", r.grids, _num(r.output_MW, 0), _num(r.input_MW, 0)]
+                          for r in unshown.units.itertuples()])
+    if unshown.table.empty:
+        return
+    rows = []
+    for r in unshown.table.itertuples():
+        digits = 0 if r.unit == "families" else 1
+        missing = r.total - r.shown
+        text = _num(missing, digits)
+        rows.append([f"{r.what}, {r.unit}", _num(r.total, digits), _num(r.shown, digits),
+                     Cell(text, "bad") if missing > 1e-9 else text])
+    with report.fold("Numbers: the build against what the chapters show"):
+        report.table(["", "in the build", "in a chapter", "in none"], rows)
+        report.add("A unit is in a chapter when it has a row on a grid a chapter reads: a carrier, "
+                   "the storage a carrier's chapter reports, hydro, or `EV`. Its other rows come "
+                   "with it, its fuel through what it makes. A unit the technology grouping has no "
+                   "group for is still in a table, as other, and the grouping's own check counts "
+                   "it. Constant demand on a node that also has a series is left out: Backbone "
+                   "ignores it, and so does every chapter.")
+        report.add()
 
 
 #: Where each check's problem shows in the report, for its card under Checks.
@@ -7920,6 +8967,8 @@ _CHECK_HOME = {
         ("elec-consumption", "Electricity: Consumption"),
     "Price at or below zero on a priced node":
         ("fuel-co2-and-emissions", "Fuel, CO2 and emissions"),
+    "Electric vehicles their chargers cannot serve": ("ev", "Electric vehicles"),
+    UNSHOWN_CHECK: ("not-summarized", "Not summarized"),
 }
 
 
