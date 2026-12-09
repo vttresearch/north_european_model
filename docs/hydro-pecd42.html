@@ -44,7 +44,7 @@
 <div><dt>Reads</dt><dd>Copernicus's weekly inflow files; <code>hydro_level_limits.csv</code>, a table of weekly shares; the hydro rows of <code>nodedata</code></dd></div>
 <div><dt>Data in git</dt><dd>the workbook rows <span class="badge ok">in git</span><br>the inflow files <span class="badge warn">downloaded</span> <a href="#fetching">how</a>; the share table <span class="badge warn">not yet</span></dd></div>
 <div><dt>Weather years</dt><dd>the config's <a href="climate-sources.html">climate source</a> on the calendar, history or a projection; a weather scenario: one projected year under every label. The band: the same 52 weeks in every year</dd></div>
-<div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026-ERA5-1980-2025.ini</code> runs both, with <a href="#zone-factors">Norway's five zone factors</a>; <code>config_NT2026-validation.ini</code> the water of each year's weather scenario</dd></div>
+<div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026-ERA5-1980-2025.ini</code> runs both, with <a href="#zone-factors">Norway's five zone factors</a>; <code>config_NT2026-replication.ini</code> the water of each year's weather scenario</dd></div>
 <div><dt>A zero means</dt><dd>a dry week, as the source says it: written as it is. <a href="#zeros">What a zero means here</a></dd></div>
 </dl>
 </header>
@@ -290,7 +290,7 @@
 <div class="pair choice">
 <div class="hi"><span class="fk">The default · no <code>weather_scenario</code> · <code>config_NT2026-ERA5-1980-2025.ini</code></span><strong>On the calendar</strong>
 <p>The folder's files laid on the calendar for the config's climate years: climate year 1996 holds the weeks of 1996, and a leap year its 366 days. History and a model's projection are read alike; the folder is the config's <a href="climate-sources.html">climate source</a>.</p></div>
-<div><span class="fk"><code>config_NT2026-validation.ini</code></span><strong>A weather scenario</strong>
+<div><span class="fk"><code>config_NT2026-replication.ini</code></span><strong>A weather scenario</strong>
 <p>A weather scenario such as <code>'WS003'</code> is one projected year of one climate model, written for every climate year of the config; a leap climate year takes the last day twice. A climate year is then a label: <a href="tyndp2026-weather-timeseries.html#water-of-the-same-year">TYNDP 2026 weather</a>.</p></div>
 </div>
 <p><strong><code>weather_scenarios.csv</code></strong>, beside the files, names the model and year: one row must match the spec's <code>weather_scenario</code> and the scenario year, in the columns <code>target_year</code> (<code>2030</code>), <code>weather_scenario</code> (<code>WS003</code>), <code>climate_model</code> as in the file names (<code>CMR5</code>) and <code>year</code> (<code>2027</code>). NationalTrends2026's table travels with its folder.</p>
@@ -448,7 +448,7 @@
 <div><dt><a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>src_files/data_files/TYNDP-2026_National_Trends.xlsx</code></a></dt><dd>NationalTrends2026's fleet on <code>unitdata_hydro</code> and <code>nodedata_plants</code>, the variant <code>hydro-start</code>, and the sheet <code>hydro</code>: every zone's kinds, sizes, start shares and end pins side by side, for reading</dd></div>
 <div><dt><a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a></dt><dd>the two specs</dd></div>
 <div><dt><code>src_files/timeseries/PECD42-hydro-inflow-*/</code></dt><dd>the inflow files of a climate source</dd></div>
-<div><dt><code>TYNDP2026-scenario/validation-oracle/PECD42-hydro-projection/</code></dt><dd>the inflow files of TYNDP 2026's climate models, and <code>weather_scenarios.csv</code>, for the validation build <span class="badge warn">downloaded</span></dd></div>
+<div><dt><code>TYNDP2026-scenario/validation-oracle/PECD42-hydro-projection/</code></dt><dd>the inflow files of TYNDP 2026's climate models, and <code>weather_scenarios.csv</code>, for the replication build <span class="badge warn">downloaded</span></dd></div>
 <div><dt><code>src_files/timeseries/TYNDP2026-hydro-levels/</code></dt><dd><code>hydro_level_limits.csv</code> and <code>hydro_start_shares.csv</code> <span class="badge warn">not in git yet</span></dd></div>
 <div><dt><a class="ref" href="../copernicusAPI/query-pecd.py"><code>copernicusAPI/query-pecd.py</code></a></dt><dd>fetches the inflow files</dd></div>
 <div><dt><a class="ref" href="../build_input_summary.py"><code>build_input_summary.py</code></a>, <a class="ref" href="../tools/input_data_summary.py"><code>tools/input_data_summary.py</code></a></dt><dd>a built folder's report. Its Hydro chapter: <code>_hydro_chapter</code>, <code>hydro_characteristics</code>; its two checks: <code>hydro_checks</code></dd></div>

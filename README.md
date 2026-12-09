@@ -128,7 +128,7 @@ countries' own energy and climate plans. They differ in the weather:
 | `config_NT2026-ERA5-1980-2025.ini` | the past weather of 46 years, 1980-2025 | `input-ERA5_NationalTrends2026_2030` |
 | `config_NT2026-CMR5-2025-2050.ini` | future weather of 2025-2050 from the climate model CMR5, with medium emissions (SSP2-4.5) | `input-CMR5-SSP245_NationalTrends2026_2030` |
 | `config_NT2026-ECE3-2025-2050.ini` | the same from another climate model, EC-Earth3 | `input-ECE3-SSP245_NationalTrends2026_2030` |
-| `config_NT2026-validation.ini` | the weather TYNDP 2026 itself used, for comparing the model with TYNDP's own results | one folder for each of 2030, 2035, 2040 and 2050: `input-validation_NationalTrends2026_2030` and so on |
+| `config_NT2026-replication.ini` | the weather TYNDP 2026 itself used, to replicate TYNDP's run and compare the model with its results | one folder for each of 2030, 2035, 2040 and 2050: `input-replication_NationalTrends2026_2030` and so on |
 
 **To build:**
 
@@ -188,7 +188,7 @@ python run_model.py input-ERA5_NationalTrends2026_2030 --year 1998 --days 364 --
 two runs, a plan of the whole year and the rolling run held to it, so that seasonal storages are
 not left to the rolling run's weekly horizon
 ([A planned year](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/mod-storage-tracker.html)).
-A validation folder takes `--year 1982`. A run that finishes is not yet a run to trust:
+A replication folder takes `--year 1982`. A run that finishes is not yet a run to trust:
 [Running the model](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/running-the-model.html)
 says where the output goes and how to tell whether it worked.
 

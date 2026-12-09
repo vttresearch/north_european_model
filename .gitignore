@@ -86,7 +86,7 @@ __pycache__/
 !/src_files/config_NT2026-ERA5-1980-2025.ini
 !/src_files/config_NT2026-CMR5-2025-2050.ini
 !/src_files/config_NT2026-ECE3-2025-2050.ini
-!/src_files/config_NT2026-validation.ini
+!/src_files/config_NT2026-replication.ini
 
 # Same for data_scripts: a script that makes a source workbook is shared, the
 # source files it downloads and what it writes beside them are not.

@@ -94,7 +94,7 @@
 </section>
 
 <section id="the-pages-for-individual-sources"><h2>The processors in git</h2>
-<p>Each makes one kind of series from one source, and has a page of its own: what its data means, its settings, its rules for gaps and zeros. A build runs those its config's <code>timeseries_specs</code> names; <span class="badge ok">shipped</span> marks those that <code>src_files/config_NT2026-ERA5-1980-2025.ini</code> or <code>config_NT2026-validation.ini</code>, the configs in git, run. Each card says which weather years its source holds: <strong>name in <code>climate_data</code> only years every source of the build holds</strong>, since what a processor does with a year its source lacks is its own, and some write zeros.</p>
+<p>Each makes one kind of series from one source, and has a page of its own: what its data means, its settings, its rules for gaps and zeros. A build runs those its config's <code>timeseries_specs</code> names; <span class="badge ok">shipped</span> marks those that <code>src_files/config_NT2026-ERA5-1980-2025.ini</code> or <code>config_NT2026-replication.ini</code>, the configs in git, run. Each card says which weather years its source holds: <strong>name in <code>climate_data</code> only years every source of the build holds</strong>, since what a processor does with a year its source lacks is its own, and some write zeros.</p>
 <p class="cards-h">Weather</p>
 <div class="cards">
 <a class="card" href="vre-timeseries.html"><b>Wind and solar <span class="badge ok">shipped</span></b><span>Capacity factors from a PECD 4.2 download, for every node with a unit of the flow.</span><span class="meta"><span class="yrs">Years: the climate source's, 1980 to 2025 on history</span><span><code>VRE_PECD</code><span class="badge param">ts_cf</span></span></span></a>
@@ -169,7 +169,7 @@
 <div class="settings">
 <div class="setting" id="set-climate-data"><div class="sk"><code class="sn">climate_data</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
 <p>Which weather years are built: one year, <code>1995</code>, or a range, <code>1980-2025</code>. Each year opens a window of its own, written as its own GDX files, and a Backbone run reads one of them.</p>
-<p class="sd">Required. Years of the config's <a href="climate-sources.html#choosing-the-weather"><code>climate_source</code></a> only: 1980 to 2025 on PECD 4.2's history, the default, and 2015 to 2100 on a climate model's projection; the config reader refuses any other. <code>config_NT2026-ERA5-1980-2025.ini</code> sets <code>1980-2025</code>; <code>config_NT2026-validation.ini</code> sets <code>1982-1983</code>, one of TYNDP 2026's weather scenarios under both labels.</p></div>
+<p class="sd">Required. Years of the config's <a href="climate-sources.html#choosing-the-weather"><code>climate_source</code></a> only: 1980 to 2025 on PECD 4.2's history, the default, and 2015 to 2100 on a climate model's projection; the config reader refuses any other. <code>config_NT2026-ERA5-1980-2025.ini</code> sets <code>1980-2025</code>; <code>config_NT2026-replication.ini</code> sets <code>1982-1983</code>, one of TYNDP 2026's weather scenarios under both labels.</p></div>
 <div class="setting" id="set-bb-timeseries-start"><div class="sk"><code class="sn">bb_timeseries_start</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
 <p>The day each window opens, <code>MM-DD</code>.</p>
 <p class="sd">Default <code>01-01</code></p></div>

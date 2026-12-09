@@ -40,8 +40,10 @@ not build and why, and has a documentation page of its own.
   (PECD 4.2's history), `config_NT2026-CMR5-2025-2050.ini` and
   `config_NT2026-ECE3-2025-2050.ini` (two climate models under SSP2-4.5), all three with
   onshore wind half today's fleet and half one new turbine, offshore one turbine
-  everywhere; and `config_NT2026-validation.ini`, all four years on TYNDP's own weather.
-  `config_NT2026.ini` is now `config_NT2026-ERA5-1980-2025.ini`. A config's comments
+  everywhere; and `config_NT2026-replication.ini`, all four years on TYNDP's own weather.
+  `config_NT2026.ini` is now `config_NT2026-ERA5-1980-2025.ini`, and
+  `config_NT2026-validation.ini` `config_NT2026-replication.ini`, writing
+  `input-replication_*`: its runs replicate TYNDP's, they do not validate it. A config's comments
   name the docs pages its keys are described in.
   [docs/tyndp2026-scenario.html](docs/tyndp2026-scenario.html#building-and-running)
 - `elec_demand_fromTemperature`: each climate year's demand from its temperature.

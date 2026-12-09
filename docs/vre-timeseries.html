@@ -298,7 +298,7 @@
 <li><strong>Set <code>rounding_precision</code></strong><p>The runner rounds every value to it, after the processor.</p><p class="if"><b>If not</b> at the default, <code>0</code>, every capacity factor is written as 0 or 1.</p><p class="by"><span class="badge warn">yours</span> nothing in a build warns.</p></li>
 </ul>
 <ul class="rules trap">
-<li><strong>Two weathers in one run</strong><p class="looks"><b>Looks like</b> an ordinary build with its wind and solar specs swapped.</p><p><code>config_NT2026-validation.ini</code> writes one projected year of TYNDP 2026 under every label, the demand and the hydro inflow included. <code>VRE_PECD</code> reads its folder's years, so its 1982 is the weather of 1982: wind and solar from another year than the demand and the water.</p><p class="by"><span class="badge warn">yours</span> a config whose every source reads the same years: one <a href="climate-sources.html#choosing-the-weather">climate source</a> for all.</p></li>
+<li><strong>Two weathers in one run</strong><p class="looks"><b>Looks like</b> an ordinary build with its wind and solar specs swapped.</p><p><code>config_NT2026-replication.ini</code> writes one projected year of TYNDP 2026 under every label, the demand and the hydro inflow included. <code>VRE_PECD</code> reads its folder's years, so its 1982 is the weather of 1982: wind and solar from another year than the demand and the water.</p><p class="by"><span class="badge warn">yours</span> a config whose every source reads the same years: one <a href="climate-sources.html#choosing-the-weather">climate source</a> for all.</p></li>
 </ul>
 </section>
 

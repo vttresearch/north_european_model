@@ -43,7 +43,7 @@
 <div><dt>Reads</dt><dd>one file a technology and one of demand, hour by hour and zone by zone; the units of <code>unitdata</code> and the rows of <code>demanddata</code></dd></div>
 <div><dt>Data in git</dt><dd>the workbook rows <span class="badge ok">in git</span><br>the five files <span class="badge warn">not yet</span> <a href="#getting-the-files">where they come from</a></dd></div>
 <div><dt>Weather years</dt><dd>one weather scenario of the scenario year, the same 8760 hours under every label. The files hold three for each of 2030, 2035, 2040 and 2050</dd></div>
-<div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026-validation.ini</code>: five specs on each scenario year's weather scenario, <code>WS003</code> for 2030, under the labels 1982 and 1983. <code>config_NT2026-ERA5-1980-2025.ini</code> builds its demand from temperature: <a href="#demand-from-temperature">below</a></dd></div>
+<div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026-replication.ini</code>: five specs on each scenario year's weather scenario, <code>WS003</code> for 2030, under the labels 1982 and 1983. <code>config_NT2026-ERA5-1980-2025.ini</code> builds its demand from temperature: <a href="#demand-from-temperature">below</a></dd></div>
 <div><dt>A zero means</dt><dd>no output from the flow's units that hour; the shipped specs write a capacity factor below 0.01 as zero. <a href="#zeros">What a zero means here</a></dd></div>
 </dl>
 </header>
@@ -196,13 +196,13 @@
 <ul><li>Each build needs a prefix of its own: the trap below.</li></ul></div>
 </div>
 <p>A single run set beside the weighted figure has the table's demand, scaled to it, and differs by its wind, sun and water. Set beside TYNDP's run of the same weather scenario, its demand differs by that scaling: −0.13, +0.15, +0.44 and −0.11 % over the 30 zones in the default scenarios of 2030, 2035, 2040 and 2050, a zone's by up to 3.1 % (<code>NOS1</code>, 2040), measured on the shipped files.</p>
-<div class="callout trap"><p><strong>Two weather scenarios of one year share a folder unless their prefixes differ.</strong> A build's folder is named from <code>output_folder_prefix</code> (global, in the config), the scenario, the year and the build, never from the weather scenario. The validation config rebuilt on <code>WS029</code> rewrites <code>input-validation_NationalTrends2026_2030</code> in place, under a name that says nothing of its weather.</p></div>
+<div class="callout trap"><p><strong>Two weather scenarios of one year share a folder unless their prefixes differ.</strong> A build's folder is named from <code>output_folder_prefix</code> (global, in the config), the scenario, the year and the build, never from the weather scenario. The replication config rebuilt on <code>WS029</code> rewrites <code>input-replication_NationalTrends2026_2030</code> in place, under a name that says nothing of its weather.</p></div>
 </section>
 
 <p class="group-h" data-toc="Building it"><b>Building it</b> · the files, what the processors write, the specs</p>
 
 <section id="getting-the-files" data-cited="docs/tyndp2026-scenario.html"><h2>The files, and where they come from</h2>
-<p>Five CSV files, 94 MB together, each with the twelve blocks, in the validation oracle: TYNDP's own series, which only the validation build reads. They are not in git, and a build of <code>config_NT2026-validation.ini</code> cannot run without them.</p>
+<p>Five CSV files, 94 MB together, each with the twelve blocks, in <code>validation-oracle/</code>: TYNDP's own series, which only the replication build reads. They are not in git, and a build of <code>config_NT2026-replication.ini</code> cannot run without them.</p>
 <ul class="tree">
 <li><code>TYNDP2026-scenario/validation-oracle/</code>
 <ul>
@@ -264,7 +264,7 @@
 </section>
 
 <section id="in-the-config" data-cited="docs/vre-timeseries.html docs/identified-gaps.html"><h2>In the config</h2>
-<p>Five entries of <code>timeseries_specs</code> in <a class="ref" href="../src_files/config_NT2026-validation.ini"><code>src_files/config_NT2026-validation.ini</code></a>; each key: <a href="timeseries.html#a-spec-in-the-config">A spec in the config</a>. Two of them, as written there:</p>
+<p>Five entries of <code>timeseries_specs</code> in <a class="ref" href="../src_files/config_NT2026-replication.ini"><code>src_files/config_NT2026-replication.ini</code></a>; each key: <a href="timeseries.html#a-spec-in-the-config">A spec in the config</a>. Two of them, as written there:</p>
 <pre><code>'electricity demand': {
     'processor_name': 'elec_demand_TYNDP2026',
     'bb_parameter': 'ts_influx',
@@ -290,13 +290,13 @@
 <div class="settings">
 <div class="setting" id="set-scenario-years"><div class="sk"><code class="sn">scenario_years</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
 <p>The target years whose blocks are read. A code belongs to one target year, so a spec names one for each scenario year of the config, and one config builds them all. A code of another year builds nothing, and the build warns.</p>
-<p class="sd">The validation build: <code>[2030, 2035, 2040, 2050]</code></p></div>
+<p class="sd">The replication build: <code>[2030, 2035, 2040, 2050]</code></p></div>
 <div class="setting" id="set-weather-scenario"><div class="sk"><code class="sn">weather_scenario</code><span class="scope item">per spec</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
 <p>Which block a spec reads (<a href="#which-weather">the twelve</a>): one code for every scenario year, <code>'WS003'</code>, or one a scenario year, <code>{2030: 'WS003', 2035: 'WS037'}</code>. A scenario year the dict does not name stops the build before it starts.</p>
-<p class="sd">Default none: the file's first code of the year by name, with a warning when it holds several. That is <code>WS003</code> for 2030 but <code>WS032</code> for 2035, not the year's largest weight, and the hydro inflow without one reads its folder on the calendar. The validation build: each year's largest weight, <code>WS003</code>, <code>WS037</code>, <code>WS077</code>, <code>WS092</code></p></div>
+<p class="sd">Default none: the file's first code of the year by name, with a warning when it holds several. That is <code>WS003</code> for 2030 but <code>WS032</code> for 2035, not the year's largest weight, and the hydro inflow without one reads its folder on the calendar. The replication build: each year's largest weight, <code>WS003</code>, <code>WS037</code>, <code>WS077</code>, <code>WS092</code></p></div>
 </div>
 <ul class="rules">
-<li><strong>Name the same weather scenario in every spec</strong><p>The four capacity factor specs, the demand spec and the hydro inflow's: the same dict in all six of the validation build.</p><p class="if"><b>If not</b> a run's wind is of one weather and its demand or water of another, and no line says so.</p><p class="by"><span class="badge warn">yours</span> nothing compares the specs.</p></li>
+<li><strong>Name the same weather scenario in every spec</strong><p>The four capacity factor specs, the demand spec and the hydro inflow's: the same dict in all six of the replication build.</p><p class="if"><b>If not</b> a run's wind is of one weather and its demand or water of another, and no line says so.</p><p class="by"><span class="badge warn">yours</span> nothing compares the specs.</p></li>
 </ul>
 </section>
 
@@ -343,7 +343,7 @@
 <div><dt><a class="ref" href="../src/timeseries/timeseries_helpers.py"><code>src/timeseries/timeseries_helpers.py</code></a></dt><dd><code>nodes_needing_flow</code>: which nodes have a unit of a flow; <code>find_time_axis_defects</code>: the hours checked before anything is written</dd></div>
 <div><dt><a class="ref" href="../src/timeseries/timeseries_processor.py"><code>src/timeseries/timeseries_processor.py</code></a></dt><dd><code>ProcessorRunner</code>: rounds to <code>rounding_precision</code>, applies <code>cutoff_below</code>, writes one GDX a climate window</dd></div>
 <div><dt><a class="ref" href="../src/infrastructure/config_reader.py"><code>src/infrastructure/config_reader.py</code></a></dt><dd><code>_parse_climate_data</code>: climate years from 1980 to 2025</dd></div>
-<div><dt><a class="ref" href="../src_files/config_NT2026-validation.ini"><code>src_files/config_NT2026-validation.ini</code></a></dt><dd>the five specs, and each scenario year's weather scenario in their <code>weather_scenario</code></dd></div>
+<div><dt><a class="ref" href="../src_files/config_NT2026-replication.ini"><code>src_files/config_NT2026-replication.ini</code></a></dt><dd>the five specs, and each scenario year's weather scenario in their <code>weather_scenario</code></dd></div>
 <div><dt><a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>src_files/data_files/TYNDP-2026_National_Trends.xlsx</code></a></dt><dd>the units of each flow, in <code>unitdata</code>; the yearly demand, in <code>demanddata</code></dd></div>
 <div><dt><code>TYNDP2026-scenario/validation-oracle/</code></dt><dd>the five files <span class="badge warn">not in git</span></dd></div>
 <div><dt><a class="ref" href="../src/timeseries/processors/elec_demand_fromTemperature.py"><code>src/timeseries/processors/elec_demand_fromTemperature.py</code></a></dt><dd>demand from temperature: <code>read_profiles</code>, <code>base_day_index</code>, <code>SMOOTHING_HOURS</code></dd></div>

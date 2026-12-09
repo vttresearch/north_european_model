@@ -134,7 +134,7 @@ of those two sources.
 
 The scenario reads PECD 4.2's weekly hydro inflow per zone, as the Copernicus Climate Data
 Store serves it: of the climate source the shared config names, from
-`src_files/timeseries/PECD42-hydro-inflow-<climate source>/`, and for the validation build of
+`src_files/timeseries/PECD42-hydro-inflow-<climate source>/`, and for the replication build of
 the projected years of TYNDP 2026's weather scenarios (climate models CMR5, ECE3 and MEHR,
 SSP2-4.5). Fetched by whoever runs a build, with `download_timeseries.py` or
 `copernicusAPI/query-pecd.py`, and not redistributed here. Not covered by this repository's licence; the Copernicus terms apply.
