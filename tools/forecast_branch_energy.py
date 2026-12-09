@@ -64,7 +64,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_REPO_ROOT))
 
 import src.GDX_exchange as GDX_exchange  # noqa: E402  (needs the path above)
-from src.timeseries.timeseries_helpers import timeseries_folder  # noqa: E402
+from src.timeseries.timeseries_helpers import t_range, timeseries_folder  # noqa: E402
 
 #: The realized quantiles of a window's energy that --targets solves for.
 TARGETS = (("p05", 0.05), ("p10", 0.10), ("mean", None), ("p90", 0.90), ("p95", 0.95))
@@ -132,12 +132,17 @@ def flow_capacities(folder: Path) -> dict:
     return merged.groupby(["flow", "node"])["capacity"].sum().to_dict()
 
 
-def _keys_and_hours(records: pd.DataFrame):
-    """Series key, branch label and zero-based hour of every record."""
+def _over_t(records: pd.DataFrame, t_labels):
+    """``{series name: hours}`` of one file or branch, a name being its keys joined by '|'.
+
+    The dimensions are the parameter's own, in order: the series keys, then f, then t.
+    """
     dims = list(records.columns[:-1])
-    key = records[dims[:-2]].astype(str).agg("|".join, axis=1)
-    hour = records[dims[-1]].astype(str).str[1:].astype(int).to_numpy() - 1
-    return key, records[dims[-2]].astype(str), hour
+    found = GDX_exchange.values_over_t(records, dims[:-2], t_labels, t_column=dims[-1])
+    if found is None:
+        return {}
+    names, matrix = found
+    return {"|".join(name): matrix[:, i] for i, name in enumerate(names)}
 
 
 def load_family(parameter: str, forecast_file: Path, year_files: dict, hours: int):
@@ -145,45 +150,40 @@ def load_family(parameter: str, forecast_file: Path, year_files: dict, hours: in
 
     A key absent from a GDX is a zero there, as it is to GAMS.
     """
+    t_labels = t_range(hours)
     container = GDX_exchange.new_container()
-    frames = {}
+    realized_parts = []
 
-    def keep(path, records):
-        frames[path] = records
+    def keep(_path, records):
+        realized_parts.append(_over_t(records, t_labels) if len(records) else {})
         return None
 
     GDX_exchange.read_gdx_parameter_over_files(
         [str(p) for p in year_files.values()], parameter, keep, container=container
     )
     forecast = GDX_exchange.read_gdx_parameter(str(forecast_file), parameter)
+    branch_parts = {}
+    if len(forecast):
+        f = forecast.columns[-3]
+        for label, part in forecast.groupby(forecast[f].astype(str), observed=True):
+            branch_parts[label] = _over_t(part, t_labels)
 
     names = {}
-    parsed = {}
-    for path, records in list(frames.items()) + [("forecast", forecast)]:
-        if not len(records):
-            continue
-        key, label, hour = _keys_and_hours(records)
-        for name in key.unique():
+    for part in realized_parts + list(branch_parts.values()):
+        for name in part:
             names.setdefault(name, len(names))
-        parsed[path] = (key.map(names).to_numpy(), label.to_numpy(), hour,
-                        records["value"].to_numpy(dtype=float))
 
     realized = np.zeros((len(year_files), len(names), hours))
-    for k, path in enumerate(str(p) for p in year_files.values()):
-        if path in parsed:
-            series, _, hour, value = parsed[path]
-            ok = (hour >= 0) & (hour < hours)
-            realized[k, series[ok], hour[ok]] = value[ok]
+    for k, part in enumerate(realized_parts):
+        for name, series in part.items():
+            realized[k, names[name]] = series
 
     branches = {}
-    if "forecast" in parsed:
-        series, label, hour, value = parsed["forecast"]
-        ok = (hour >= 0) & (hour < hours)
-        for name in sorted(set(label)):
-            pick = ok & (label == name)
-            branch = np.zeros((len(names), hours))
-            branch[series[pick], hour[pick]] = value[pick]
-            branches[name] = branch
+    for label in sorted(branch_parts):
+        branch = np.zeros((len(names), hours))
+        for name, series in branch_parts[label].items():
+            branch[names[name]] = series
+        branches[label] = branch
     return realized, branches, list(names)
 
 

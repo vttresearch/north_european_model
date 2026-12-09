@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Callable, Dict, Optional, Sequence
+from typing import Callable, Dict, Optional, Sequence, Tuple, Union
 import numpy as np
 import pandas as pd
 import os
@@ -313,6 +313,65 @@ def read_gdx_parameter_over_files(
             parts.append(reduced)
 
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
+
+
+def values_over_t(
+    records: Optional[pd.DataFrame],
+    keys: Union[str, Sequence[str]],
+    t_labels: Sequence[str],
+    *,
+    t_column: str = "t",
+    ) -> Optional[Tuple[list, np.ndarray]]:
+    """
+    One parameter's records as a column per series and a row per t label.
+
+    The readers above return what a file holds, and a file need not hold a
+    zero: GAMS writes none, and reads a key it has no record for as zero. This
+    is the separate step that fills them in, and the readers never call it.
+    It is given the labels to fill because records cannot say where their own
+    range ends: with its first or last hour at zero, a series would start late
+    or end early.
+
+    - ``keys``: the column, or the columns, that tell one series from another.
+      Records that share a key and a label are added, so a dimension ``keys``
+      leaves out is summed over.
+    - ``t_labels``: the rows, in order. A label with no record is 0. A record
+      whose label is not among them is left out, the way t000000, which the
+      build writes into ts_node for Backbone's starting state, is not a row of
+      ``timeseries_helpers.t_range(n)``.
+    - A NaN value stays NaN in its cell.
+
+    Returns ``(names, matrix)``: the series names sorted, a str each with one
+    key column and a tuple of str with several, and a float64 matrix of
+    ``len(t_labels)`` rows and a column per name. None when there are no
+    records: whether that is zero or no data is the caller's question, as it
+    is for the readers.
+    """
+    if records is None or len(records) == 0:
+        return None
+    columns = [keys] if isinstance(keys, str) else list(keys)
+    if len(columns) == 1:
+        codes, uniques = pd.factorize(records[columns[0]])
+        found = [str(u) for u in uniques]
+    else:
+        codes, uniques = pd.factorize(pd.MultiIndex.from_arrays([records[c] for c in columns]))
+        found = [tuple(str(v) for v in u) for u in uniques]
+    # Sorted, so a series has the same column whatever order a file holds it in.
+    order = sorted(range(len(found)), key=found.__getitem__)
+    rank = np.empty(len(found), dtype=np.int64)
+    rank[order] = np.arange(len(found))
+    column = np.where(codes >= 0, rank[np.maximum(codes, 0)], -1)
+
+    label_codes, labels = pd.factorize(records[t_column])
+    position = pd.Index(list(t_labels)).get_indexer([str(label) for label in labels])
+    row = np.where(label_codes >= 0, position[np.maximum(label_codes, 0)], -1)
+
+    keep = (row >= 0) & (column >= 0)
+    height, width = len(t_labels), len(found)
+    values = records["value"].to_numpy(dtype="float64")
+    cells = np.bincount(row[keep] * width + column[keep], weights=values[keep],
+                        minlength=height * width)
+    return [found[i] for i in order], cells.reshape(height, width)
 
 
 def write_df_to_gdx(

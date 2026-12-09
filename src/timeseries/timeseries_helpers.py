@@ -537,6 +537,11 @@ def find_incomplete_climate_windows(
     }
 
 
+def t_range(last: int, first: int = 1) -> List[str]:
+    """The t labels from ``first`` to ``last``, inclusive: ``t_range(2)`` is t000001, t000002."""
+    return [f"t{step:06d}" for step in range(first, last + 1)]
+
+
 def split_timeseries_to_climate_windows(
     df: pd.DataFrame,
     *,
@@ -589,7 +594,7 @@ def split_timeseries_to_climate_windows(
     group_dims = [c for c in dims if c not in {"f", "t"}]
 
     max_hours = bb_ts_length * 24
-    t_labels = np.array(['t' + str(i).zfill(6) for i in range(1, max_hours + 1)])
+    t_labels = np.array(t_range(max_hours))
     final_cols = dims + ["value"]
     out: Dict[int, pd.DataFrame] = {}
 
@@ -868,7 +873,7 @@ def calculate_climatological_forecasts(
     t_idx = np.tile(np.repeat(np.arange(max_hours), n_branches), n_series)
     f_idx = np.tile(np.arange(n_branches), n_series * max_hours)
 
-    t_labels = np.array(['t' + str(i).zfill(6) for i in range(1, max_hours + 1)])
+    t_labels = np.array(t_range(max_hours))
     out = {col: series[col][series_idx] for col in group_dims}
     out["t"] = pd.Categorical.from_codes(t_idx, categories=t_labels)
     out["f"] = pd.Categorical.from_codes(f_idx, categories=labels)
