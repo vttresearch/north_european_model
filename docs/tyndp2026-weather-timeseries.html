@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TYNDP 2026 weather · North European model docs</title>
 <!-- Edited by hand: the source page of VRE_TYNDP2026 and elec_demand_TYNDP2026, the processors that
-     read TYNDP 2026's own weather scenarios, on base_TYNDP2026.py (shared with EV_charging_TYNDP2026).
+     read TYNDP 2026's own weather scenarios, on base_TYNDP2026.py.
      The page holds what a person reads: what a weather scenario is, the label a run takes, how to set a
      run beside TYNDP, the files, what a zone's series is made of, the two settings a person chooses,
      and what the log leaves out. The code holds the rest, every message and check included; "Where it
@@ -139,7 +139,7 @@
 
 <p class="group-h" data-toc="The weather"><b>The weather</b> · for whoever uses the TYNDP 2026 scenario</p>
 
-<section id="what-a-weather-scenario-is" data-cited="docs/ev-charging-timeseries.html"><h2>What a weather scenario is</h2>
+<section id="what-a-weather-scenario-is"><h2>What a weather scenario is</h2>
 <p>TYNDP 2026 runs on projected weather: PECD 4.2's projections of three climate models, CMCC-CM2-SR5 (<code>CMR5</code>), EC-Earth3 (<code>ECE3</code>) and MPI-ESM1-2-HR (<code>MEHR</code>), under the emission scenario SSP2-4.5. The ten years around a target year from each model, 2025 to 2034 for 2030, are its thirty candidates. TYNDP sorts them into three clusters of similar years, judged region by region on heating and cooling degree days, hydro, wind and solar, and runs one year of each, weighted by the share of the thirty its cluster holds. Its yearly results are the three runs weighted so.</p>
 <dl class="glance">
 <div><dt>target year</dt><dd>The year a scenario describes: 2030, 2035, 2040 or 2050. A config's <code>scenario_years</code>.</dd></div>
@@ -147,7 +147,7 @@
 <div><dt>climate year</dt><dd>In this project, the year a build writes a series under and a run takes with <code>--year</code>. For a weather scenario it is only a label: <a href="#water-of-the-same-year">the year a run takes is a label</a>.</dd></div>
 </dl>
 
-<section id="which-weather" data-cited="docs/tyndp2026-scenario.html docs/ev-charging-timeseries.html"><h3>The twelve in the files</h3>
+<section id="which-weather" data-cited="docs/tyndp2026-scenario.html"><h3>The twelve in the files</h3>
 <p>TYNDP's package has wind and solar for all thirty candidates, but demand only for the three it runs, so the files hold those three of each target year: twelve blocks of 8760 hours. <strong>A year's default here is its largest weight</strong>; 2040's two of 0.40 go to the higher code.</p>
 <div class="tw"><table>
 <thead><tr><th>Target year</th><th>Weather scenario</th><th>Climate model, year</th><th>Weight</th><th>Stands for</th><th>Demand of the year against the table</th></tr></thead>
@@ -241,7 +241,7 @@
 <section id="demand" data-cited="docs/elec-demand-timeseries.html"><h3>Demand</h3>
 <p><code>elec_demand_TYNDP2026</code> writes each zone's hourly electricity demand in the shape TYNDP's run had it in the weather scenario, cold spells and all, as negative <code>ts_influx</code> on the grid <code>elec</code>.</p>
 <ul>
-<li><strong>It is what TYNDP's yearly demand of a zone is made of</strong>: native demand on the market zone and on its household zone, the market zone's fixed demand, and the electricity of hybrid heat pumps. Vehicles' net charging is in it only where they have no demand node of their own, as in the United Kingdom, Latvia and Norway's five zones in the shipped workbook; elsewhere they are another series: <a href="ev-fleets.html">Electric vehicle fleets</a>, the default, or <a href="ev-charging-timeseries.html">EV charging</a>.</li>
+<li><strong>It is what TYNDP's yearly demand of a zone is made of</strong>: native demand on the market zone and on its household zone, the market zone's fixed demand, and the electricity of hybrid heat pumps. Vehicles' net charging is in it only where they have no demand node of their own, as in the United Kingdom, Latvia and Norway's five zones in the shipped workbook; elsewhere they are another series, which does not follow the weather: <a href="ev-fleets.html">Electric vehicle fleets</a>.</li>
 <li><strong>The hours give the shape, the demand table the energy.</strong> The mean calendar year of the config's climate years carries each node's <code>TWh/year</code>, as for vehicles: the same rule for one weather scenario and for many climate years. The workbook's <code>TWh/year</code> is the three weather scenarios of the target year weighted as TYNDP weights them, so a run of one weather scenario has 0.1 to 0.4 % more or less demand than TYNDP's run of it, the largest in 2040, +18 TWh over the 30 zones (<a href="#beside-tyndp">beside TYNDP</a>).</li>
 <li><strong>Or a block a climate year.</strong> With <code>'weather_scenario': 'history'</code> the file holds a block <code>CY&lt;year&gt;</code> for each climate year, that calendar year's hours, 8784 in a leap year, and each climate year reads its own; a cold year carries more energy than a mild one, their mean the table's.</li>
 <li><strong>The demand table says which nodes there are.</strong> The rows of <code>demanddata</code> for the spec's <code>demand_grid</code> are the nodes; a zone with several shares its demand by their <code>twh/year</code>. Every zone of the shipped workbook has one.</li>
@@ -296,7 +296,7 @@
 <p class="sd">Default none: the file's first code of the year by name, with a warning when it holds several. That is <code>WS003</code> for 2030 but <code>WS032</code> for 2035, not the year's largest weight, and the hydro inflow without one reads its folder on the calendar. The validation build: each year's largest weight, <code>WS003</code>, <code>WS037</code>, <code>WS077</code>, <code>WS092</code></p></div>
 </div>
 <ul class="rules">
-<li><strong>Name the same weather scenario in every spec</strong><p>The four capacity factor specs, the demand spec, and the hydro inflow's and EV charging's: the same dict in all seven of the validation build.</p><p class="if"><b>If not</b> a run's wind is of one weather and its demand or water of another, and no line says so.</p><p class="by"><span class="badge warn">yours</span> nothing compares the specs.</p></li>
+<li><strong>Name the same weather scenario in every spec</strong><p>The four capacity factor specs, the demand spec and the hydro inflow's: the same dict in all six of the validation build.</p><p class="if"><b>If not</b> a run's wind is of one weather and its demand or water of another, and no line says so.</p><p class="by"><span class="badge warn">yours</span> nothing compares the specs.</p></li>
 </ul>
 </section>
 
@@ -339,7 +339,7 @@
 <dl class="glance files">
 <div><dt><a class="ref" href="../src/timeseries/processors/VRE_TYNDP2026.py"><code>src/timeseries/processors/VRE_TYNDP2026.py</code></a></dt><dd>the capacity factors: which zones need a series, <code>_needed_codes</code>; a zone's column to its node, the count and the warning of zones not built, <code>process</code></dd></div>
 <div><dt><a class="ref" href="../src/timeseries/processors/elec_demand_TYNDP2026.py"><code>src/timeseries/processors/elec_demand_TYNDP2026.py</code></a></dt><dd>the demand: a zone's column shared among its nodes, and why a node is not built, <code>build_zone</code>; the healthy line, <code>report_built</code></dd></div>
-<div><dt><a class="ref" href="../src/timeseries/processors/base_TYNDP2026.py"><code>src/timeseries/processors/base_TYNDP2026.py</code></a></dt><dd>what the family shares, <code>EV_charging_TYNDP2026</code> included. Picking the block, the default weather scenario, and every refusal of the file with its wording: <code>WeatherScenarioProcessor.read_profiles</code>, <code>INDEX_COLUMNS</code>, <code>STANDARD_YEAR_HOURS</code>; the same hours under every label, and the leap day: <code>year_values</code>, <code>over_climate_years</code>; the walk over the demand table and its warnings: <code>WeatherScenarioDemand.process</code>, <code>demand_rows_by_country</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/processors/base_TYNDP2026.py"><code>src/timeseries/processors/base_TYNDP2026.py</code></a></dt><dd>what the family shares. Picking the block, the default weather scenario, and every refusal of the file with its wording: <code>WeatherScenarioProcessor.read_profiles</code>, <code>INDEX_COLUMNS</code>, <code>STANDARD_YEAR_HOURS</code>; the same hours under every label, and the leap day: <code>year_values</code>, <code>over_climate_years</code>; the walk over the demand table and its warnings: <code>WeatherScenarioDemand.process</code>, <code>demand_rows_by_country</code></dd></div>
 <div><dt><a class="ref" href="../src/timeseries/timeseries_helpers.py"><code>src/timeseries/timeseries_helpers.py</code></a></dt><dd><code>nodes_needing_flow</code>: which nodes have a unit of a flow; <code>find_time_axis_defects</code>: the hours checked before anything is written</dd></div>
 <div><dt><a class="ref" href="../src/timeseries/timeseries_processor.py"><code>src/timeseries/timeseries_processor.py</code></a></dt><dd><code>ProcessorRunner</code>: rounds to <code>rounding_precision</code>, applies <code>cutoff_below</code>, writes one GDX a climate window</dd></div>
 <div><dt><a class="ref" href="../src/infrastructure/config_reader.py"><code>src/infrastructure/config_reader.py</code></a></dt><dd><code>_parse_climate_data</code>: climate years from 1980 to 2025</dd></div>
@@ -354,7 +354,7 @@
 </section>
 
 <footer class="foot" id="see-also">
-<p>See also <a href="tyndp2026-scenario.html">the TYNDP 2026 scenario</a>, which weather its builds use and what differs from TYNDP; <a href="hydro-pecd42.html#history-and-weather-scenarios">Hydro</a>, the water of the same weather scenario; <a href="ev-charging-timeseries.html">EV charging</a>, the third series of a weather scenario; <a href="vre-timeseries.html">Wind and solar</a>, on PECD 4.2's history; and <a href="timeseries.html">Time series</a>, the part every source shares.</p>
+<p>See also <a href="tyndp2026-scenario.html">the TYNDP 2026 scenario</a>, which weather its builds use and what differs from TYNDP; <a href="hydro-pecd42.html#history-and-weather-scenarios">Hydro</a>, the water of the same weather scenario; <a href="vre-timeseries.html">Wind and solar</a>, on PECD 4.2's history; and <a href="timeseries.html">Time series</a>, the part every source shares.</p>
 <p>Data: TYNDP 2026 Scenarios, ENTSO-E and ENTSOG, CC BY 4.0; the changes made to it are in <a class="ref" href="../ATTRIBUTION.md"><code>ATTRIBUTION.md</code></a>.</p>
 </footer>
 </main></div>

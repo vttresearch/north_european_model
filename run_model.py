@@ -2,7 +2,7 @@
 Run one built input folder through the Backbone checkout this model is installed in.
 
     python run_model.py input-ERA5_NationalTrends2026_2030 --year 1982 --days 7
-    python run_model.py input-ERA5_NationalTrends2026_2030_ev-timeseries --year 1982 --days 7 --show
+    python run_model.py input-ERA5_NationalTrends2026_2030_ev-fixed --year 1982 --days 7 --show
     python run_model.py --list
 
 The argument is the folder `build_input_data.py` wrote, so every build of a config

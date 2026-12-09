@@ -12,19 +12,20 @@ class EV_fleet_demand(FleetWeekProcessor):
     """
     What a zone's electric vehicles need, hour by hour, as negative ``ts_influx``.
 
-    A zone's vehicles are two nodes of the grid EV, each a row of the demand table:
+    A zone's vehicles are one or two nodes of the grid EV, each a row of the demand
+    table:
 
     - ``<zone>_EV_fixed``: the cars that charge on a fixed profile. The row's
       ``twh/year`` is spread over the year in the zone's own shape, from
       ``fixed_charging.csv``. The node holds nothing, so this is what its charger
       takes from the grid in the same hour.
-    - ``<zone>_EV_fleet``: a flexible fleet. The row's ``twh/year`` is spread over
-      the week the cars drive in, from ``week_profiles.csv``, the same week all year.
-      The node is a battery: the energy leaves it as the cars drive, and the fleet's
-      charger fills it when the run chooses.
+    - ``<zone>_EV_fleet``, when the zone has one: a flexible fleet. The row's
+      ``twh/year`` is spread over the week the cars drive in, from
+      ``week_profiles.csv``, the same week all year. The node is a battery: the energy
+      leaves it as the cars drive, and the fleet's charger fills it when the run
+      chooses.
 
-    The zone's plain node, ``<zone>_EV``, is not this processor's: it is a zone whose
-    vehicles follow one charging profile, which ``EV_charging_TYNDP2026`` builds.
+    A row of the grid on another node gets no series, and the build is told.
 
     Each node's yearly energy is its ``twh/year`` in the mean calendar year of the
     run, as for electricity demand. A fleet's energy is stated as bought from the
@@ -88,8 +89,8 @@ class EV_fleet_demand(FleetWeekProcessor):
         return None
 
     def _rows(self):
-        """(fixed rows, fleet rows), each a list of {'country', 'node', 'twh'} of the
-        configured countries, or None when the table lacks a column this needs."""
+        """(fixed rows, fleet rows, other rows), each a list of {'country', 'node', 'twh'}
+        of the configured countries, or None when the table lacks a column this needs."""
         df = self.df_annual_demands
         columns = {name: self._column(df, name) for name in ('country', 'node', 'twh/year')}
         missing = [name for name, column in columns.items() if column is None]
@@ -102,7 +103,7 @@ class EV_fleet_demand(FleetWeekProcessor):
             )
             return None
         codes = {str(code).strip().upper() for code in self.country_codes}
-        fixed, fleet = [], []
+        fixed, fleet, other = [], [], []
         for _, row in df.iterrows():
             country = row[columns['country']]
             if pd.isna(country) or str(country).strip().upper() not in codes:
@@ -114,7 +115,9 @@ class EV_fleet_demand(FleetWeekProcessor):
                 fixed.append(entry)
             elif kind == self.fleet_suffix.lower():
                 fleet.append(entry)
-        return fixed, fleet
+            else:
+                other.append(entry)
+        return fixed, fleet, other
 
     # ------------------------------------------------------------------
     # The two shapes
@@ -189,19 +192,21 @@ class EV_fleet_demand(FleetWeekProcessor):
         found = self._rows()
         if found is None:
             return empty
-        fixed_rows, fleet_rows = found
-        if not fixed_rows and not fleet_rows:
+        fixed_rows, fleet_rows, other_rows = found
+        if not fixed_rows and not fleet_rows and not other_rows:
             self.logger.log_status(
-                f"No configured country has a fleet on the grid {self.demand_grid}: no node "
-                f"named <zone>_{self.demand_grid}_{self.fixed_suffix} or "
-                f"_{self.fleet_suffix}. Nothing to build.",
+                f"No configured country has a demand row on the grid {self.demand_grid}. "
+                f"Nothing to build.",
                 level="info",
             )
             self.nothing_to_build = True
             return empty
 
-        columns, unbuilt = {}, []
+        columns = {}
         n_fixed = n_fleet = 0
+        unbuilt = [(row['node'], f"its node is neither <zone>_{self.demand_grid}_"
+                                 f"{self.fixed_suffix} nor _{self.fleet_suffix}")
+                   for row in other_rows]
 
         if fleet_rows:
             week = self.read_week("No fleet's driving can be built.")

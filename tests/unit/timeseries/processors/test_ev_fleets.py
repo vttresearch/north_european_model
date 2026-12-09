@@ -1,4 +1,4 @@
-"""A zone's electric vehicles as a fixed share and a flexible fleet.
+"""A zone's electric vehicles as a fixed share and a flexible fleet, or every car fixed.
 
 Two processors share one week table. `EV_fleet_demand` writes what the cars need: a
 fixed profile's charging in the zone's own shape, and a fleet's driving in the week's.
@@ -6,7 +6,8 @@ fixed profile's charging in the zone's own shape, and a fleet's driving in the w
 connected. What can go quietly wrong:
 
 - a node has to be told apart by its name, or a fleet's driving is written on a zone
-  that has no fleet, and a zone's plain EV node is built twice;
+  that has no fleet, and a row on any other node of the grid reaches GAMS as zero
+  demand without a word;
 - the energy in the model has to be the demand table's, whatever unit the shapes are in;
 - a weekend has to fall on the same days in the driving and in the connection, and on
   a Monday-first year when the series say so, whatever the climate year's label;
@@ -22,7 +23,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.timeseries.processors.EV_charging_TYNDP2026 import EV_charging_TYNDP2026
 from src.timeseries.processors.EV_fleet_availability import EV_fleet_availability
 from src.timeseries.processors.EV_fleet_demand import EV_fleet_demand
 from tests._common.fixtures import FakeLogger
@@ -99,39 +99,26 @@ class TestANodeIsToldApartByItsName:
         # 2014 starts on a Wednesday: its first day drives at 08, and at no other hour.
         assert fleet[7] > 0 and fleet[:7].sum() == 0 and fleet[8:24].sum() == 0
 
-    def test_the_zones_plain_node_is_left_alone(self, tmp_path):
-        folder = write_fixed(write_week(tmp_path), {"XX00": evening_shape()})
-        out, _ = run_demand(folder, demands([("XX00", "XX00_EV", 5.0), ("XX00", "XX00_EV_fleet", 1.0)]))
-        assert set(out.main_result["node"]) == {"XX00_EV_fleet"}
-
-    def test_a_table_without_fleets_is_nothing_to_build_and_no_warning(self, tmp_path):
-        out, logger = run_demand(write_week(tmp_path), demands([("XX00", "XX00_EV", 5.0)]))
-        assert out.main_result.empty and out.nothing_to_build
-        logger.assert_logged("Nothing to build", level="info")
+    def test_a_zone_with_every_car_fixed_needs_no_week_and_no_fleet(self, tmp_path):
+        # The option fixed: one node a zone, so a mixed build has fleets beside it.
+        folder = write_fixed(write_week(tmp_path), {"XX00": evening_shape(), "YY00": evening_shape()})
+        out, logger = run_demand(folder, demands([("XX00", "XX00_EV_fixed", 3.0),
+                                                  ("YY00", "YY00_EV_fixed", 1.0),
+                                                  ("YY00", "YY00_EV_fleet", 2.0)]))
+        assert set(out.main_result["node"]) == {"XX00_EV_fixed", "YY00_EV_fixed", "YY00_EV_fleet"}
+        assert of_node(out.main_result, "XX00_EV_fixed").sum() == pytest.approx(-3.0e6)
         assert not logger.warnings
 
-    def test_the_charging_profile_processor_leaves_a_fleets_nodes_alone(self, tmp_path):
-        frame = pd.DataFrame({"XX00": evening_shape(), "YY00": evening_shape()})
-        frame.insert(0, "hour", range(1, HOURS + 1))
-        frame.insert(0, "weather_scenario", "WS003")
-        frame.insert(0, "target_year", 2030)
-        frame.to_csv(tmp_path / EV_charging_TYNDP2026.PROFILE_FILE, index=False)
-        rows = demands([("XX00", "XX00_EV_fixed", 2.0), ("XX00", "XX00_EV_fleet", 1.0),
-                        ("YY00", "YY00_EV", 3.0)])
-        processor = EV_charging_TYNDP2026(
-            input_folder=str(tmp_path), country_codes=["XX00", "YY00"], start_year=2014,
-            end_year=2014, scenario_year=2030, df_annual_demands=rows, demand_grid="EV",
-            logger=FakeLogger())
-        assert set(processor.run_processor().main_result["node"]) == {"YY00_EV"}
+    def test_a_row_on_another_node_of_the_grid_is_named(self, tmp_path):
+        folder = write_fixed(write_week(tmp_path), {"XX00": evening_shape()})
+        out, logger = run_demand(folder, demands([("XX00", "XX00_EV", 5.0), ("XX00", "XX00_EV_fleet", 1.0)]))
+        assert set(out.main_result["node"]) == {"XX00_EV_fleet"}
+        logger.assert_logged("XX00_EV", level="warn")
 
-    def test_the_charging_profile_processor_has_nothing_to_do_when_every_zone_is_a_fleet(self, tmp_path):
-        logger = FakeLogger()
-        processor = EV_charging_TYNDP2026(
-            input_folder=str(tmp_path), country_codes=["XX00"], start_year=2014, end_year=2014,
-            scenario_year=2030, demand_grid="EV", logger=logger,
-            df_annual_demands=demands([("XX00", "XX00_EV_fixed", 2.0), ("XX00", "XX00_EV_fleet", 1.0)]))
-        out = processor.run_processor()
+    def test_a_table_without_vehicles_is_nothing_to_build_and_no_warning(self, tmp_path):
+        out, logger = run_demand(write_week(tmp_path), demands([("ZZ00", "ZZ00_EV_fixed", 5.0)]))
         assert out.main_result.empty and out.nothing_to_build
+        logger.assert_logged("Nothing to build", level="info")
         assert not logger.warnings
 
 

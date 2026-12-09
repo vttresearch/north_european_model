@@ -109,7 +109,7 @@
 <article class="lk-item gap" id="weather-scenario-not-compared-across-specs" data-tags="ts nt" data-k="weather_scenario WS003 specs agree config reader">
 <h4>Specs may name different weather scenarios&nbsp;<span class="lv" data-level="silent">silent</span></h4>
 <dl>
-<div><dt>Today</dt><dd>Each of the validation build's seven specs carries its own <code>weather_scenario</code>. Specs that disagree build wind of one weather and demand of another.</dd></div>
+<div><dt>Today</dt><dd>Each of the validation build's six specs carries its own <code>weather_scenario</code>. Specs that disagree build wind of one weather and demand of another.</dd></div>
 <div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/base_TYNDP2026.py#L96"><code>base_TYNDP2026.py:96</code></a>; the specs in <a class="ref" href="../src_files/config_NT2026-validation.ini"><code>config_NT2026-validation.ini</code></a></dd></div>
 <div><dt>Would take</dt><dd>A check in the config reader that the specs agree.</dd></div>
 <div><dt>Page</dt><dd><a href="tyndp2026-weather-timeseries.html#in-the-config">TYNDP 2026 weather: in the config</a></dd></div>
@@ -350,7 +350,7 @@
 <h4>A missing fleet file does not name the nodes it leaves empty&nbsp;<span class="lv" data-level="warn">warn</span></h4>
 <dl>
 <div><dt>Today</dt><dd>The warning names the missing <code>fixed_charging.csv</code> or <code>week_profiles.csv</code>, not the nodes it would feed, which reach GAMS with no demand.</dd></div>
-<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/EV_fleet_demand.py#L206"><code>EV_fleet_demand.py:206</code></a>; the file warnings, <a class="ref" href="../src/timeseries/processors/base_EV_fleets.py#L128"><code>base_EV_fleets.py:128</code></a></dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/EV_fleet_demand.py#L211"><code>EV_fleet_demand.py:211</code></a>; the file warnings, <a class="ref" href="../src/timeseries/processors/base_EV_fleets.py#L128"><code>base_EV_fleets.py:128</code></a></dd></div>
 <div><dt>Would take</dt><dd>The nodes listed as unbuilt when their file is missing.</dd></div>
 <div><dt>Page</dt><dd><a href="ev-fleets.html#zeros">EV fleets: zeros</a></dd></div>
 </dl>
@@ -805,13 +805,13 @@
 </dl>
 </article>
 
-<article class="lk-item gap" id="ev-giving-back" data-tags="ts nt" data-k="V2G vehicle-to-grid discharge EV_charging_TYNDP2026 1fleet timeseries electric vehicles count as no charging">
+<article class="lk-item gap" id="ev-giving-back" data-tags="ts nt" data-k="V2G vehicle-to-grid discharge giving back 1fleet fixed electric vehicles">
 <h4>Vehicles give nothing back to the grid, in either EV option&nbsp;<span class="lv" data-level="info">info</span></h4>
 <dl>
-<div><dt>Today</dt><dd>In the option <code>timeseries</code> an hour of net giving back counts as no charging, with an info line; a <code>1fleet</code> fleet has no discharge. TYNDP gives back more in its later years.</dd></div>
-<div><dt>Code</dt><dd><code>build_zone</code>, <a class="ref" href="../src/timeseries/processors/EV_charging_TYNDP2026.py#L86"><code>EV_charging_TYNDP2026.py:86</code></a></dd></div>
-<div><dt>Would take</dt><dd>A discharging unit on the fleet, or a charging series allowed below zero.</dd></div>
-<div><dt>Page</dt><dd><a href="ev-charging-timeseries.html#the-energy">EV charging</a>; <a href="ev-fleets.html#part-9">EV fleets, part 9</a></dd></div>
+<div><dt>Today</dt><dd>No unit draws from a fleet's node, so a <code>1fleet</code> fleet only charges, and the option <code>fixed</code> charges on its profile. TYNDP's cars give back 5.5 TWh in 2030, and more in its later years.</dd></div>
+<div><dt>Code</dt><dd><code>_fleet_units</code>, <a class="ref" href="../src/timeseries/processors/EV_fleet_availability.py#L46"><code>EV_fleet_availability.py:46</code></a>, which already gives a unit drawing from the fleet its connected share</dd></div>
+<div><dt>Would take</dt><dd>A discharging unit on the fleet's node in <code>unitdata_EV</code>.</dd></div>
+<div><dt>Page</dt><dd><a href="ev-fleets.html#part-9">EV fleets, part 9</a></dd></div>
 </dl>
 </article>
 
@@ -819,7 +819,7 @@
 <h4>A fleet drives the same week all year&nbsp;<span class="lv" data-level="none">—</span></h4>
 <dl>
 <div><dt>Today</dt><dd>One week of driving and connection, as in TYNDP, is written for every week of every climate year: habits are treated as a plan, not weather. A cold week costs a flexible car what a mild one does.</dd></div>
-<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/base_EV_fleets.py#L7"><code>base_EV_fleets.py:7</code></a>; <a class="ref" href="../src/timeseries/processors/EV_fleet_demand.py#L206"><code>EV_fleet_demand.py:206</code></a></dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/base_EV_fleets.py#L7"><code>base_EV_fleets.py:7</code></a>; <a class="ref" href="../src/timeseries/processors/EV_fleet_demand.py#L211"><code>EV_fleet_demand.py:211</code></a></dd></div>
 <div><dt>Would take</dt><dd>Driving or connection that follows the season or the temperature.</dd></div>
 <div><dt>Page</dt><dd><a href="ev-fleets.html#not">EV fleets: what it does not model</a></dd></div>
 </dl>

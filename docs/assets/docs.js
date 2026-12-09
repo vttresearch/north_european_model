@@ -44,8 +44,7 @@
       ['tyndp2026-weather-timeseries', 'TYNDP 2026 weather', "Wind, solar and demand of TYNDP 2026's weather scenarios"],
       ['elec-demand-timeseries', 'Electricity demand', "A TYNDP 2024 profile scaled to each node's yearly energy"],
       ['dh-demand-timeseries', 'District heating demand', 'Heat demand from outdoor temperature'],
-      ['ev-fleets', 'Electric vehicle fleets', 'A fixed share and one flexible fleet a zone'],
-      ['ev-charging-timeseries', 'EV charging', "Every vehicle on TYNDP 2026's charging profile"],
+      ['ev-fleets', 'Electric vehicle fleets', 'A fixed share and one flexible fleet a zone, or every car fixed'],
       ['unit-limits-timeseries', 'Unit limits by month', 'Availability and must-run that change over the year'],
     ]],
     ['Running', [

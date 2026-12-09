@@ -1071,8 +1071,8 @@ def build_name(scenario: str, year: Any, variant: str = "") -> str:
     One build's name: scenario, year and the build name, without the folder prefix.
 
     Joined with underscores and with spaces removed from each part, so a scenario
-    'National Trends' becomes NationalTrends_2030, and the build 'ev-timeseries'
-    adds _ev-timeseries. The build '' adds nothing.
+    'National Trends' becomes NationalTrends_2030, and the build 'ev-fixed'
+    adds _ev-fixed. The build '' adds nothing.
     """
     parts = [scenario, str(year)] + ([variant] if variant else [])
     return "_".join(part.replace(" ", "") for part in parts)
@@ -1089,8 +1089,8 @@ def output_folder_name(
 
     The rule is prefix, then build_name: input-ERA5_NationalTrends2026_2030
     for the build '' of config_NT2026-ERA5-1980-2025.ini, and
-    input-ERA5_NationalTrends2026_2030_ev-timeseries for the build
-    'ev-timeseries'.
+    input-ERA5_NationalTrends2026_2030_ev-fixed for the build
+    'ev-fixed'.
 
     This is the single statement of that rule. `build_input_data.py` uses it to
     decide where to write, and `run_model.py` uses it to say which config and build

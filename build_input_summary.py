@@ -17,7 +17,7 @@ Usage:
 
 Examples:
     python build_input_summary.py input-ERA5_NationalTrends2026_2030
-    python build_input_summary.py input-ERA5_NationalTrends2026_2030_ev-timeseries --zones
+    python build_input_summary.py input-ERA5_NationalTrends2026_2030_ev-fixed --zones
 
 The built folder is resolved against the working directory, the way
 build_input_data.py resolves its input folder. Exit code is the tool's: 0 when

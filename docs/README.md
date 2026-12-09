@@ -29,7 +29,6 @@ clone, open `docs/index.html` in a browser instead: the pages work from disk, of
   [Electricity demand](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/elec-demand-timeseries.html) ·
   [District heating demand](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/dh-demand-timeseries.html) ·
   [Electric vehicle fleets](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/ev-fleets.html) ·
-  [EV charging](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/ev-charging-timeseries.html) ·
   [Unit limits by month](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/unit-limits-timeseries.html)
 
 **Running**

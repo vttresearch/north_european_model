@@ -55,7 +55,7 @@
 <div class="task"><h3>Add or change an hourly source</h3><ol>
 <li><a href="timeseries.html">Time series</a>: what a processor does and what the shared pipeline does for it</li>
 <li><a href="timeseries.html#adding-a-source">Adding a source</a>, in five steps</li>
-<li>The page of a source: <a href="vre-timeseries.html">wind and solar</a>, <a href="elec-demand-timeseries.html">electricity demand</a>, <a href="dh-demand-timeseries.html">district heating</a>, <a href="hydro-pecd42.html">hydro</a>, <a href="ev-charging-timeseries.html">EV charging</a>, <a href="tyndp2026-weather-timeseries.html">TYNDP 2026 weather</a>, <a href="unit-limits-timeseries.html">unit limits by month</a></li></ol></div>
+<li>The page of a source: <a href="vre-timeseries.html">wind and solar</a>, <a href="elec-demand-timeseries.html">electricity demand</a>, <a href="dh-demand-timeseries.html">district heating</a>, <a href="hydro-pecd42.html">hydro</a>, <a href="ev-fleets.html">EV fleets</a>, <a href="tyndp2026-weather-timeseries.html">TYNDP 2026 weather</a>, <a href="unit-limits-timeseries.html">unit limits by month</a></li></ol></div>
 <div class="task"><h3>Run Backbone on a built folder</h3><ol>
 <li><a href="running-the-model.html">Running the model</a>: the one command, and how to tell a run worth trusting</li>
 <li><a href="mod-storage-tracker.html">A planned year</a>: a year with long storages as a plan and a rolling run</li>
@@ -86,7 +86,7 @@
 <div><dt>Scenario year</dt><dd>The year a scenario describes, such as 2030: its capacities, demands and prices.</dd></div>
 <div><dt>Climate year</dt><dd>A year of weather. A build makes one version of the scenario year for each climate year, and a Backbone run uses one of them: <a href="timeseries.html#climate-years-and-the-window">Climate years and the window</a>.</dd></div>
 <div><dt>Weather scenario</dt><dd>One of TYNDP 2026's projected years of weather, a code such as <code>WS003</code> that belongs to one target year: <a href="tyndp2026-weather-timeseries.html">TYNDP 2026 weather</a>.</dd></div>
-<div><dt>Variant, option</dt><dd>A variant is a family of versions of the same data in a workbook, an option one member of it: <code>ev</code> is a variant, <code>1fleet</code> and <code>timeseries</code> are its options. <a href="variants.html">Variants</a>.</dd></div>
+<div><dt>Variant, option</dt><dd>A variant is a family of versions of the same data in a workbook, an option one member of it: <code>ev</code> is a variant, <code>1fleet</code> and <code>fixed</code> are its options. <a href="variants.html">Variants</a>.</dd></div>
 <div><dt>Build</dt><dd>An entry of the config's <code>variants</code>: which option each country takes. Each build becomes one output folder.</dd></div>
 <div><dt>Processor</dt><dd>The small program that reads one hourly source and returns a table the pipeline writes as GDX: <a href="timeseries.html">Time series</a>.</dd></div>
 <div><dt>Forecast branch</dt><dd><code>f01</code>, <code>f02</code>, … beside the realized <code>f00</code>: what a solve expects of the weather beyond the day it realizes. <a href="timeseries.html#forecast-branches">Forecast branches</a>.</dd></div>

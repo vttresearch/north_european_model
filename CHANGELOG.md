@@ -102,7 +102,6 @@ not build and why, and has a documentation page of its own.
 - `zone_folding` spec key: a model zone made of several zones of the source file.
   Demand and inflow are summed, capacity factors take the capacity-weighted mean.
   [docs/timeseries.html](docs/timeseries.html#a-model-zone-made-of-several-source-zones)
-- `EV_charging_TYNDP2026` processor. [docs/ev-charging-timeseries.html](docs/ev-charging-timeseries.html)
 - `VRE_PECD` reads solar thermal power, flow `CSP`.
 - Weather folders are named `<PECD version>-<main technology>-<sub technology>`.
   Rename `PECD-PV`, `PECD-onshore` and `PECD-offshore` in `src_files/timeseries/` to
@@ -121,8 +120,9 @@ not build and why, and has a documentation page of its own.
   PECD 4.2's weekly files, and level limits from a table of shares.
   [docs/hydro-pecd42.html](docs/hydro-pecd42.html)
 - `EV_fleet_demand` and `EV_fleet_availability` processors: a zone's vehicles as a
-  fixed share and one flexible fleet. `EV_charging_TYNDP2026` leaves a fleet's nodes
-  alone. [docs/ev-fleets.html](docs/ev-fleets.html)
+  fixed share and one flexible fleet, or in the option `fixed` (build `ev-fixed`) every
+  car on the fixed profile. It replaces the option `timeseries` and its processor
+  `EV_charging_TYNDP2026`. [docs/ev-fleets.html](docs/ev-fleets.html#options)
 - `hydro_inflow_PECD42`: `zone_factors`, one factor per zone of the files. Norway's
   five zones take their observed water of 2015-2025 in `NationalTrends2026`.
   [docs/hydro-pecd42.html](docs/hydro-pecd42.html#zone-factors)

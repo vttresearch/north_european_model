@@ -148,8 +148,9 @@ said, warnings included.
 
 **Two folders from one config.** The three Copernicus configs each make two folders. In the
 first, some of the electric cars charge when it is cheapest for the system. In the second, whose
-name ends in `_ev-timeseries`, all cars charge on one fixed hourly profile. To make only one of
-them, add `--variant ev-timeseries`, or `--variant ""` for the first, at the end of the command.
+name ends in `_ev-fixed`, every car charges as it arrives, on one fixed hourly profile. To make
+only one of them, add `--variant ev-fixed`, or `--variant ""` for the first, at the end of the
+command.
 [Electric vehicle fleets](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/ev-fleets.html)
 explains the difference.
 

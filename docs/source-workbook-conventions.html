@@ -234,7 +234,7 @@
 <tr data-msg="msg-twice" data-k="override specific dead"><td>the same row above the <code>all</code> / <code>1</code> row</td><td>no build reads it</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#a-year-row-above-its-catch-all">A year's row above its catch-all</a></td></tr>
 <tr data-msg="msg-whitelist" data-k="missing column filter user constraint"><td>a sheet with no <code>scenario</code>, <code>year</code> or <code>country</code> column</td><td>reads its rows for every scenario, year or country</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#country-and-the-three-tables-that-ignore-it"><code>country</code>, and the tables that ignore it</a></td></tr>
 <tr data-k="user constraint"><td><code>all</code>, or a blank, as country on <code>userconstraintdata</code></td><td>does not read the row</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#country-and-the-three-tables-that-ignore-it"><code>country</code>, and the tables that ignore it</a></td></tr>
-<tr data-k="tag option untagged empty"><td><code>ev:timeseries</code> as <code>variant</code></td><td>reads the row where a build chose <code>timeseries</code></td><td><span class="lv" data-level="none">—</span></td><td><a href="#variants">Variants</a></td></tr>
+<tr data-k="tag option untagged empty"><td><code>ev:fixed</code> as <code>variant</code></td><td>reads the row where a build chose <code>fixed</code></td><td><span class="lv" data-level="none">—</span></td><td><a href="#variants">Variants</a></td></tr>
 <tr data-k="tag option"><td><code>ev:all</code> as <code>variant</code></td><td>reads the row wherever the country has an option of <code>ev</code></td><td><span class="lv" data-level="none">—</span></td><td><a href="#variants">Variants</a></td></tr>
 <tr data-k="tag typo variantdata declared malformed undeclared variant tag"><td>a tag that cannot be read, or its workbook does not declare</td><td>drops the row</td><td><span class="lv" data-level="warn">warn</span></td><td><a href="#variants">Variants</a></td></tr>
 </tbody>
@@ -409,7 +409,7 @@ unitdata_files = ['TYNDP-2026_National_Trends.xlsx']</code></pre>
 </section>
 
 <section id="variants"><h3>Variants</h3>
-<p>A workbook can hold several versions of the same data, each an <strong>option</strong> of a <strong>variant</strong>, and a build chooses one per country: in the TYNDP workbook, <code>ev</code> has the options <code>1fleet</code> and <code>timeseries</code>. An untagged row is read by every build. <strong>Every tag must be declared on the workbook's own <code>variantdata</code> sheet</strong>, or its row is dropped. A chosen option's rows are applied after the untagged and <code>:all</code> ones, whatever file they sit in. Tagging, declaring and choosing: <a href="variants.html">Variants</a>.</p>
+<p>A workbook can hold several versions of the same data, each an <strong>option</strong> of a <strong>variant</strong>, and a build chooses one per country: in the TYNDP workbook, <code>ev</code> has the options <code>1fleet</code> and <code>fixed</code>. An untagged row is read by every build. <strong>Every tag must be declared on the workbook's own <code>variantdata</code> sheet</strong>, or its row is dropped. A chosen option's rows are applied after the untagged and <code>:all</code> ones, whatever file they sit in. Tagging, declaring and choosing: <a href="variants.html">Variants</a>.</p>
 </section>
 </section>
 

@@ -2,8 +2,8 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Electric vehicle fleets · North European model docs</title>
-<!-- Edited by hand: the processor page of the option 1fleet of the variant ev (EV_fleet_demand,
-     EV_fleet_availability), and the owner of the variant ev and its two options (#options).
+<!-- Edited by hand: the processor page of the variant ev (EV_fleet_demand, EV_fleet_availability),
+     which follows its default option 1fleet part by part, and the owner of its two options (#options).
      The page holds what a person reads: the parts and what each assumes, the choice of option,
      the rows and files to write, the two spec keys that need a decision, and the few build lines
      that need more than their own words. The code holds the rest: every check and its wording,
@@ -14,7 +14,7 @@
      #not, #zeros. The processors, base_EV_fleets.py and src_files/config_NT2026-ERA5-1980-2025.ini cite the page
      as a whole.
      The strip carries the old #one-minute, whose job it and the figure now do.
-     Every value is NationalTrends2026's and was measured (2026-11-27) on the workbook
+     Every value is NationalTrends2026's and was measured (2026-11-27; #options 2026-12-08) on the workbook
      src_files/data_files/TYNDP-2026_National_Trends.xlsx (sheets demanddata, nodedata_demand,
      unitdata_EV, unittypedata, variantdata and "electric vehicles") and on the two files in
      src_files/timeseries/TYNDP2026-EV/. TYNDP's own values (7.4 and 8 kW, 70/30 %, the hourly
@@ -40,7 +40,7 @@
 <h1>Electric vehicle fleets</h1>
 <p class="lede">A zone's electric cars in two parts: cars on a fixed charging profile, and a flexible fleet that is <strong>one battery</strong>, which its cars drive from and a charger fills <strong>when the run chooses</strong>. The page says what each part assumes beside TYNDP 2026, how a workbook writes a fleet, and what a build says. Its values are NationalTrends2026's, TYNDP 2026's own; <a href="#workbook">another scenario writes its own rows</a>.</p>
 <dl class="strip" id="one-minute">
-<div><dt>Option</dt><dd><code>1fleet</code> of the variant <code>ev</code> <span class="badge ok">default</span><br>The other, <a href="#options"><code>timeseries</code></a>: one profile for every car</dd></div>
+<div><dt>Option</dt><dd><code>1fleet</code> of the variant <code>ev</code> <span class="badge ok">default</span><br>The other, <a href="#options"><code>fixed</code></a>: every car on the fixed profile, no flexibility</dd></div>
 <div><dt>Processors</dt><dd><code>EV_fleet_demand</code> <span class="badge param">ts_influx</span><br><code>EV_fleet_availability</code> <span class="badge param">ts_unit</span></dd></div>
 <div><dt>Reads</dt><dd>rows of <code>demanddata</code> and <code>unitdata</code>; <a href="#files">two files</a>, <code>week_profiles.csv</code> and <code>fixed_charging.csv</code></dd></div>
 <div><dt>Data in git</dt><dd>the workbook rows <span class="badge ok">in git</span><br>the two files <span class="badge warn">not yet</span> <a href="tyndp2026-scenario.html#building-and-running">where they are</a></dd></div>
@@ -194,7 +194,7 @@
 <li id="part-9"><div class="ph"><a class="pn" href="#flow" title="Back to the figure">9</a><b>No giving back</b><span class="badge ours">ours</span></div>
 <p class="pv">The fleet only charges</p>
 <p>In TYNDP's results of 2030, weather scenario <code>WS003</code>, its cars give back 5.5 TWh, all of it at home chargers, where it saves the household the grid charge on what it would otherwise import.</p>
-<p>The option <code>timeseries</code> gives nothing back either: it nets that energy over the year (<a href="ev-charging-timeseries.html#the-energy">EV charging</a>). An open item in <a href="identified-gaps.html#ev-giving-back">identified gaps</a>.</p>
+<p>An open item in <a href="identified-gaps.html#ev-giving-back">identified gaps</a>.</p>
 <p class="ps">Set by no unit drawing from the fleet's node. One added in <code>unitdata_EV</code> would get the fleet's connected share too</p></li>
 </ol>
 
@@ -341,20 +341,20 @@
 <rect class="dg-hi" x="128" y="82" width="82" height="24" rx="3"/><text class="dg-s dg-mid" x="169" y="98">fleet</text>
 </svg>
 <p>Two demand rows, two chargers and two nodes a zone, the fleet's a storage: <code>FI00_EV_fixed</code> and <code>FI00_EV_fleet</code>.</p></div>
-<div><span class="fk">The build <code>ev-timeseries</code></span><strong><code>timeseries</code></strong>
-<svg viewBox="0 10 220 104" role="img" aria-label="timeseries: the electricity node serves one EV node that carries all cars on one charging profile.">
+<div><span class="fk">The build <code>ev-fixed</code></span><strong><code>fixed</code></strong>
+<svg viewBox="0 10 220 104" role="img" aria-label="fixed: the electricity node serves one EV node that carries every car on the fixed share's shape.">
 <rect class="dg-box" x="6" y="50" width="40" height="24" rx="3"/><text class="dg-s dg-mid" x="26" y="66">elec</text>
 <path class="dg-l" d="M46 62 H126"/><polygon class="dg-head" points="121,58 128,62 121,66"/>
-<text class="dg-a dg-mid" x="87" y="54">one profile</text>
+<text class="dg-a dg-mid" x="87" y="54">fixed shape</text>
 <rect class="dg-box" x="128" y="50" width="82" height="24" rx="3"/><text class="dg-s dg-mid" x="169" y="66">all cars</text>
 </svg>
-<p>One demand row, one charger and one node a zone: <code>FI00_EV</code>. In NationalTrends2026 the profile is the hours TYNDP's own run chose: <a href="ev-charging-timeseries.html">EV charging</a>.</p></div>
+<p>One demand row, one charger and one node a zone, <code>FI00_EV_fixed</code>: every car charges as the fixed share does (<a href="#part-2">part 2</a>). Its charger is sized the same way, over all the cars' energy: Finland's is 1,230 MW in 2030.</p></div>
 </div>
-<p>The check of the variant is <code>none</code>: the options hold different nodes, and <code>1fleet</code> carries a little less energy, 137.9 TWh against 138.6 over the 23 zones in 2030. The option <code>timeseries</code> carries TYNDP's net charging, which includes what its cars lose giving back, 6 % on the way in and 6 % on the way out; a fleet that gives nothing back does not need it. In 2050 Italy's three zones differ more: TYNDP's 2050 results hold Italy as one zone, which <code>timeseries</code> shares over the three by native demand, while the fleets are built from TYNDP's cars node by node.</p>
-<p>Three builds of a config: a fleet in every zone, the charging profile in every zone, and the profile in Finland with a fleet everywhere else. <a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a> has the first two; the third is an example.</p>
+<p><strong>The two options carry the same cars and the same energy</strong>, 137.9 TWh over the 23 zones in 2030, so a run of each shows what the fleets' flexibility does to the system. One difference is not flexibility: the fixed shape has a season in 9 zones (<a href="#part-2">part 2</a>), while a fleet drives the same week all year (<a href="#part-7">part 7</a>). The check of the variant is <code>none</code>, since the options size a zone's chargers differently.</p>
+<p>Three builds of a config: a fleet in every zone, every car fixed in every zone, and Finland fixed with a fleet everywhere else. <a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a> has the first two; the third is an example.</p>
 <pre><code>variants = {'': {},
-            'ev-timeseries': {'ev': 'timeseries'},
-            'fi-timeseries': {'ev': {'FI00': 'timeseries'}}
+            'ev-fixed': {'ev': 'fixed'},
+            'fi-fixed': {'ev': {'FI00': 'fixed'}}
             }</code></pre>
 </section>
 
@@ -362,7 +362,7 @@
 
 <section id="workbook"><h2>How the workbook holds it</h2>
 <p><strong>Every number is workbook data or one of two small files</strong>, so another scenario writes its own rows and reuses the processors.</p>
-<p>Every row of the option is tagged <code>ev:1fleet</code> in its sheet's <code>variant</code> column, and the other option's rows <code>ev:timeseries</code>. A node's suffix says what it is: the processors read <code>fixed</code> and <code>fleet</code>, and leave the zone's plain node to the charging profile's processor.</p>
+<p>Every row of the option is tagged <code>ev:1fleet</code> in its sheet's <code>variant</code> column, and the other option's rows <code>ev:fixed</code>: a demand row, a node row and a fixed charger a zone, as below, with every car's energy. A node's suffix says what it is: the processors read <code>fixed</code> and <code>fleet</code>, and a build names a row on any other node of the grid, which gets no demand.</p>
 <div class="tw"><table><thead><tr><th>In the model</th><th>Sheet and columns, and unit</th><th>What NationalTrends2026 writes there</th></tr></thead><tbody>
 <tr><td><strong>Fixed share's charging</strong> <a class="badge" href="#part-2">2</a></td><td><code>demanddata</code>: <code>Grid</code> <code>EV</code>, <code>Node_suffix</code> <code>fixed</code>, <code>TWh/year</code>; TWh, as bought from the grid</td><td>(1 − flexible share) × the cars' driving energy ÷ 0.94</td></tr>
 <tr><td><strong>Fleet's driving</strong> <a class="badge" href="#part-7">7</a></td><td><code>demanddata</code>: <code>Grid</code> <code>EV</code>, <code>Node_suffix</code> <code>fleet</code>, <code>TWh/year</code>; TWh, as bought from the grid</td><td>flexible share × the cars' driving energy ÷ 0.94</td></tr>
@@ -371,7 +371,7 @@
 <tr><td><strong>Fixed charger</strong></td><td><code>unitdata_EV</code>: unit type <code>EVcharger</code>, <code>node_suffix_output1</code> <code>fixed</code>, <code>capacity_output1</code> in MW</td><td>1.1 times the fixed share's highest hour, rounded up to 10 MW</td></tr>
 <tr><td><strong>Fleet charger</strong> <a class="badge" href="#part-3">3</a></td><td><code>unitdata_EV</code>: unit type <code>EVfleetCharger</code>, <code>node_suffix_output1</code> <code>fleet</code>, <code>capacity_output1</code> in MW</td><td>flexible cars × 7.58 kW</td></tr>
 <tr><td><strong>The chargers' types</strong></td><td><code>unittypedata</code>: <code>grid_input1</code> <code>elec</code>, <code>grid_output1</code> <code>EV</code>, <code>eff00</code> 1, <code>vomCosts</code></td><td>1.2 EUR/MWh; each unit's own in <code>vomCosts</code> on <code>unitdata_EV</code>, spread by zone as every cost is: 1.00 to 1.66 in 2030</td></tr>
-<tr><td><strong>The options</strong></td><td><code>variantdata</code>: variant <code>ev</code>, options <code>1fleet</code> (default) and <code>timeseries</code>, check <code>none</code></td><td></td></tr>
+<tr><td><strong>The options</strong></td><td><code>variantdata</code>: variant <code>ev</code>, options <code>1fleet</code> (default) and <code>fixed</code>, check <code>none</code></td><td></td></tr>
 </tbody></table></div>
 <p>Neither EV node sets a <code>balancePenalty</code>, on purpose (<a href="#run">a shortage shows on the electricity node</a>). The workbook's sheet <code>electric vehicles</code> lists a zone's cars, shares, energies and sizes beside each other, for reading; a build does not read it.</p>
 </section>
@@ -442,7 +442,7 @@
 <section id="says"><h2>What a build says</h2>
 <p>The lines follow <a href="timeseries.html#what-a-build-says">the rule for what a build says</a>, and most name their cause and what to change. A healthy build prints one line from each processor; these are the shipped config's default build, for 2030:</p>
 <div class="says">
-<div class="msg" data-level="info"><span class="lvl">info</span><code>Vehicle demand built: 23 node(s) on a fixed profile, 23 fleet(s) on the week's driving.</code><p>Every zone with vehicles, each a fixed share and a fleet. In the build <code>ev-timeseries</code>, where no zone has a fleet, each processor says instead that it has nothing to build, and the runner adds <code>Processor 'EV_fleet_demand' returned an empty DataFrame.  No GDX output will be written.</code> at info: an option no zone chose, not a defect. At warn, the same line follows a processor that failed to build.</p></div>
+<div class="msg" data-level="info"><span class="lvl">info</span><code>Vehicle demand built: 23 node(s) on a fixed profile, 23 fleet(s) on the week's driving.</code><p>Every zone with vehicles, each a fixed share and a fleet. In the build <code>ev-fixed</code> the line counts 23 fixed nodes and 0 fleets, <code>EV_fleet_availability</code> says that it has nothing to build, and the runner adds <code>Processor 'EV_fleet_availability' returned an empty DataFrame.  No GDX output will be written.</code> at info: no zone has a fleet, not a defect. At warn, the same line follows a processor that failed to build.</p></div>
 <div class="msg" data-level="info"><span class="lvl">info</span><code>Share of chargers connected: 23 unit(s).</code><p>One charger a fleet. A unit that gave back to the grid would be counted too.</p></div>
 <div class="msg" data-level="warn"><span class="lvl">warn</span><code>The fleet week table '&lt;folder&gt;/week_profiles.csv' is not there. No fleet charger gets its share connected, so each is available in every hour.</code><p>What a build says when the folder of the two files is missing, as it is from git; <code>The fixed charging file '&lt;folder&gt;/fixed_charging.csv' is not there.</code> comes with it. Both processors print the week's line, <code>EV_fleet_demand</code> ending <code>No fleet's driving can be built.</code> The lines name the file, not the nodes: every fleet then drives nothing, its charger keeps its constant availability, 1 by default, and every fixed node takes nothing from the grid. <strong>Asks:</strong> the folder (<a href="tyndp2026-scenario.html#building-and-running">building and running</a>).</p></div>
 </div>
@@ -465,14 +465,13 @@
 <div><dt><a class="ref" href="../src/timeseries/processors/EV_fleet_demand.py"><code>src/timeseries/processors/EV_fleet_demand.py</code></a></dt><dd>the demand of both kinds of node. Which rows are a fixed share's and a fleet's: <code>_rows</code>, <code>fixed_suffix</code>; the fixed file, its year block and every check of it, with its wording: <code>_read_fixed</code>, <code>FIXED_FILE</code>; the mean calendar year and the leap day: <code>_mean_year</code>, <code>_over_climate_years</code>; a row's energy and why a node is not built: <code>_build</code>; the lines a build prints: <code>process</code></dd></div>
 <div><dt><a class="ref" href="../src/timeseries/processors/EV_fleet_availability.py"><code>src/timeseries/processors/EV_fleet_availability.py</code></a></dt><dd>the share connected. Which units: <code>_fleet_units</code>, every unit that feeds or draws from a fleet's node; the flag <code>usetimeseriesavailability</code> in <code>frames['unitdata']</code> and the check of a share above one: <code>process</code></dd></div>
 <div><dt><a class="ref" href="../src/timeseries/processors/base_EV_fleets.py"><code>src/timeseries/processors/base_EV_fleets.py</code></a></dt><dd><code>FleetWeekProcessor</code>, the week both processors share. The table and every check of it, with its wording: <code>read_week</code>, <code>WEEK_COLUMNS</code>; the weekends and <code>first_weekday</code>: <code>weekend_hours</code>, <code>WEEKDAY_NAMES</code>, <code>week_series</code>; whose node it is: <code>node_kind</code>, <code>is_fleet_node</code>, <code>fleet_suffix</code>, <code>fleet_grid</code>; what a processor will not start without (<code>Missing required parameters</code>): <code>SHARED_REQUIRED</code> and each processor's <code>REQUIRED</code></dd></div>
-<div><dt><a class="ref" href="../src/timeseries/processors/EV_charging_TYNDP2026.py"><code>src/timeseries/processors/EV_charging_TYNDP2026.py</code></a></dt><dd>the charging profile of the option <code>timeseries</code>; <code>demand_rows_by_country</code> leaves a fleet's nodes alone</dd></div>
 <div><dt><a class="ref" href="../src/timeseries/timeseries_processor.py"><code>src/timeseries/timeseries_processor.py</code></a></dt><dd><code>ProcessorRunner</code>: hands the demand spec its <code>demand_grid</code>'s rows, rounds to <code>rounding_precision</code>, and prints <code>No demand data found for grid</code>, <code>raised an exception during execution</code> and <code>returned an empty DataFrame</code></dd></div>
 <div><dt><a class="ref" href="../src/source_data/source_data_contributions.py"><code>src/source_data/source_data_contributions.py</code></a></dt><dd><code>apply_contributions</code>: the chargers' availability flag reaches <code>unitdata</code>, and a value written in a workbook wins</dd></div>
 <div><dt><a class="ref" href="../src/bb_excel/bb_excel_pipeline.py"><code>src/bb_excel/bb_excel_pipeline.py</code></a></dt><dd><code>add_storage_starts</code>: the fleet's start as a share of its band</dd></div>
 <div><dt><a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>src_files/data_files/TYNDP-2026_National_Trends.xlsx</code></a></dt><dd>the rows of both options on <code>demanddata</code>, <code>nodedata_demand</code> and <code>unitdata_EV</code>, the chargers' types on <code>unittypedata</code>, the variant on <code>variantdata</code>, and the sheet <code>electric vehicles</code></dd></div>
 <div><dt><code>src_files/timeseries/TYNDP2026-EV/</code></dt><dd><code>week_profiles.csv</code> and <code>fixed_charging.csv</code> of NationalTrends2026 <span class="badge warn">not in git yet</span></dd></div>
 <div><dt><code>TYNDP2026-scenario/extract_ev_fleets.py</code></dt><dd>writes the two files from TYNDP 2026's vehicle tables and hourly results; the scenario's working folder, not in the repository</dd></div>
-<div><dt><a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a></dt><dd>the specs <code>'EV fleets'</code> and <code>'EV fleet chargers'</code>; the build <code>ev-timeseries</code> in <code>variants</code></dd></div>
+<div><dt><a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a></dt><dd>the specs <code>'EV fleets'</code> and <code>'EV fleet chargers'</code>; the build <code>ev-fixed</code> in <code>variants</code></dd></div>
 <div><dt><a class="ref" href="../tests/unit/timeseries/processors/test_ev_fleets.py"><code>tests/unit/timeseries/processors/test_ev_fleets.py</code></a></dt><dd>what the tests pin: how a node is told apart by its name, the energy, the fixed shape, the week and the share connected</dd></div>
 </dl>
 </section>
