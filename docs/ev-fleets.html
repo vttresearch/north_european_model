@@ -10,11 +10,12 @@
      every spec key. "Where it is defined" is the index into it; grep each name there when the
      code changes. The figure's numbered circles link to the parts of "What each part
      assumes" (#part-1 to #part-9), and each part's number links back to the figure: renumber both
-     together. Linked from other pages: #assumes, #part-9, #options, #files, #set-first-weekday,
+     together. Linked from other pages: #assumes, #part-9, #options, #files,
      #not, #zeros. The processors, base_EV_fleets.py and src_files/config_NT2026-ERA5-1980-2025.ini cite the page
      as a whole.
      The strip carries the old #one-minute, whose job it and the figure now do.
-     Every value is NationalTrends2026's and was measured (2026-11-27; #options 2026-12-08) on the workbook
+     Every value is NationalTrends2026's and was measured (2026-11-27; #options 2026-12-08; part 2 and the
+     files 2026-12-10) on the workbook
      src_files/data_files/TYNDP-2026_National_Trends.xlsx (sheets demanddata, nodedata_demand,
      unitdata_EV, unittypedata, variantdata and "electric vehicles") and on the two files in
      src_files/timeseries/TYNDP2026-EV/. TYNDP's own values (7.4 and 8 kW, 70/30 %, the hourly
@@ -42,9 +43,9 @@
 <dl class="strip" id="one-minute">
 <div><dt>Option</dt><dd><code>1fleet</code> of the variant <code>ev</code> <span class="badge ok">default</span><br>The other, <a href="#options"><code>fixed</code></a>: every car on the fixed profile, no flexibility</dd></div>
 <div><dt>Processors</dt><dd><code>EV_fleet_demand</code> <span class="badge param">ts_influx</span><br><code>EV_fleet_availability</code> <span class="badge param">ts_unit</span></dd></div>
-<div><dt>Reads</dt><dd>rows of <code>demanddata</code> and <code>unitdata</code>; <a href="#files">two files</a>, <code>week_profiles.csv</code> and <code>fixed_charging.csv</code></dd></div>
-<div><dt>Data in git</dt><dd>the workbook rows <span class="badge ok">in git</span><br>the two files <span class="badge warn">not yet</span> <a href="tyndp2026-scenario.html#building-and-running">where they are</a></dd></div>
-<div><dt>Weather years</dt><dd>none of their own: <a href="#files">the same week and shape</a> under every climate year</dd></div>
+<div><dt>Reads</dt><dd>rows of <code>demanddata</code> and <code>unitdata</code>; <a href="#files">two files</a>, <code>week_profiles.csv</code> and <code>fixed_charging_profiles.csv</code></dd></div>
+<div><dt>Data in git</dt><dd>the workbook rows <span class="badge ok">in git</span><br>the two files <span class="badge ok">in git</span> <a href="#files">what they hold</a></dd></div>
+<div><dt>Weather years</dt><dd>none of their own: <a href="#files">the same week and day profiles</a>, laid on each climate year's own days</dd></div>
 <div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026-ERA5-1980-2025.ini</code> runs both specs; its default build is this option</dd></div>
 </dl>
 </header>
@@ -151,10 +152,11 @@
 <p class="ps">Set by the split of <code>TWh/year</code> between the <code>fixed</code> and <code>fleet</code> rows of <code>demanddata</code>, and by the cars behind the fleet's battery and charger</p></li>
 
 <li id="part-2"><div class="ph"><a class="pn" href="#flow" title="Back to the figure">2</a><b>Fixed share</b><span class="badge">TYNDP</span></div>
-<p class="pv">The zone's own shape, 8,760 hours of a target year</p>
-<p>The other cars, charging as TYNDP's fixed fleets do, hour by hour. Their node holds nothing.</p>
-<p>The shape is the same in every weather scenario of a year. It has the zone's season where TYNDP's has one, in 9 zones of 23: Finland's months run from 0.93 to 1.10 of the mean, while Germany's are flat.</p>
-<p class="ps">Set in <code>fixed_charging.csv</code>; the energy in the <code>fixed</code> row's <code>TWh/year</code></p></li>
+<p class="pv">The zone's own day: a weekday, a Saturday, a Sunday and a holiday, by month</p>
+<p>The other cars, charging as TYNDP's fixed fleets do on a day of that type and month. Their node holds nothing. Each climate year lays the profiles on its own days and its country's holidays (<a href="timeseries.html#the-calendar-of-a-run">the calendar of a run</a>).</p>
+<p>A profile is the mean of TYNDP's days of that type and month, so it has the zone's season where TYNDP's has one, in 9 zones of 23: Finland's months run from 0.93 to 1.08 of the mean, while Germany's are flat. A holiday is what TYNDP's fixed fleets did on the zone's holidays: like a Sunday in Switzerland, the Netherlands and Sweden, like a weekday in eight countries, Germany among them, and some of each in six, Finland among them.</p>
+<p>TYNDP's own shape changes from day to day within a month in some zones; the mean moves 6 % of a year's charging to other hours in France, 5 % in the Netherlands and 1.2 % or less elsewhere, and lowers the highest hour by 22 % in Switzerland and France.</p>
+<p class="ps">Set in <code>fixed_charging_profiles.csv</code>; the energy in the <code>fixed</code> row's <code>TWh/year</code></p></li>
 
 <li id="part-3"><div class="ph"><a class="pn" href="#flow" title="Back to the figure">3</a><b>Fleet charger</b><span class="badge">TYNDP</span></div>
 <p class="pv">7.58 kW a flexible car, times the share connected</p>
@@ -181,7 +183,7 @@
 
 <li id="part-7"><div class="ph"><a class="pn" href="#flow" title="Back to the figure">7</a><b>Driving</b><span class="badge">TYNDP</span></div>
 <p class="pv">One week, repeated all year</p>
-<p>The flexible cars' yearly energy, hour by hour: a weekday carries 17.1 % of the week and a weekend day 7.3 %, 43 % of a weekday (<a href="#the-fleets-week">the week</a>). The same week in every zone and every target year, so no season, where the fixed share has one.</p>
+<p>The flexible cars' yearly energy, hour by hour: a weekday carries 17.1 % of the week and a weekend day 7.3 %, 43 % of a weekday (<a href="#the-fleets-week">the week</a>). A holiday drives as a weekend day, by the zone's own calendar. The same week in every zone and every target year, so no season, where the fixed share has one.</p>
 <p class="ps">Set in <code>driving_*</code> of <code>week_profiles.csv</code>; the energy in the <code>fleet</code> row's <code>TWh/year</code></p></li>
 
 <li id="part-8"><div class="ph"><a class="pn" href="#flow" title="Back to the figure">8</a><b>Charging loss</b><span class="badge ours">ours</span></div>
@@ -348,7 +350,7 @@
 <text class="dg-a dg-mid" x="87" y="54">fixed shape</text>
 <rect class="dg-box" x="128" y="50" width="82" height="24" rx="3"/><text class="dg-s dg-mid" x="169" y="66">all cars</text>
 </svg>
-<p>One demand row, one charger and one node a zone, <code>FI00_EV_fixed</code>: every car charges as the fixed share does (<a href="#part-2">part 2</a>). Its charger is sized the same way, over all the cars' energy: Finland's is 1,230 MW in 2030.</p></div>
+<p>One demand row, one charger and one node a zone, <code>FI00_EV_fixed</code>: every car charges as the fixed share does (<a href="#part-2">part 2</a>). Its charger is sized the same way, over all the cars' energy: Finland's is 1,230 MW in 2030 in the shipped workbook.</p></div>
 </div>
 <p><strong>The two options carry the same cars and the same energy</strong>, 137.9 TWh over the 23 zones in 2030, so a run of each shows what the fleets' flexibility does to the system. One difference is not flexibility: the fixed shape has a season in 9 zones (<a href="#part-2">part 2</a>), while a fleet drives the same week all year (<a href="#part-7">part 7</a>). The check of the variant is <code>none</code>, since the options size a zone's chargers differently.</p>
 <p>Three builds of a config: a fleet in every zone, every car fixed in every zone, and Finland fixed with a fleet everywhere else. <a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a> has the first two; the third is an example.</p>
@@ -377,17 +379,17 @@
 </section>
 
 <section id="files"><h2>The two files and the two specs</h2>
-<p>Both files sit in the folder the specs name as <code>input_sub_folder</code>, in NationalTrends2026 <code>src_files/timeseries/TYNDP2026-EV/</code>. <strong>Both are a plan, not weather</strong>: the same week and the same shape are written for every climate year.</p>
+<p>Both files sit in the folder the specs name as <code>input_sub_folder</code>, in NationalTrends2026 <code>src_files/timeseries/TYNDP2026-EV/</code>. <strong>Both are a plan, not weather</strong>: the same week and the same profiles are laid on every climate year, each on its own days. A Saturday, a Sunday and a holiday of the zone's country are a weekend day of the week (<a href="timeseries.html#the-calendar-of-a-run">the calendar of a run</a>).</p>
 <dl class="glance files">
 <div><dt><code>week_profiles.csv</code></dt><dd>24 rows, <code>hour</code> 1 to 24, hour 1 being 00:00 to 01:00. <code>driving_weekday</code> and <code>driving_weekend</code>: the share of a week's driving in that hour; only the shape is read. <code>connected_weekday</code> and <code>connected_weekend</code>: the share of a fleet's charger capacity with a car at it, 0 to 1.</dd></div>
-<div><dt><code>fixed_charging.csv</code></dt><dd>A row an hour, <code>hour</code> 1 to 8760, and a column a zone; only the shape is read. With a <code>year</code> column, a block of hours a scenario year: the block of the build's year, from <code>scenario_years</code> in the config, wins over one without a year. A leap year takes the last day twice. NationalTrends2026's has a block for each of 2030, 2035, 2040 and 2050 and a column for 24 zones.</dd></div>
+<div><dt><code>fixed_charging_profiles.csv</code></dt><dd>A day profile table (<a href="timeseries.html#the-calendar-of-a-run">the calendar of a run</a>): a row a zone and <code>day_type</code>, <code>weekday</code>, <code>saturday</code>, <code>sunday</code> or <code>holiday</code>, and <code>h01</code> to <code>h24</code>; only the shape is read. A row with a <code>month</code> holds for that month, one without for the others; a row with a <code>year</code> for that scenario year, and a zone's rows of the build's year win over its rows without one. NationalTrends2026's has 692 rows for 24 zones: four in Germany, whose day is the same all year, 148 in the Netherlands, whose day changes by month and target year.</dd></div>
 </dl>
-<p><strong>NationalTrends2026's two files are not in git yet</strong> <span class="badge warn">not yet</span>: they come with the scenario's other time series (<a href="tyndp2026-scenario.html#building-and-running">building and running</a>).</p>
+<p><strong>NationalTrends2026's two files are in git</strong> <span class="badge ok">in git</span>, 110 kB together; the script that writes them is not (<a href="#how-the-files-are-made">how the two files are made</a>).</p>
 <details class="fold" id="how-the-files-are-made"><summary>How the two files are made</summary>
 <p><code>TYNDP2026-scenario/extract_ev_fleets.py</code> writes both from TYNDP 2026's vehicle tables and hourly results. That folder is the scenario's working folder, not in the repository.</p>
 <ul>
 <li><strong>The week</strong> is TYNDP's: one driving profile for a weekday and one for a weekend day, the same in every country and target year, scaled so that five weekdays and two weekend days sum to one. The connected share pools TYNDP's four flexible fleets by their charger capacity (<a href="#part-3">part 3</a>); half of the home and of the street cars are commuters, whose chargers are empty on weekdays from 06 to 16. The script stops if the week of one target year is not that of the others.</li>
-<li><strong>The fixed shape</strong> is the charging of TYNDP's fixed fleets in its hourly results of the year's weather scenario with the largest weight, over the zone's mean hour. The fixed fleets charge the same in all three weather scenarios of a year, which the script checks. TYNDP's 2050 results hold Italy as one zone with its fleets merged, so Italy's three zones take their 2040 shape in 2050.</li>
+<li><strong>The fixed profiles</strong> are the charging of TYNDP's fixed fleets in its hourly results of the year's weather scenario with the largest weight, over the zone's mean hour. TYNDP's hours follow the calendar of 2018, and each day is typed by the zone's holidays of 2018: a profile is the mean of the days of its type and month, a holiday's the mean of the year's holidays. A day type whose months lie within 0.01 of their mean gets one row for the year, and a zone whose profiles lie within 0.01 in every target year one set without a year. The fixed fleets charge the same in all three weather scenarios of a year, which the script checks. TYNDP's 2050 results hold Italy as one zone with its fleets merged, so Italy's three zones take their 2040 shape in 2050.</li>
 </ul>
 </details>
 <div class="pair">
@@ -402,7 +404,6 @@
     'demand_grid': 'EV',
     'gdx_name_suffix': 'EV_fleets',
     'input_sub_folder': 'TYNDP2026-EV/',
-    'first_weekday': 'monday',
     'rounding_precision': 1,
     },
 'EV fleet chargers': {
@@ -411,15 +412,10 @@
     'bb_parameter_dimensions': ['unit', 'param_unit', 'f', 't'],
     'gdx_name_suffix': 'EV_connected',
     'input_sub_folder': 'TYNDP2026-EV/',
-    'first_weekday': 'monday',
     'rounding_precision': 4,
     },</code></pre>
-<p>Two of their keys need a decision:</p>
+<p>One of their keys needs a decision:</p>
 <div class="settings">
-<div class="setting" id="set-first-weekday"><div class="sk"><code class="sn">first_weekday</code><span class="scope item">per spec</span><span class="sf">both specs in <code>timeseries_specs</code>, or neither</span></div>
-<p>Makes 1 January of every climate year that weekday, <code>'monday'</code> to <code>'sunday'</code>. Give it to both specs or to neither, so that driving and connection share their weekends. TYNDP 2026's hours start on a Monday whatever a climate year is labelled, and the build writes the weather scenario's demand, wind and solar in that order, so NationalTrends2026's specs say <code>'monday'</code>.</p>
-<p>Without it a day is the weekday its date has in the label's calendar. 1 January 1982 is a Friday, so under the label 1982 the fleets' weekends would fall on TYNDP's Tuesday and Wednesday, and nothing in the build compares the two.</p>
-<p class="sd">Default none. NationalTrends2026: <code>'monday'</code></p></div>
 <div class="setting" id="set-rounding-precision"><div class="sk"><code class="sn">rounding_precision</code><span class="scope item">per spec</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
 <p><strong>Give it.</strong> Its default rounds a share connected to 0 or 1, and a small zone's night driving to whole megawatts.</p>
 <p class="sd">Default <code>0</code>. NationalTrends2026: <code>1</code> for the demand, <code>4</code> for the share connected</p></div>
@@ -442,17 +438,17 @@
 <section id="says"><h2>What a build says</h2>
 <p>The lines follow <a href="timeseries.html#what-a-build-says">the rule for what a build says</a>, and most name their cause and what to change. A healthy build prints one line from each processor; these are the shipped config's default build, for 2030:</p>
 <div class="says">
-<div class="msg" data-level="info"><span class="lvl">info</span><code>Vehicle demand built: 23 node(s) on a fixed profile, 23 fleet(s) on the week's driving.</code><p>Every zone with vehicles, each a fixed share and a fleet. In the build <code>ev-fixed</code> the line counts 23 fixed nodes and 0 fleets, <code>EV_fleet_availability</code> says that it has nothing to build, and the runner adds <code>Processor 'EV_fleet_availability' returned an empty DataFrame.  No GDX output will be written.</code> at info: no zone has a fleet, not a defect. At warn, the same line follows a processor that failed to build.</p></div>
+<div class="msg" data-level="info"><span class="lvl">info</span><code>Vehicle demand built: 23 node(s) on fixed day profiles, 23 fleet(s) on the week's driving.</code><p>Every zone with vehicles, each a fixed share and a fleet. In the build <code>ev-fixed</code> the line counts 23 fixed nodes and 0 fleets, <code>EV_fleet_availability</code> says that it has nothing to build, and the runner adds <code>Processor 'EV_fleet_availability' returned an empty DataFrame.  No GDX output will be written.</code> at info: no zone has a fleet, not a defect. At warn, the same line follows a processor that failed to build.</p></div>
 <div class="msg" data-level="info"><span class="lvl">info</span><code>Share of chargers connected: 23 unit(s).</code><p>One charger a fleet. A unit that gave back to the grid would be counted too.</p></div>
-<div class="msg" data-level="warn"><span class="lvl">warn</span><code>The fleet week table '&lt;folder&gt;/week_profiles.csv' is not there. No fleet charger gets its share connected, so each is available in every hour.</code><p>What a build says when the folder of the two files is missing, as it is from git; <code>The fixed charging file '&lt;folder&gt;/fixed_charging.csv' is not there.</code> comes with it. Both processors print the week's line, <code>EV_fleet_demand</code> ending <code>No fleet's driving can be built.</code> The lines name the file, not the nodes: every fleet then drives nothing, its charger keeps its constant availability, 1 by default, and every fixed node takes nothing from the grid. <strong>Asks:</strong> the folder (<a href="tyndp2026-scenario.html#building-and-running">building and running</a>).</p></div>
+<div class="msg" data-level="warn"><span class="lvl">warn</span><code>The fleet week table '&lt;folder&gt;/week_profiles.csv' is not there. No fleet charger gets its share connected, so each is available in every hour.</code><p>What a build says when the folder of the two files is missing, as it is from git; <code>The fixed charging file '&lt;folder&gt;/fixed_charging_profiles.csv' is not there.</code> comes with it. Both processors print the week's line, <code>EV_fleet_demand</code> ending <code>No fleet's driving can be built.</code> The lines name the file, not the nodes: every fleet then drives nothing, its charger keeps its constant availability, 1 by default, and every fixed node takes nothing from the grid. <strong>Asks:</strong> the folder (<a href="tyndp2026-scenario.html#building-and-running">building and running</a>).</p></div>
 </div>
-<p>Nothing is said for a zone without vehicle rows (<a href="#options">the options</a>), a <code>TWh/year</code> of 0, or fleets whose weekends are not the weather's (<a href="#set-first-weekday"><code>first_weekday</code></a>). A changed <code>week_profiles.csv</code> reruns both specs, a changed <code>fixed_charging.csv</code> the demand spec alone, and the build's opening lines say so: <code>Timeseries reruns -- its input files changed: &lt;specs&gt;.</code> (<a href="timeseries.html#what-is-cached-and-what-forces-a-rebuild">what is cached</a>).</p>
+<p>Nothing is said for a zone without vehicle rows (<a href="#options">the options</a>) or a <code>TWh/year</code> of 0. A changed <code>week_profiles.csv</code> reruns both specs, a changed <code>fixed_charging_profiles.csv</code> the demand spec alone, and the build's opening lines say so: <code>Timeseries reruns -- its input files changed: &lt;specs&gt;.</code> (<a href="timeseries.html#what-is-cached-and-what-forces-a-rebuild">what is cached</a>).</p>
 </section>
 
 <section id="zeros"><h2>What a zero means here</h2>
 <p>Every zero is written as an absent value, as for any source (<a href="timeseries.html#why-zero-is-the-hard-case">why zero is the hard case</a>). For this source:</p>
 <dl class="glance">
-<div><dt>A zero in the fixed shape or the week</dt><dd>An hour without charging, driving or a car at a charger, and legal. An empty or negative cell is refused: a zone's column with its node named, the week's table whole.</dd></div>
+<div><dt>A zero in the fixed profiles or the week</dt><dd>An hour without charging, driving or a car at a charger, and legal. An empty or negative cell is refused: a zone's profiles with its node named, the week's table whole.</dd></div>
 <div><dt>A zero connected share</dt><dd>A charger nobody can use that hour: with <code>useTimeseriesAvailability</code>, Backbone reads the series alone. NationalTrends2026's week has no such hour.</dd></div>
 <div><dt>A <code>TWh/year</code> of 0</dt><dd>No demand in any hour, and nothing is said: the workbook says so. An empty or negative one is not a zero: the node is refused and named.</dd></div>
 <div><dt>A node that is not built</dt><dd>Zero demand: its cars take nothing from the grid. <code>No vehicle demand for &lt;n&gt; node(s)</code> names it with its reason, except where a file is missing: then the warning names the file (<a href="#says">what a build says</a>).</dd></div>
@@ -462,17 +458,18 @@
 
 <section id="where"><h2>Where it is defined</h2>
 <dl class="glance files">
-<div><dt><a class="ref" href="../src/timeseries/processors/EV_fleet_demand.py"><code>src/timeseries/processors/EV_fleet_demand.py</code></a></dt><dd>the demand of both kinds of node. Which rows are a fixed share's and a fleet's: <code>_rows</code>, <code>fixed_suffix</code>; the fixed file, its year block and every check of it, with its wording: <code>_read_fixed</code>, <code>FIXED_FILE</code>; the mean calendar year and the leap day: <code>_mean_year</code>, <code>_over_climate_years</code>; a row's energy and why a node is not built: <code>_build</code>; the lines a build prints: <code>process</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/processors/EV_fleet_demand.py"><code>src/timeseries/processors/EV_fleet_demand.py</code></a></dt><dd>the demand of both kinds of node. Which rows are a fixed share's and a fleet's: <code>_rows</code>, <code>fixed_suffix</code>; the fixed profiles laid on the run's days: <code>_read_fixed</code>, <code>FIXED_FILE</code>, <code>fixed_shape</code> in <code>process</code>; the mean calendar year: <code>_mean_year</code>; a row's energy and why a node is not built: <code>_build</code>; the lines a build prints: <code>process</code></dd></div>
 <div><dt><a class="ref" href="../src/timeseries/processors/EV_fleet_availability.py"><code>src/timeseries/processors/EV_fleet_availability.py</code></a></dt><dd>the share connected. Which units: <code>_fleet_units</code>, every unit that feeds or draws from a fleet's node; the flag <code>usetimeseriesavailability</code> in <code>frames['unitdata']</code> and the check of a share above one: <code>process</code></dd></div>
-<div><dt><a class="ref" href="../src/timeseries/processors/base_EV_fleets.py"><code>src/timeseries/processors/base_EV_fleets.py</code></a></dt><dd><code>FleetWeekProcessor</code>, the week both processors share. The table and every check of it, with its wording: <code>read_week</code>, <code>WEEK_COLUMNS</code>; the weekends and <code>first_weekday</code>: <code>weekend_hours</code>, <code>WEEKDAY_NAMES</code>, <code>week_series</code>; whose node it is: <code>node_kind</code>, <code>is_fleet_node</code>, <code>fleet_suffix</code>, <code>fleet_grid</code>; what a processor will not start without (<code>Missing required parameters</code>): <code>SHARED_REQUIRED</code> and each processor's <code>REQUIRED</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/processors/base_EV_fleets.py"><code>src/timeseries/processors/base_EV_fleets.py</code></a></dt><dd><code>FleetWeekProcessor</code>, the week both processors share. The table and every check of it, with its wording: <code>read_week</code>, <code>WEEK_COLUMNS</code>; a zone's weekends and holidays: <code>day_types</code>, <code>weekend_hours</code>, <code>week_series</code>, <code>tell_unknown_countries</code>; whose node it is: <code>node_kind</code>, <code>is_fleet_node</code>, <code>fleet_suffix</code>, <code>fleet_grid</code>; what a processor will not start without (<code>Missing required parameters</code>): <code>SHARED_REQUIRED</code> and each processor's <code>REQUIRED</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/model_calendar.py"><code>src/timeseries/model_calendar.py</code></a></dt><dd>the day types, the holidays and the day profile table, with every check of a zone's profiles and its wording: <code>day_type_codes</code>, <code>read_day_profiles</code>, <code>lay_day_profiles</code></dd></div>
 <div><dt><a class="ref" href="../src/timeseries/timeseries_processor.py"><code>src/timeseries/timeseries_processor.py</code></a></dt><dd><code>ProcessorRunner</code>: hands the demand spec its <code>demand_grid</code>'s rows, rounds to <code>rounding_precision</code>, and prints <code>No demand data found for grid</code>, <code>raised an exception during execution</code> and <code>returned an empty DataFrame</code></dd></div>
 <div><dt><a class="ref" href="../src/source_data/source_data_contributions.py"><code>src/source_data/source_data_contributions.py</code></a></dt><dd><code>apply_contributions</code>: the chargers' availability flag reaches <code>unitdata</code>, and a value written in a workbook wins</dd></div>
 <div><dt><a class="ref" href="../src/bb_excel/bb_excel_pipeline.py"><code>src/bb_excel/bb_excel_pipeline.py</code></a></dt><dd><code>add_storage_starts</code>: the fleet's start as a share of its band</dd></div>
 <div><dt><a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>src_files/data_files/TYNDP-2026_National_Trends.xlsx</code></a></dt><dd>the rows of both options on <code>demanddata</code>, <code>nodedata_demand</code> and <code>unitdata_EV</code>, the chargers' types on <code>unittypedata</code>, the variant on <code>variantdata</code>, and the sheet <code>electric vehicles</code></dd></div>
-<div><dt><code>src_files/timeseries/TYNDP2026-EV/</code></dt><dd><code>week_profiles.csv</code> and <code>fixed_charging.csv</code> of NationalTrends2026 <span class="badge warn">not in git yet</span></dd></div>
-<div><dt><code>TYNDP2026-scenario/extract_ev_fleets.py</code></dt><dd>writes the two files from TYNDP 2026's vehicle tables and hourly results; the scenario's working folder, not in the repository</dd></div>
+<div><dt><code>src_files/timeseries/TYNDP2026-EV/</code></dt><dd><code>week_profiles.csv</code> and <code>fixed_charging_profiles.csv</code> of NationalTrends2026 <span class="badge ok">in git</span></dd></div>
+<div><dt><code>TYNDP2026-scenario/extract_ev_fleets.py</code></dt><dd>writes the two files from TYNDP 2026's vehicle tables and hourly results, the profiles by <code>nt2026/ev_profiles.py</code>; the scenario's working folder, not in the repository</dd></div>
 <div><dt><a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a></dt><dd>the specs <code>'EV fleets'</code> and <code>'EV fleet chargers'</code>; the build <code>ev-fixed</code> in <code>variants</code></dd></div>
-<div><dt><a class="ref" href="../tests/unit/timeseries/processors/test_ev_fleets.py"><code>tests/unit/timeseries/processors/test_ev_fleets.py</code></a></dt><dd>what the tests pin: how a node is told apart by its name, the energy, the fixed shape, the week and the share connected</dd></div>
+<div><dt><a class="ref" href="../tests/unit/timeseries/processors/test_ev_fleets.py"><code>tests/unit/timeseries/processors/test_ev_fleets.py</code></a></dt><dd>what the tests pin: how a node is told apart by its name, the energy, the fixed profiles, the week and the share connected, each on the zone's own days; <code>tests/unit/timeseries/test_model_calendar.py</code> the calendar's</dd></div>
 </dl>
 </section>
 

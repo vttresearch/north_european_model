@@ -11,7 +11,8 @@ class EV_fleet_availability(FleetWeekProcessor):
     A flexible fleet's charger is sized for every car of the fleet, and a car can
     charge only while it stands at one. The week's table, ``week_profiles.csv``, says
     which share of the charger capacity has a car connected in each hour of a weekday
-    and of a weekend day; this processor writes it for every unit on a fleet's node,
+    and of a weekend day; this processor writes it, on the weekends and holidays of the
+    unit's zone, for every unit on a fleet's node,
     ``<zone>_EV_fleet``: the fleet's charger, which feeds the node, and a unit that
     gives back to the grid, which draws from it.
 
@@ -43,26 +44,30 @@ class EV_fleet_availability(FleetWeekProcessor):
 
     REQUIRED = ('df_unitdata',)
 
-    def _fleet_units(self) -> list:
-        """The units of the configured countries that feed or draw from a fleet's node."""
+    def _fleet_units(self) -> dict:
+        """Unit -> its zone, for the units of the configured countries that feed or draw
+        from a fleet's node. A unit's zone is its ``country``, or the zone its fleet's
+        node is named after."""
         frame = self.df_unitdata
         if frame is None or getattr(frame, 'empty', True):
-            return []
+            return {}
         columns = {str(c).lower(): c for c in frame.columns}
         if 'unit' not in columns:
-            return []
+            return {}
         node_columns = [c for name, c in columns.items()
                         if name.startswith('node_output') or name.startswith('node_input')]
         codes = {str(code).strip().upper() for code in self.country_codes}
-        units = []
+        units = {}
         for _, row in frame.iterrows():
             if pd.isna(row[columns['unit']]):
                 continue
             if 'country' in columns and str(row[columns['country']]).strip().upper() not in codes:
                 continue
-            if any(self.is_fleet_node(row[c]) for c in node_columns):
-                units.append(str(row[columns['unit']]))
-        return sorted(set(units))
+            fleet_nodes = [row[c] for c in node_columns if self.is_fleet_node(row[c])]
+            if fleet_nodes:
+                zone = row[columns['country']] if 'country' in columns else str(fleet_nodes[0]).split('_')[0]
+                units[str(row[columns['unit']])] = str(zone).strip().upper()
+        return dict(sorted(units.items()))
 
     def process(self) -> pd.DataFrame:
         columns = ['unit', 'param_unit', 'time', 'value']
@@ -82,8 +87,7 @@ class EV_fleet_availability(FleetWeekProcessor):
                               "available in every hour.")
         if week is None:
             return empty
-        connected = self.week_series(week, 'connected')
-        if connected.max() > 1:
+        if week[['connected_weekday', 'connected_weekend']].to_numpy(float).max() > 1:
             self.logger.log_status(
                 f"'{self.week_file}' holds a connected share above one. No fleet charger gets "
                 f"its share connected, so each is available in every hour.",
@@ -91,12 +95,14 @@ class EV_fleet_availability(FleetWeekProcessor):
             )
             return empty
 
+        self.tell_unknown_countries(units.values())
         self.frames['unitdata'] = pd.DataFrame(
-            {'unit': units, 'usetimeseriesavailability': 1},
+            {'unit': list(units), 'usetimeseriesavailability': 1},
             columns=['unit', 'usetimeseriesavailability'])
         self.logger.log_status(f"Share of chargers connected: {len(units)} unit(s).", level="info")
 
         index = self.output_index
         parts = [pd.DataFrame({'unit': unit, 'param_unit': 'availability', 'time': index,
-                               'value': connected}) for unit in units]
+                               'value': self.week_series(week, 'connected', zone)})
+                 for unit, zone in units.items()]
         return pd.concat(parts, ignore_index=True)[columns]

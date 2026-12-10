@@ -11,10 +11,12 @@ A fleet's week is one small table, ``week_profiles.csv``, 24 rows:
 ``hour`` 1 is 00:00 to 01:00. ``driving_*`` is the share of a week's driving in that
 hour of a weekday and of a weekend day; ``connected_*`` the share of the fleet's
 charger capacity that has a car connected. The same week is written for every week of
-every climate year: a fleet's habits are a plan, not weather.
+every climate year: a fleet's habits are a plan, not weather. A Saturday, a Sunday and
+a holiday of the zone's country are a weekend day, by the calendar of the climate year
+(``src/timeseries/model_calendar.py``).
 
-`FleetWeekProcessor` reads the table, decides which hours are a weekend's, and names
-the nodes that are a fleet's.
+`FleetWeekProcessor` reads the table, decides which hours of a zone are a weekend's,
+and names the nodes that are a fleet's.
 
     FleetWeekProcessor      EV_fleet_demand, EV_fleet_availability
 
@@ -25,7 +27,9 @@ import os
 import numpy as np
 import pandas as pd
 
+from src.timeseries import model_calendar
 from src.timeseries.processors.base_processor import BaseProcessor
+from src.utils import summarise
 
 
 class FleetWeekProcessor(BaseProcessor):
@@ -40,11 +44,6 @@ class FleetWeekProcessor(BaseProcessor):
         Countries (zones) the run includes.
     start_year, end_year : int
         First and last climate year.
-    first_weekday : str, optional
-        The weekday of 1 January in every climate year, 'monday' to 'sunday'. For
-        series whose every year starts on the same weekday whatever its label, as
-        TYNDP 2026's weather scenarios do, on a Monday. Without it a day is the weekday
-        its date has in the calendar.
     fleet_grid : str, optional
         The grid of the fleets' nodes. Default 'EV', or the spec's ``demand_grid``.
     fleet_suffix : str, optional
@@ -55,9 +54,6 @@ class FleetWeekProcessor(BaseProcessor):
     WEEK_FILE = 'week_profiles.csv'
     WEEK_COLUMNS = ('hour', 'driving_weekday', 'driving_weekend',
                     'connected_weekday', 'connected_weekend')
-    WEEKDAY_NAMES = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
-    #: Saturday and Sunday, as positions in WEEKDAY_NAMES.
-    FIRST_WEEKEND_DAY = 5
 
     #: The kwargs both processors refuse to start without, and what a subclass adds.
     SHARED_REQUIRED = ('input_folder', 'country_codes', 'start_year', 'end_year')
@@ -73,17 +69,11 @@ class FleetWeekProcessor(BaseProcessor):
         for param in required_params:
             setattr(self, param, kwargs[param])
 
-        first = kwargs.get('first_weekday')
-        if first is not None and str(first).strip().lower() not in self.WEEKDAY_NAMES:
-            raise ValueError(f"first_weekday must be one of {', '.join(self.WEEKDAY_NAMES)}, "
-                             f"not '{first}'")
-        self.first_weekday = None if first is None else self.WEEKDAY_NAMES.index(str(first).strip().lower())
         self.fleet_grid = str(kwargs.get('fleet_grid') or kwargs.get('demand_grid') or 'EV')
         self.fleet_suffix = str(kwargs.get('fleet_suffix') or 'fleet')
 
         self.week_file = os.path.join(self.input_folder, self.WEEK_FILE)
-        self.start_date = pd.Timestamp(f"{self.start_year}-01-01")
-        self.end_date = pd.Timestamp(f"{self.end_year}-12-31 23:00")
+        self._day_types = {}
 
     # ------------------------------------------------------------------
     # The hours
@@ -95,28 +85,38 @@ class FleetWeekProcessor(BaseProcessor):
 
     @property
     def output_index(self) -> pd.DatetimeIndex:
-        return pd.date_range(self.start_date, self.end_date, freq='60min')
+        return model_calendar.run_hours(self.start_year, self.end_year)
 
-    def weekend_hours(self) -> np.ndarray:
-        """True for the hours of a Saturday or a Sunday, over the output index.
+    def day_types(self, zone) -> np.ndarray:
+        """Each hour's day type in the zone, over the output index, as its place in
+        ``model_calendar.DAY_TYPES``."""
+        key = str(zone).strip().upper()
+        if key not in self._day_types:
+            self._day_types[key] = model_calendar.day_type_codes(self.output_index, key)
+        return self._day_types[key]
 
-        With ``first_weekday``, 1 January of every climate year is that weekday and the
-        days count on from it; without, a day is what its date is in the calendar.
-        """
-        index = self.output_index
-        if self.first_weekday is None:
-            weekday = index.dayofweek.to_numpy()
-        else:
-            weekday = (self.first_weekday + index.dayofyear.to_numpy() - 1) % 7
-        return weekday >= self.FIRST_WEEKEND_DAY
+    def weekend_hours(self, zone) -> np.ndarray:
+        """True for the hours of a Saturday, a Sunday or a holiday in the zone."""
+        return self.day_types(zone) != model_calendar.WEEKDAY
 
-    def week_series(self, week: pd.DataFrame, name: str) -> np.ndarray:
+    def week_series(self, week: pd.DataFrame, name: str, zone) -> np.ndarray:
         """A column pair of the week, ``<name>_weekday`` and ``<name>_weekend``, hour by
-        hour over the output index."""
+        hour over the output index, on the zone's weekends."""
         hour = self.output_index.hour.to_numpy()
         weekday = week[f"{name}_weekday"].to_numpy(float)
         weekend = week[f"{name}_weekend"].to_numpy(float)
-        return np.where(self.weekend_hours(), weekend[hour], weekday[hour])
+        return np.where(self.weekend_hours(zone), weekend[hour], weekday[hour])
+
+    def tell_unknown_countries(self, zones) -> None:
+        """Say which zones have no holidays here, so that a holiday there is the
+        weekday it falls on."""
+        unknown = sorted({str(z).strip().upper() for z in zones if not model_calendar.knows_country(z)})
+        if unknown:
+            self.logger.log_status(
+                f"No public holidays are known for the country of {len(unknown)} zone(s), "
+                f"{summarise(unknown)}: a holiday there is the weekday it falls on.",
+                level="warn",
+            )
 
     # ------------------------------------------------------------------
     # The week's table

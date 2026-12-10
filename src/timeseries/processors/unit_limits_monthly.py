@@ -3,56 +3,72 @@ import os
 import numpy as np
 import pandas as pd
 
+from src.timeseries import model_calendar
 from src.timeseries.processors.base_processor import BaseProcessor
 from src.utils import summarise
 
 
 class unit_limits_monthly(BaseProcessor):
     """
-    Unit availability, or a unit's minimum generation, by month from a table of shares.
+    Unit availability, or a unit's minimum generation, by month from two tables of shares.
 
-    The table states, per zone, unit type and month, the share of a unit's capacity
-    that is available, and the share of the *available* capacity that must run. One
-    spec turns it into a ``ts_unit`` availability, another into a ``ts_gnu_io``
-    minimum generation; which one is the spec's ``limit``:
+    A row states, for a unit type and a limit, twelve monthly shares, ``m01`` to ``m12``:
 
-    - ``availability``: the share as it is, for every unit of that type in that
-      zone. Each unit written is contributed to unitdata with
-      ``useTimeseriesAvailability = 1``, since Backbone ignores an availability
-      series without it. A value written in a workbook wins over the contribution.
+    - ``availability``: the share of a unit's capacity that is available;
+    - ``must_run``: the share of the *available* capacity that must run.
+
+    ``unit_limits_defaults.csv`` holds a unit type's limits in every zone:
+    ``unittype, limit, m01..m12``. ``unit_limits_exceptions.csv`` holds a zone's own:
+    ``zone, unittype, year, limit, m01..m12``, a row without a year holding in every
+    scenario year. Both can carry a free-text ``source``, and either may be absent.
+    For a unit, a limit is read from the first that has it: its zone's exception of
+    the build's year, its zone's exception without a year, its type's default.
+
+    A unit type ending in one of the spec's ``type_suffixes`` and named in neither file
+    reads the limits of the type without the ending: with ``['Bio']``, ``coalOld1Bio``
+    reads ``coalOld1``'s.
+
+    One spec turns the limits into a ``ts_unit`` availability, another into a
+    ``ts_gnu_io`` minimum generation; which one is the spec's ``limit``:
+
+    - ``availability``: the share as it is. Each unit written is contributed to
+      unitdata with ``useTimeseriesAvailability = 1``, since Backbone ignores an
+      availability series without it. A value written in a workbook wins over the
+      contribution.
     - ``minGen``: must-run x availability x the first output's capacity, in MW, on the
       unit's first output. Backbone does not scale a minimum by availability, so
       the minimum is written from it: it never exceeds what the unit can make, and
       a unit in maintenance loses its must-run with it. It is rounded down to the
       spec's ``rounding_precision``: rounded to nearest, a must-run of 1 can stand a
       hair above the maximum, and Backbone pays a dummy for that in every hour. A
-      zone and type whose must-run is zero in every month gets no series.
+      unit whose must-run is zero in every month gets no series.
 
     A month's value holds from its first hour to its last: a change of season is a
     step, as maintenance and a monthly must-run are. The same twelve months are
     written for every climate year, since the limits are a plan, not weather.
 
-    A unit the table has no row for keeps its constant availability and no minimum,
-    and is not reported: which units have a profile is a property of the table, the
+    A unit neither file has a limit for keeps its constant availability and no minimum,
+    and is not reported: which units have a profile is a property of the tables, the
     same every run. docs/unit-limits-timeseries.html is the documentation.
 
     Parameters
     ----------
     input_folder : str
-        Folder holding ``unit_limits.csv``, pre-joined by ProcessorRunner.
+        Folder holding the two files, pre-joined by ProcessorRunner.
     country_codes : list of str
         Countries (zones) the run includes.
     start_year, end_year : int
         First and last climate year.
     scenario_year : int
-        The build's year: a table row with a ``year`` holds for that year only, a row
-        without one for every year.
+        The build's year, for the exceptions with a ``year``.
     df_unitdata : pd.DataFrame
         Merged unitdata: the units, their types and countries, their first output's
         grid and node and its capacity. The source stage names that capacity
         ``capacity``; ``capacity_output1`` is read where a frame keeps the suffix.
     limit : {'availability', 'minGen'}
         Which series to write.
+    type_suffixes : list of str, optional
+        Unit type endings that read the limits of the type without them.
     rounding_precision : int, optional
         The spec's decimals, which the runner rounds the output to. A minimum is
         rounded down to them first. Without it, a minimum is not rounded here.
@@ -71,16 +87,19 @@ class unit_limits_monthly(BaseProcessor):
     #: Availability is a share and a minimum is MW; neither is below zero.
     value_sign = "non_negative"
 
-    #: The units are read from unitdata, never kept as a copy in the table.
+    #: The units are read from unitdata, never kept as a copy in the tables.
     requires_source_data = {'unitdata': ('unit', 'country', 'unittype', 'grid_output1',
                                          'node_output1', 'capacity', 'capacity_output1')}
 
-    LIMITS_FILE = 'unit_limits.csv'
-    reads_input_files = (LIMITS_FILE,)
+    DEFAULTS_FILE = 'unit_limits_defaults.csv'
+    EXCEPTIONS_FILE = 'unit_limits_exceptions.csv'
+    reads_input_files = (DEFAULTS_FILE, EXCEPTIONS_FILE)
 
-    #: The table's columns. `year` is optional; `source` is free text, for the reader.
-    COLUMNS = ('zone', 'unittype', 'month', 'availability', 'must_run')
-    MONTHS = 12
+    MONTH_COLUMNS = tuple(f"m{month:02d}" for month in range(1, 13))
+    #: The columns each file needs. ``year`` and ``source`` are optional.
+    KEYS = {DEFAULTS_FILE: ('unittype', 'limit'), EXCEPTIONS_FILE: ('zone', 'unittype', 'limit')}
+    #: The limits a row can state, and the series a spec can write.
+    ROW_LIMITS = ('availability', 'must_run')
     LIMITS = ('availability', 'minGen')
 
     def __init__(self, **kwargs):
@@ -96,10 +115,10 @@ class unit_limits_monthly(BaseProcessor):
         if self.limit not in self.LIMITS:
             raise ValueError(f"limit must be one of {', '.join(self.LIMITS)}, not '{self.limit}'")
         self.rounding_precision = kwargs.get('rounding_precision')
-
-        self.limits_file = os.path.join(self.input_folder, self.LIMITS_FILE)
-        self.start_date = pd.Timestamp(f"{self.start_year}-01-01")
-        self.end_date = pd.Timestamp(f"{self.end_year}-12-31 23:00")
+        suffixes = kwargs.get('type_suffixes') or []
+        if isinstance(suffixes, str):
+            suffixes = [suffixes]
+        self.type_suffixes = [str(s).strip().lower() for s in suffixes if str(s).strip()]
 
     def _units(self) -> pd.DataFrame:
         """The units of the configured countries: unit, zone, unittype, grid, node, MW.
@@ -126,40 +145,96 @@ class unit_limits_monthly(BaseProcessor):
         countries = {str(code).strip().upper() for code in self.country_codes}
         return out[out['zone'].str.upper().isin(countries)].reset_index(drop=True)
 
-    def _table(self) -> pd.DataFrame | None:
-        """The table's rows for this build's year and countries, or None when it cannot be read."""
-        if not os.path.isfile(self.limits_file):
-            self.logger.log_status(
-                f"The unit limit table '{self.limits_file}' is not there. No {self.limit} series "
-                f"are built, so every unit keeps its constant availability and no minimum.",
-                level="warn",
-            )
+    # ------------------------------------------------------------------
+    # The two tables
+    # ------------------------------------------------------------------
+
+    def _read(self, name: str) -> pd.DataFrame | None:
+        """A file's rows with its keys tidied, or None: absent, or unreadable having said why.
+        Either file may be absent; `read_limits` says so when both are."""
+        path = os.path.join(self.input_folder, name)
+        if not os.path.isfile(path):
             return None
-        table = self.read_input_csv(self.limits_file)
-        absent = [column for column in self.COLUMNS if column not in table.columns]
+        table = self.read_input_csv(path)
+        absent = [column for column in (*self.KEYS[name], *self.MONTH_COLUMNS)
+                  if column not in table.columns]
         if absent:
             self.logger.log_status(
-                f"'{self.limits_file}' has no {', '.join(absent)} column. No {self.limit} series "
-                f"can be built.",
+                f"'{path}' has no {', '.join(absent[:3])} column. The {self.limit} series are "
+                f"built without it.",
                 level="error",
             )
             return None
         table = table.copy()
-        table['zone'] = table['zone'].astype(str).str.strip()
-        table['unittype'] = table['unittype'].astype(str).str.strip()
-        table['month'] = pd.to_numeric(table['month'], errors='coerce')
-        for column in ('availability', 'must_run'):
-            table[column] = pd.to_numeric(table[column], errors='coerce')
-        # A row for this year is preferred to a row for every year.
-        if 'year' in table.columns:
-            year = pd.to_numeric(table['year'], errors='coerce')
-            table = table[year.isna() | (year == int(self.scenario_year))].copy()
-            table['_own_year'] = year.loc[table.index].notna()
-            table = table.sort_values('_own_year', ascending=False)
-            table = table.drop_duplicates(['zone', 'unittype', 'month']).drop(columns='_own_year')
-        countries = {str(code).strip().upper() for code in self.country_codes}
-        return table[table['zone'].str.upper().isin(countries)
-                     & table['month'].between(1, self.MONTHS)]
+        for column in self.KEYS[name]:
+            table[column] = table[column].astype('string').str.strip().str.lower()
+        table['year'] = (pd.to_numeric(table['year'], errors='coerce') if 'year' in table.columns
+                         else np.nan)
+        return table
+
+    def read_limits(self) -> tuple[dict, set] | None:
+        """(limits, named types), for `limits_of`. Limits: key -> twelve values, the key
+        (unittype, limit) for a default and (zone, unittype, limit, own_year) for an
+        exception; a key held twice maps to None. None when neither file can be read."""
+        limits, named, any_file, unknown = {}, set(), False, set()
+        countries = {str(code).strip().lower() for code in self.country_codes}
+        for name in (self.DEFAULTS_FILE, self.EXCEPTIONS_FILE):
+            table = self._read(name)
+            if table is None:
+                any_file = any_file or os.path.isfile(os.path.join(self.input_folder, name))
+                continue
+            any_file = True
+            named |= set(table['unittype'].dropna())
+            unknown |= set(table.loc[~table['limit'].isin(self.ROW_LIMITS), 'limit'].fillna('(empty)'))
+            if name == self.EXCEPTIONS_FILE:
+                table = table[table['zone'].isin(countries)
+                              & (table['year'].isna() | (table['year'] == int(self.scenario_year)))]
+            values = table[list(self.MONTH_COLUMNS)].apply(pd.to_numeric, errors='coerce').to_numpy(float)
+            for row, months in zip(table.to_dict('records'), values):
+                if row['limit'] not in self.ROW_LIMITS:
+                    continue
+                if name == self.DEFAULTS_FILE:
+                    key = (row['unittype'], row['limit'])
+                else:
+                    key = (row['zone'], row['unittype'], row['limit'], pd.notna(row['year']))
+                limits[key] = None if key in limits else months
+        if not any_file:
+            self.logger.log_status(
+                f"Neither unit limit table, {self.DEFAULTS_FILE} or {self.EXCEPTIONS_FILE}, is in "
+                f"'{self.input_folder}'. The {self.limit} series are not built.",
+                level="warn",
+            )
+            return None
+        if unknown:
+            self.logger.log_status(
+                f"Rows of the unit limit tables with a limit other than "
+                f"{' or '.join(self.ROW_LIMITS)} are not read -- {summarise(sorted(unknown))}.",
+                level="warn",
+            )
+        return limits, named
+
+    def limits_of(self, limits: dict, named: set, zone, unittype, limit: str):
+        """A unit's twelve values of a limit, 'availability' or 'must_run', from
+        `read_limits`: (values, None), (None, None) when nothing holds one, or
+        (None, reason)."""
+        zone, unittype = str(zone).strip().lower(), self._type_read(str(unittype).strip().lower(), named)
+        for key in ((zone, unittype, limit, True), (zone, unittype, limit, False), (unittype, limit)):
+            if key in limits:
+                if limits[key] is None:
+                    return None, f"the tables hold its {limit} twice"
+                return limits[key], None
+        return None, None
+
+    def _type_read(self, unittype: str, named: set) -> str:
+        """The unit type whose limits a unit reads."""
+        if unittype in named:
+            return unittype
+        for suffix in self.type_suffixes:
+            if unittype.endswith(suffix) and len(unittype) > len(suffix):
+                return unittype[:-len(suffix)]
+        return unittype
+
+    # ------------------------------------------------------------------
 
     def process(self) -> pd.DataFrame:
         if self.limit == 'availability':
@@ -168,49 +243,51 @@ class unit_limits_monthly(BaseProcessor):
             columns = ['grid', 'node', 'unit', 'input_output', 'param_gnu', 'time', 'value']
         empty = pd.DataFrame(columns=columns)
 
-        table = self._table()
-        if table is None:
+        found = self.read_limits()
+        if found is None:
             return empty
+        limits, named = found
         units = self._units()
-        index = pd.date_range(self.start_date, self.end_date, freq='60min')
+        index = model_calendar.run_hours(self.start_year, self.end_year)
         month_of_hour = index.month.to_numpy() - 1
 
-        series, unbuilt = {}, []
-        for (zone, unittype), rows in table.groupby(['zone', 'unittype'], sort=True):
-            mine = units[(units['zone'].str.upper() == zone.upper())
-                         & (units['unittype'].str.lower() == unittype.lower())]
-            if mine.empty:
-                continue    # a unit type the zone does not have: nothing to say
-            rows = rows.drop_duplicates('month').set_index('month').reindex(range(1, self.MONTHS + 1))
-            availability = rows['availability'].to_numpy(float)
-            must_run = rows['must_run'].to_numpy(float)
-            if np.isnan(availability).any():
-                unbuilt.append((f"{zone} {unittype}", f"the table does not hold its availability "
-                                                      f"for all {self.MONTHS} months"))
+        series, unbuilt = {}, {}
+        for rec in units.itertuples(index=False):
+            pair = f"{rec.zone} {rec.unittype}"
+            availability, why = self.limits_of(limits, named, rec.zone, rec.unittype, 'availability')
+            if why:
+                unbuilt.setdefault(why, set()).add(pair)
                 continue
-            if ((availability < 0) | (availability > 1)).any():
-                unbuilt.append((f"{zone} {unittype}", "an availability outside 0 to 1"))
+            if availability is not None and (np.isnan(availability).any()
+                                             or ((availability < 0) | (availability > 1)).any()):
+                unbuilt.setdefault("an availability missing in a month or outside 0 to 1", set()).add(pair)
                 continue
             if self.limit == 'availability':
-                for unit in mine['unit']:
-                    series[str(unit)] = availability[month_of_hour]
+                if availability is not None:
+                    series[str(rec.unit)] = availability[month_of_hour]
                 continue
-            if np.isnan(must_run).all() or not np.nansum(must_run) > 0:
+            must_run, why = self.limits_of(limits, named, rec.zone, rec.unittype, 'must_run')
+            if why:
+                unbuilt.setdefault(why, set()).add(pair)
+                continue
+            if must_run is None or not np.nansum(must_run) > 0:
                 continue    # no must-run: no minimum, and nothing to say
             if np.isnan(must_run).any() or ((must_run < 0) | (must_run > 1)).any():
-                unbuilt.append((f"{zone} {unittype}", "a must-run missing in a month or outside 0 to 1"))
+                unbuilt.setdefault("a must-run missing in a month or outside 0 to 1", set()).add(pair)
                 continue
-            for rec in mine.itertuples(index=False):
-                if not (pd.notna(rec.capacity) and float(rec.capacity) > 0) or pd.isna(rec.node) or pd.isna(rec.grid):
-                    unbuilt.append((str(rec.unit), "no capacity, grid or node in unitdata to scale "
-                                                   "the must-run"))
-                    continue
-                monthly = must_run * availability * float(rec.capacity)
-                if self.rounding_precision is not None:
-                    # Down, so the runner's rounding to nearest has nothing left to lift.
-                    step = 10.0 ** int(self.rounding_precision)
-                    monthly = np.floor(monthly * step) / step
-                series[(str(rec.grid), str(rec.node), str(rec.unit))] = monthly[month_of_hour]
+            if availability is None:
+                unbuilt.setdefault("a must-run but no availability", set()).add(pair)
+                continue
+            if not (pd.notna(rec.capacity) and float(rec.capacity) > 0) or pd.isna(rec.node) or pd.isna(rec.grid):
+                unbuilt.setdefault("no capacity, grid or node in unitdata to scale the must-run",
+                                   set()).add(str(rec.unit))
+                continue
+            monthly = must_run * availability * float(rec.capacity)
+            if self.rounding_precision is not None:
+                # Down, so the runner's rounding to nearest has nothing left to lift.
+                step = 10.0 ** int(self.rounding_precision)
+                monthly = np.floor(monthly * step) / step
+            series[(str(rec.grid), str(rec.node), str(rec.unit))] = monthly[month_of_hour]
 
         if self.limit == 'availability':
             self.frames['unitdata'] = pd.DataFrame(
@@ -221,19 +298,18 @@ class unit_limits_monthly(BaseProcessor):
         if series:
             self.logger.log_status(f"Unit {what} by month: {len(series)} unit(s).", level="info")
         if unbuilt:
-            by_reason = {}
-            for name, reason in unbuilt:
-                by_reason.setdefault(reason, []).append(name)
-            detail = '; '.join(f"{summarise(names)}: {reason}" for reason, names in sorted(by_reason.items()))
+            count = sum(len(names) for names in unbuilt.values())
+            detail = '; '.join(f"{summarise(sorted(names))}: {reason}"
+                               for reason, names in sorted(unbuilt.items()))
             self.logger.log_status(
-                f"No {what} series for {len(unbuilt)} zone and unit type pair(s) or unit(s) the "
-                f"table names -- {detail}. These keep their constant availability and no minimum.",
+                f"No {what} series for {count} zone and unit type pair(s) or unit(s) -- "
+                f"{detail}. These keep their constant availability and no minimum.",
                 level="warn",
             )
         if not series:
             if not unbuilt:
                 self.logger.log_status(
-                    f"The unit limit table gives no {what} for a unit of the configured countries. "
+                    f"The unit limit tables give no {what} for a unit of the configured countries. "
                     f"Nothing to build.", level="info")
                 self.nothing_to_build = True
             return empty

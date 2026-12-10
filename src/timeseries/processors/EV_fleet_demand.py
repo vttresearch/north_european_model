@@ -1,9 +1,9 @@
-import calendar
 import os
 
 import numpy as np
 import pandas as pd
 
+from src.timeseries import model_calendar
 from src.timeseries.processors.base_EV_fleets import FleetWeekProcessor
 from src.utils import summarise
 
@@ -16,14 +16,15 @@ class EV_fleet_demand(FleetWeekProcessor):
     table:
 
     - ``<zone>_EV_fixed``: the cars that charge on a fixed profile. The row's
-      ``twh/year`` is spread over the year in the zone's own shape, from
-      ``fixed_charging.csv``. The node holds nothing, so this is what its charger
-      takes from the grid in the same hour.
+      ``twh/year`` is spread over the year by the zone's day profiles, from
+      ``fixed_charging_profiles.csv``, laid over the calendar of each climate year. The
+      node holds nothing, so this is what its charger takes from the grid in the same
+      hour.
     - ``<zone>_EV_fleet``, when the zone has one: a flexible fleet. The row's
       ``twh/year`` is spread over the week the cars drive in, from
-      ``week_profiles.csv``, the same week all year. The node is a battery: the energy
-      leaves it as the cars drive, and the fleet's charger fills it when the run
-      chooses.
+      ``week_profiles.csv``, the same week all year, on the zone's weekends and
+      holidays. The node is a battery: the energy leaves it as the cars drive, and the
+      fleet's charger fills it when the run chooses.
 
     A row of the grid on another node gets no series, and the build is told.
 
@@ -31,10 +32,10 @@ class EV_fleet_demand(FleetWeekProcessor):
     run, as for electricity demand. A fleet's energy is stated as bought from the
     grid, so the charging loss is in it and the fleet's charger loses nothing.
 
-    ``fixed_charging.csv`` has a row per hour, 1 to 8760, and a column per zone, in any
-    unit: only the shape is read. With a ``year`` column it holds a block of hours per
-    scenario year, and the build's year is read. It has no leap day: a leap year takes
-    the last day twice. docs/ev-fleets.html is the documentation.
+    ``fixed_charging_profiles.csv`` is a day profile table
+    (``model_calendar.read_day_profiles``) in any unit: only the shape is read. A zone's
+    rows of the build's scenario year win over its rows without a year.
+    docs/ev-fleets.html is the documentation.
 
     Parameters, beside the family's
     ----------
@@ -43,7 +44,8 @@ class EV_fleet_demand(FleetWeekProcessor):
     demand_grid : str
         The grid of the vehicles' nodes, written into the output.
     scenario_year : int, optional
-        The block of ``fixed_charging.csv`` to read, when the file has a ``year`` column.
+        The rows of ``fixed_charging_profiles.csv`` to read, when the file has a
+        ``year`` column.
     fixed_suffix : str, optional
         The node suffix of the cars on a fixed profile. Default 'fixed'.
 
@@ -63,12 +65,11 @@ class EV_fleet_demand(FleetWeekProcessor):
     #: demand_grid by ProcessorRunner. These are the columns read from it.
     requires_source_data = {'demanddata': ('country', 'node', 'twh/year')}
 
-    FIXED_FILE = 'fixed_charging.csv'
+    FIXED_FILE = 'fixed_charging_profiles.csv'
     reads_input_files = (FleetWeekProcessor.WEEK_FILE, FIXED_FILE)
 
     REQUIRED = ('df_annual_demands', 'demand_grid')
 
-    STANDARD_YEAR_HOURS = 8760
     TWH_TO_MWH = 1e6
 
     def __init__(self, **kwargs):
@@ -123,54 +124,20 @@ class EV_fleet_demand(FleetWeekProcessor):
     # The two shapes
     # ------------------------------------------------------------------
 
-    def _over_climate_years(self, standard_year: np.ndarray) -> np.ndarray:
-        """A year of 8760 hours once for every climate year; a leap year takes the last
-        day a second time, the convention the demand profiles follow."""
-        return np.concatenate([
-            np.concatenate([standard_year, standard_year[-24:]]) if calendar.isleap(year)
-            else standard_year for year in self.climate_years])
-
     def _mean_year(self, shape: np.ndarray) -> np.ndarray:
         """A shape scaled so that the mean calendar year of the run sums to one."""
         return shape * (len(self.climate_years) / shape.sum())
 
     def _read_fixed(self):
-        """The fixed charging file's hours of this build, ordered, or None having said why."""
-        nothing = "No charging on a fixed profile can be built."
+        """The fixed charging profiles, or None having said why."""
         if not os.path.isfile(self.fixed_file):
             self.logger.log_status(
-                f"The fixed charging file '{self.fixed_file}' is not there. {nothing}",
+                f"The fixed charging file '{self.fixed_file}' is not there. No charging "
+                f"on a fixed profile can be built.",
                 level="warn",
             )
             return None
-        table = self.read_input_csv(self.fixed_file)
-        if 'hour' not in table.columns:
-            self.logger.log_status(f"'{self.fixed_file}' has no hour column. {nothing}", level="error")
-            return None
-        if 'year' in table.columns:
-            years = pd.to_numeric(table['year'], errors='coerce')
-            wanted = pd.to_numeric(self.scenario_year, errors='coerce')
-            own = table[years == wanted]
-            table = own if not own.empty else table[years.isna()]
-            if table.empty:
-                self.logger.log_status(
-                    f"'{self.fixed_file}' holds no rows for the scenario year "
-                    f"{self.scenario_year}, and none without a year. {nothing}",
-                    level="warn",
-                )
-                return None
-            table = table.drop(columns='year')
-        table = table.sort_values('hour').reset_index(drop=True)
-        hours = pd.to_numeric(table['hour'], errors='coerce').to_numpy()
-        expected = np.arange(1, self.STANDARD_YEAR_HOURS + 1)
-        if len(hours) != len(expected) or not (hours == expected).all():
-            self.logger.log_status(
-                f"'{self.fixed_file}' does not hold the hours 1 to {self.STANDARD_YEAR_HOURS} "
-                f"once each ({len(hours)} row(s)). {nothing}",
-                level="error",
-            )
-            return None
-        return table
+        return self.read_input_csv(self.fixed_file)
 
     def _build(self, rows, shape_of, columns: dict, unbuilt: list) -> int:
         """Write each row's yearly energy in its shape into `columns`; the number built."""
@@ -208,37 +175,40 @@ class EV_fleet_demand(FleetWeekProcessor):
                                  f"{self.fixed_suffix} nor _{self.fleet_suffix}")
                    for row in other_rows]
 
+        self.tell_unknown_countries(row['country'] for row in fixed_rows + fleet_rows)
+
         if fleet_rows:
             week = self.read_week("No fleet's driving can be built.")
             if week is not None:
-                pattern = self.week_series(week, 'driving')
-                if pattern.sum() > 0:
-                    driving = self._mean_year(pattern)
-                    n_fleet = self._build(fleet_rows, lambda row: driving, columns, unbuilt)
-                else:
-                    unbuilt.extend((row['node'], "the week table holds no driving") for row in fleet_rows)
+                def driving(row):
+                    pattern = self.week_series(week, 'driving', row['country'])
+                    if pattern.sum() <= 0:
+                        unbuilt.append((row['node'], "the week table holds no driving"))
+                        return None
+                    return self._mean_year(pattern)
+
+                n_fleet = self._build(fleet_rows, driving, columns, unbuilt)
 
         if fixed_rows:
             table = self._read_fixed()
             if table is not None:
-                zone_column = {str(c).strip().upper(): c for c in table.columns if c != 'hour'}
-
                 def fixed_shape(row):
-                    column = zone_column.get(row['country'].upper())
-                    if column is None:
-                        unbuilt.append((row['node'], "the fixed charging file has no column for its zone"))
+                    profiles, reason = model_calendar.read_day_profiles(
+                        table, row['country'], self.scenario_year)
+                    if profiles is None:
+                        unbuilt.append((row['node'], f"in the fixed charging file, {reason}"))
                         return None
-                    year = pd.to_numeric(table[column], errors='coerce').to_numpy(float)
-                    if not np.isfinite(year).all() or (year < 0).any() or year.sum() <= 0:
-                        unbuilt.append((row['node'], "its zone's column is empty, negative or holds no charging"))
+                    shape = model_calendar.lay_day_profiles(profiles, self.output_index, row['country'])
+                    if shape.sum() <= 0:
+                        unbuilt.append((row['node'], "its zone's profiles hold no charging"))
                         return None
-                    return self._mean_year(self._over_climate_years(year))
+                    return self._mean_year(shape)
 
                 n_fixed = self._build(fixed_rows, fixed_shape, columns, unbuilt)
 
         if columns:
             self.logger.log_status(
-                f"Vehicle demand built: {n_fixed} node(s) on a fixed profile, {n_fleet} "
+                f"Vehicle demand built: {n_fixed} node(s) on fixed day profiles, {n_fleet} "
                 f"fleet(s) on the week's driving.",
                 level="info",
             )

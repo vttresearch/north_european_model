@@ -205,6 +205,17 @@
 </section>
 </section>
 
+<section id="the-calendar-of-a-run" data-cited="src/timeseries/model_calendar.py, docs/ev-fleets.html, docs/tyndp2026-weather-timeseries.html"><h2>The calendar of a run</h2>
+<p>Every series is written on the dates of its own climate year, so a series that follows the calendar follows that year: <strong>a 2030 scenario on the weather of 1996 has the days of 1996</strong>. 1 January 1996 is a Monday and 1 January 2015 a Thursday, and Easter moves, so a holiday that makes a week easier or harder for the system is part of the climate year.</p>
+<ul>
+<li><strong>A day has one of four types</strong>: weekday, Saturday, Sunday or holiday. A holiday is a public holiday of the zone's country in that year, on whatever weekday it falls; any other day is what its date is. A zone's country is its first two letters, <code>UK</code> being <code>GB</code>.</li>
+<li><strong>The holidays are the <code>holidays</code> package's</strong>, the national ones only: a holiday of a region, as in Germany's states or Switzerland's cantons, is a weekday. Christmas Eve and a bridge day are weekdays where the package does not count them as public holidays: Finland's Christmas Eve is a holiday, Sweden's a weekday. A year before the package's first one for a country, as 1985 is for Germany and Spain, gets the earliest rules the package has. A country the package does not know has no holidays, and a processor that lays day types there says so.</li>
+<li><strong>A window that opens later in the year</strong> (<a href="#set-bb-timeseries-start"><code>bb_timeseries_start</code></a>) holds the days of its own dates, since a window is cut from series already written on real dates.</li>
+</ul>
+<p>The vehicle fleets follow it (<a href="ev-fleets.html#files">their files</a>), and unit limits by month take each hour's month from it. The series read from TYNDP 2026's own files keep TYNDP's year, which starts on a Monday under every label (<a href="tyndp2026-weather-timeseries.html#dates-under-a-label">dates under a label</a>).</p>
+<p>A value per day type, month and hour of day for each zone is a <strong>day profile table</strong>: <code>zone</code>, <code>day_type</code>, <code>h01</code> to <code>h24</code>, and optionally <code>year</code> and <code>month</code>. A zone's rows of the build's scenario year win over its rows without a year, and a row with a month over the row without one; every day type of every month has to be there once. Any processor can read one through <code>read_day_profiles</code>.</p>
+</section>
+
 <section id="a-model-zone-made-of-several-source-zones" data-cited="docs/hydro-pecd42.html, docs/vre-timeseries.html, docs/elec-demand-timeseries.html, src_files/config_NT2026-ERA5-1980-2025.ini, CHANGELOG.md"><h2>A model zone made of several source zones</h2>
 <p>A source file may know a country in finer zones than the model does. Southern Italy is five zones in the weather and demand files and one zone, <code>ITS0</code>, in the model.</p>
 <div class="settings">
@@ -529,7 +540,7 @@
 <section id="code-that-several-processors-share" data-cited="CHANGELOG.md, docs/tyndp2026-weather-timeseries.html"><h2>Code that several processors share</h2>
 <p>Who shares the code decides where it goes.</p>
 <div class="pair">
-<div><strong>A function any processor may want</strong><code>src/timeseries/timeseries_helpers.py</code>: which nodes need a flow, which hydro nodes the model has, how zones are folded, how a gap of one step is filled.</div>
+<div><strong>A function any processor may want</strong><code>src/timeseries/timeseries_helpers.py</code>: which nodes need a flow, which hydro nodes the model has, how zones are folded, how a gap of one step is filled. <code>src/timeseries/model_calendar.py</code>: a run's hours, and each hour's day type and month (<a href="#the-calendar-of-a-run">the calendar of a run</a>).</div>
 <div><strong>A base class for a family of processors</strong><code>src/timeseries/processors/base_&lt;family&gt;.py</code>. The family subclasses it in place of <code>BaseProcessor</code> and keeps only what differs.</div>
 </div>
 <p><code>base_TYNDP2026.py</code> is the example: the three TYNDP 2026 processors read files of one shape, so the base reads the file, proves its 8,760 hours and repeats them for every climate year, and each processor keeps only its own rule. <code>base_EV_fleets.py</code> holds the fleet's week that both EV fleet processors read.</p>
@@ -547,6 +558,7 @@
 <div><dt><a class="ref" href="../src/timeseries/timeseries_pipeline.py"><code>src/timeseries/timeseries_pipeline.py</code></a></dt><dd><code>TimeseriesPipeline</code>: what runs or is spared (<code>_input_difference</code>); the constant demand (<code>_influx_for_grids_without_a_processor</code>)</dd></div>
 <div><dt><a class="ref" href="../src/timeseries/timeseries_processor.py"><code>src/timeseries/timeseries_processor.py</code></a></dt><dd><code>ProcessorRunner</code>, with the processor contract in its module docstring: every refusal of an output and its wording (<code>run</code>); the warnings on declarations, undeclared files, unknown names and branches (<code>_warn_on_declaration_breaches</code>, <code>_warn_on_undeclared_reads</code>, <code>_report_unknown_dimension_values</code>, <code>_report_per_hour_quantiles</code>)</dd></div>
 <div><dt><a class="ref" href="../src/timeseries/timeseries_helpers.py"><code>src/timeseries/timeseries_helpers.py</code></a></dt><dd><code>find_time_axis_defects</code>; <code>split_timeseries_to_climate_windows</code>; the branches, their exact rule and how a gap counts (<code>calculate_climatological_forecasts</code>, <code>_energy_target</code>); zone folding (<code>read_zone_folding</code>, <code>fold_zone_series</code>, <code>fold_zone_rows</code>); <code>update_import_timeseries_inc</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/model_calendar.py"><code>src/timeseries/model_calendar.py</code></a></dt><dd>a run's hours (<code>run_hours</code>); the day types and holidays (<code>day_type_codes</code>, <code>DAY_TYPES</code>, <code>COUNTRY_OF_PREFIX</code>, <code>EARLIEST_RULES_FROM</code>); the day profile table (<code>read_day_profiles</code>, <code>lay_day_profiles</code>)</dd></div>
 <div><dt><a class="ref" href="../src/timeseries/processors/base_processor.py"><code>src/timeseries/processors/base_processor.py</code></a></dt><dd><code>BaseProcessor</code>: every declaration, in its docstring; <code>read_input_csv</code>, <code>read_input_excel</code></dd></div>
 <div><dt><code>src/timeseries/processors/*.py</code></dt><dd>one file a source, with its own messages; <code>base_*.py</code> a family's shared base</dd></div>
 <div><dt><a class="ref" href="../src/GDX_exchange.py"><code>src/GDX_exchange.py</code></a></dt><dd>the GDX gate, its NaN-to-zero conversion and the rows it drops (<code>prepare_values_for_gdx</code>); the file names (<code>write_climate_window_GDX_files</code>)</dd></div>

@@ -114,7 +114,9 @@ not build and why, and has a documentation page of its own.
   share-weighted mean of the folders' capacity factors, e.g. old and new turbines.
   [docs/vre-timeseries.html](docs/vre-timeseries.html#a-mix-of-turbines)
 - `unit_limits_monthly` processor: unit availability and minimum generation by month,
-  from a table of shares. [docs/unit-limits-timeseries.html](docs/unit-limits-timeseries.html)
+  from a unit type's defaults (`unit_limits_defaults.csv`) and a zone's exceptions
+  (`unit_limits_exceptions.csv`), which replace `unit_limits.csv`; spec key `type_suffixes`.
+  [docs/unit-limits-timeseries.html](docs/unit-limits-timeseries.html)
 - `VRE_TYNDP2026` and `elec_demand_TYNDP2026` processors: wind, solar and demand of
   TYNDP 2026's own weather scenarios.
   [docs/tyndp2026-weather-timeseries.html](docs/tyndp2026-weather-timeseries.html)
@@ -125,6 +127,12 @@ not build and why, and has a documentation page of its own.
   fixed share and one flexible fleet, or in the option `fixed` (build `ev-fixed`) every
   car on the fixed profile. It replaces the option `timeseries` and its processor
   `EV_charging_TYNDP2026`. [docs/ev-fleets.html](docs/ev-fleets.html#options)
+- EV fixed charging: a zone's day profiles by day type and month,
+  `fixed_charging_profiles.csv`, laid on each climate year's own calendar with its public
+  holidays; replaces `fixed_charging.csv`. Fleets keep their week on the same calendar;
+  spec key `first_weekday` removed. [docs/ev-fleets.html](docs/ev-fleets.html)
+- `model_calendar`: a run's hours, day types and public holidays (package `holidays`),
+  shared by processors. [docs/timeseries.html](docs/timeseries.html#the-calendar-of-a-run)
 - `hydro_inflow_PECD42`: `zone_factors`, one factor per zone of the files. Norway's
   five zones take their observed water of 2015-2025 in `NationalTrends2026`.
   [docs/hydro-pecd42.html](docs/hydro-pecd42.html#zone-factors)
@@ -146,9 +154,11 @@ not build and why, and has a documentation page of its own.
   `TYNDP-2026_National_Trends.xlsx`. Hydro storages start at their measured typical
   filling; the variant `hydro-start: half` starts them as TYNDP does. Other
   non-renewables store a year of their energy, pinned at the year's end; France's
-  reservoir floor looks a week ahead in its level limits. A zone's vehicles are a
-  fixed share and one flexible fleet (variant `ev`: `1fleet`, the default); the
-  build `ev-timeseries` has them as a charging profile.
+  reservoir floor looks a week ahead in its level limits. Its level limits and start
+  shares are in git, `TYNDP2026-hydro-levels/`, Finland's band from MAF 2019; Italy's
+  reservoirs have none. Its EV profiles and unit limit tables are in git too. A zone's vehicles are a fixed share and one flexible fleet
+  (variant `ev`: `1fleet`, the default); the build `ev-fixed` has every car on the
+  fixed profile.
   [docs/tyndp2026-scenario.html](docs/tyndp2026-scenario.html)
 
 ### Source workbooks

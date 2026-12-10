@@ -11,13 +11,17 @@
      is quoted in code. Other pages link #the-shipped-table, #the-table, #trap-year and
      #what-a-build-says (the warning whose last sentence is not always so). Ids kept from the old
      unit-limits-timeseries.md: every heading's, and #one-minute-summary on the strip.
-     Two figures, both drawn from the 2030 rows of NationalTrends2026's table,
-     src_files/timeseries/TYNDP2026-unit-limits/unit_limits.csv, with capacity_output1 from the
+     Two figures, both drawn from FI00's rows of NationalTrends2026's exceptions table as the
+     2030 build reads them, src_files/timeseries/TYNDP2026-unit-limits/unit_limits_exceptions.csv
+     (gasCCGTOld2's rows hold without a year), with capacity_output1 from the
      unitdata sheet of src_files/data_files/TYNDP-2026_National_Trends.xlsx (FI00 gasCCGTOld2
      640 MW, FI00 nuclear 4,572 MW); the minimums are the values that build wrote to
      ts_gnu_io_unit_minimum_1982.gdx. x: 640 px for 365 days from x=90. The first figure's
      y = 260 - 0.3125 x MW; the second's y = 180 - (MW - 3400) x 0.116667. Renumber the first
-     figure's circles and its key together. Redraw both if the table or the workbook changes.
+     figure's circles and its key together. Redraw both if the tables or the workbook change.
+     The counts of "Which row a unit reads" and "NationalTrends2026's tables" are of the 2030
+     build of config_NT2026-ERA5-1980-2025.ini, units by the unitUnittype sheet of its
+     inputData.xlsx.
      Shared looks and behaviour, and the list of pages: assets/docs.css and assets/docs.js. -->
 <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="assets/docs.css">
@@ -33,11 +37,11 @@
 <main id="main">
 <header class="page-head"><p class="crumb" id="crumb"><a href="index.html">Docs</a></p>
 <h1>Unit limits by month</h1>
-<p class="lede">Give a unit type a maximum and a minimum that change month by month: maintenance moved out of the peak season, a must-run that follows the heating season, or both. You write one table of shares, a row per zone, unit type and month. One processor writes the shares as Backbone's availability, and the minimum in MW as <strong>the must-run share of what is available</strong>, so a unit in maintenance loses its must-run with it and its minimum never stands above its maximum.</p>
+<p class="lede">Give a unit type a maximum and a minimum that change month by month: maintenance moved out of the peak season, a must-run that follows the heating season, or both. You write a unit type's twelve monthly shares once, and a zone's own only where they differ. One processor writes the shares as Backbone's availability, and the minimum in MW as <strong>the must-run share of what is available</strong>, so a unit in maintenance loses its must-run with it and its minimum never stands above its maximum.</p>
 <dl class="strip" id="one-minute-summary">
 <div><dt>Processor</dt><dd><code>unit_limits_monthly</code>, in two specs by <a href="#set-limit"><code>limit</code></a>:<br><code>'availability'</code> <span class="badge param">ts_unit</span> <code>'minGen'</code> <span class="badge param">ts_gnu_io</span></dd></div>
-<div><dt>Reads</dt><dd><code>unit_limits.csv</code>, a share per zone, unit type and month; the units, their capacity and their node from <code>unitdata</code></dd></div>
-<div><dt>Data in git</dt><dd>the processor and the specs <span class="badge ok">in git</span><br>NationalTrends2026's table <span class="badge warn">not in git yet</span> <a href="#the-shipped-table">where it comes from</a></dd></div>
+<div><dt>Reads</dt><dd><code>unit_limits_defaults.csv</code>, a unit type's shares by month, and <code>unit_limits_exceptions.csv</code>, a zone's own; the units, their capacity and their node from <code>unitdata</code></dd></div>
+<div><dt>Data in git</dt><dd>the processor and the specs <span class="badge ok">in git</span><br>NationalTrends2026's tables <span class="badge ok">in git</span> <a href="#the-shipped-table">where they come from</a></dd></div>
 <div><dt>Weather years</dt><dd>none: the same twelve months under every climate year (<a href="#from-months-to-hours">from months to hours</a>)</dd></div>
 <div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026-ERA5-1980-2025.ini</code> runs both specs on TYNDP 2026's thermal plants: in its 2030 build 149 units get a monthly availability and 57 a minimum</dd></div>
 <div><dt>A zero means</dt><dd>an availability of 0: the unit is out that month. A must-run of 0 or empty: no minimum. <a href="#zeros">What a zero means here</a></dd></div>
@@ -46,7 +50,7 @@
 
 <section id="abstract" class="abstract">
 <div class="anatomy under">
-<figure class="fig"><div class="fig-box"><svg viewBox="0 0 760 334" style="--min:660px; --max:880px" role="img" aria-label="One year of FI00_gasCCGTOld2, a gas combined-cycle plant of 640 MW, in the 2030 build of NationalTrends2026, in MW. A dashed line at the top is its capacity, 640 MW. Under it, grey, is the capacity out of service. The maximum, availability times capacity, is 614 MW from January to March and in November and December, and steps down to 334 MW from April to October, when the planned maintenance falls. The minimum, must-run times availability times capacity, is 414 MW in January, 420 in February, 357 in March, 167 from April to October, 322 in November and 377 in December. Between the two lines the run chooses; under the minimum the unit must run. Under the months, two rows give the table's shares: availability 0.96 from November to March and 0.52 from April to October; must-run 0.67, 0.68, 0.58, then 0.50 from April to October, 0.52 and 0.61. Each numbered circle is a part of the key under the figure.">
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 760 334" style="--min:660px; --max:880px" role="img" aria-label="One year of FI00_gasCCGTOld2, a gas combined-cycle plant of 640 MW, in the 2030 build of NationalTrends2026, in MW. A dashed line at the top is its capacity, 640 MW. Under it, grey, is the capacity out of service. The maximum, availability times capacity, is 614 MW from January to March and in November and December, and steps down to 334 MW from April to October, when the planned maintenance falls. The minimum, must-run times availability times capacity, is 414 MW in January, 420 in February, 357 in March, 167 from April to October, 322 in November and 377 in December. Between the two lines the run chooses; under the minimum the unit must run. Under the months, two rows give the tables' shares: availability 0.96 from November to March and 0.52 from April to October; must-run 0.67, 0.68, 0.58, then 0.50 from April to October, 0.52 and 0.61. Each numbered circle is a part of the key under the figure.">
 <text class="dg-h" x="90" y="16">FI00_gasCCGTOld2 · MW</text>
 <text class="dg-a dg-end" x="730" y="16">NationalTrends2026, 2030</text>
 <path class="dg-kept" d="M90 60 H730 V68 H623 V155.5 H247.8 V68 H90 Z"/>
@@ -84,10 +88,10 @@
 <text class="dg-m dg-mid" x="117.2" y="322">0.67</text><text class="dg-m dg-mid" x="168.9" y="322">0.68</text><text class="dg-m dg-mid" x="220.6" y="322">0.58</text><text class="dg-m dg-mid" x="274.1" y="322">0.50</text><text class="dg-m dg-mid" x="327.6" y="322">0.50</text><text class="dg-m dg-mid" x="381.1" y="322">0.50</text><text class="dg-m dg-mid" x="434.6" y="322">0.50</text><text class="dg-m dg-mid" x="488.9" y="322">0.50</text><text class="dg-m dg-mid" x="542.4" y="322">0.50</text><text class="dg-m dg-mid" x="595.9" y="322">0.50</text><text class="dg-m dg-mid" x="649.3" y="322">0.52</text><text class="dg-m dg-mid" x="702.8" y="322">0.61</text>
 <a href="#the-table"><g class="dg-badge"><circle cx="746" cy="318" r="9"/><text x="746" y="321.5">3</text></g></a>
 </svg></div>
-<figcaption><code>FI00_gasCCGTOld2</code>, the unit that holds Finland's gas combined-cycle plants of TYNDP's class "old 2", in the 2030 build of NationalTrends2026: its rows of the shipped table, to two decimals under the months, and the two limits the build writes from them, in MW. Grey is capacity out of service, light blue what the run may choose, darker blue what the unit must run. Each number leads to its part.</figcaption></figure>
+<figcaption><code>FI00_gasCCGTOld2</code>, the unit that holds Finland's gas combined-cycle plants of TYNDP's class "old 2", in the 2030 build of NationalTrends2026: Finland's own rows of the shipped tables, to two decimals under the months, and the two limits the build writes from them, in MW. Grey is capacity out of service, light blue what the run may choose, darker blue what the unit must run. Each number leads to its part.</figcaption></figure>
 <ol class="key">
-<li><a href="#which-units">The capacity is the unit's own</a>: <code>capacity_output1</code> on its <code>unitdata</code> row, 640 MW here. The table holds shares only, and a row reaches every unit of its zone and unit type.</li>
-<li><a href="#the-two-specs">The availability is a share of the capacity</a>, written as <code>ts_unit</code> for every hour, and the maximum Backbone allows is availability × capacity: 614 MW in winter, 334 MW from April to October, where the shipped table puts the planned maintenance.</li>
+<li><a href="#which-units">The capacity is the unit's own</a>: <code>capacity_output1</code> on its <code>unitdata</code> row, 640 MW here. The tables hold shares only, and a row reaches every unit of its unit type, in every zone or in its own.</li>
+<li><a href="#the-two-specs">The availability is a share of the capacity</a>, written as <code>ts_unit</code> for every hour, and the maximum Backbone allows is availability × capacity: 614 MW in winter, 334 MW from April to October, where the shipped tables put the planned maintenance.</li>
 <li><a href="#the-table">The must-run is a share of the <em>available</em> capacity</a>, not of the whole: 0.67 in January and 0.50 in summer, higher in winter as TYNDP 2026's must-run is.</li>
 <li><a href="#why-the-minimum-is-written-from-the-availability">The minimum is must-run × availability × capacity</a>, in MW, written as <code>ts_gnu_io</code> <code>minGen</code> on the unit's first output: 414 MW in January, 167 MW from April. It falls with the maintenance and never stands above the maximum.</li>
 <li><a href="#from-months-to-hours">A month holds from its first hour to its last</a>, so a change of month is a step, and every climate year gets the same twelve months.</li>
@@ -124,7 +128,7 @@
 <text class="dg-a dg-mid" x="117.2" y="200">Jan</text><text class="dg-a dg-mid" x="168.9" y="200">Feb</text><text class="dg-a dg-mid" x="220.6" y="200">Mar</text><text class="dg-a dg-mid" x="274.1" y="200">Apr</text><text class="dg-a dg-mid" x="327.6" y="200">May</text><text class="dg-a dg-mid" x="381.1" y="200">Jun</text><text class="dg-a dg-mid" x="434.6" y="200">Jul</text><text class="dg-a dg-mid" x="488.9" y="200">Aug</text><text class="dg-a dg-mid" x="542.4" y="200">Sep</text><text class="dg-a dg-mid" x="595.9" y="200">Oct</text><text class="dg-a dg-mid" x="649.3" y="200">Nov</text><text class="dg-a dg-mid" x="702.8" y="200">Dec</text>
 </svg></div>
 <figcaption><code>FI00_nuclear</code> in the same build: 4,572 MW, an availability of 0.9695 from November to March and 0.8643 from April to October, a must-run of 0.93 in every month. Red is what a constant minimum would ask: from April to October more than the unit can make, so the run would pay its penalty for 300 MW in every hour of seven months. Blue is what the build writes. The axis starts at 3,400 MW.</figcaption></figure>
-<p><strong>The minimum falls with the maintenance</strong>, by the same share as the maximum, <strong>and never stands above it</strong>, since a must-run is at most 1: at 1, as for Switzerland's nuclear in the shipped table, the unit runs at all its available capacity. In a month at availability 0 the minimum is 0, where a constant would be asked in full in every hour and paid for.</p>
+<p><strong>The minimum falls with the maintenance</strong>, by the same share as the maximum, <strong>and never stands above it</strong>, since a must-run is at most 1: at 1, as for Switzerland's nuclear in the shipped tables, the unit runs at all its available capacity. In a month at availability 0 the minimum is 0, where a constant would be asked in full in every hour and paid for.</p>
 </section>
 
 <section id="from-months-to-hours"><h2>From months to hours</h2>
@@ -135,47 +139,51 @@
 </ul>
 </section>
 
-<p class="group-h" data-toc="Building it"><b>Building it</b> · the table, the units it reaches, the two specs</p>
+<p class="group-h" data-toc="Building it"><b>Building it</b> · the tables, the row a unit reads, the two specs</p>
 
-<section id="the-table"><h2>The table</h2>
-<p><code>unit_limits.csv</code>, one row a zone, unit type and month, in the folder both specs name as <code>input_sub_folder</code>. Its columns, with the shipped table's row for the opening figure's unit in January 2030:</p>
+<section id="the-table"><h2>The tables</h2>
+<p><strong>A row holds one limit of a unit type for twelve months</strong>, in one of two files in the folder both specs name as <code>input_sub_folder</code>: <code>unit_limits_defaults.csv</code> for the unit type in every zone, <code>unit_limits_exceptions.csv</code> for it in one zone. Either file may be left out. Their columns, with the shipped exceptions' must-run row for the opening figure's unit:</p>
 <div class="tw"><table class="kv"><thead><tr><th>Column</th><th>Holds</th><th>Row</th></tr></thead><tbody>
-<tr><td><code>year</code></td><td>optional: the scenario year the row holds for. A row without one holds for every year, and a row of the build's own year wins over it, month by month</td><td>2030</td></tr>
-<tr><td><code>zone</code></td><td>the units' <code>country</code> in <code>unitdata</code></td><td>FI00</td></tr>
+<tr><td><code>zone</code></td><td>exceptions only: the units' <code>country</code> in <code>unitdata</code></td><td>FI00</td></tr>
 <tr><td><code>unittype</code></td><td>the units' <code>unittype</code></td><td>gasCCGTOld2</td></tr>
-<tr><td><code>month</code></td><td>1 to 12; a row with any other month is dropped</td><td>1</td></tr>
-<tr><td><code>availability</code></td><td>the share of the capacity that can run, 0 to 1, in all twelve months</td><td>0.96</td></tr>
-<tr><td><code>must_run</code></td><td>the share of the <em>available</em> capacity that must run, 0 to 1, in all twelve months or in none. A month may be 0: no minimum that month. The column must be there, empty or not</td><td>0.6731</td></tr>
-<tr><td><code>source</code></td><td>free text for the reader; not read, nor is any other column</td><td>PEMMDB 2030, …</td></tr>
+<tr><td><code>year</code></td><td>exceptions only, and optional: the scenario year the row holds for. A row without one holds for every year</td><td><em>empty</em></td></tr>
+<tr><td><code>limit</code></td><td><code>availability</code>, the share of the capacity that can run, or <code>must_run</code>, the share of the <em>available</em> capacity that must run</td><td>must_run</td></tr>
+<tr><td><code>m01</code> to <code>m12</code></td><td>the twelve months' shares, each from 0 to 1. A must-run month may be 0: no minimum that month</td><td>0.6731, 0.6839, 0.5807, 0.5, …</td></tr>
+<tr><td><code>source</code></td><td>free text for the reader; not read, nor is any other column</td><td>PEMMDB 2030, 2035: must-run units x share</td></tr>
 </tbody></table></div>
-<p>A zone and unit type that breaks these gets no series, or no minimum where only its must-run does, and the build names it (<a href="#what-a-build-says">what a build says</a>). Two mistakes pass without a warning:</p>
-<ul class="rules">
-<li><strong>One row a zone, unit type, month and year, each name spelt one way</strong><p>A month is one value: the table has no way to say which of two rows is meant.</p><p class="if"><b>If not</b> one of the two rows is read and the other dropped, and which one is not fixed.</p><p class="by"><span class="badge warn">yours</span> nothing reports it.</p></li>
-</ul>
+<p>A unit whose rows break these gets no series, or no minimum where only its must-run does, and the build names its zone and unit type (<a href="#what-a-build-says">what a build says</a>): a month empty or outside 0 to 1, a must-run without an availability, or one row written twice. A row whose <code>limit</code> is neither word is named and not read.</p>
 <ul class="rules trap">
-<li id="trap-year"><strong>A scenario year the table does not hold</strong><p class="looks"><b>Looks like</b> an ordinary build, with info lines only: <code>The unit limit table gives no availability for a unit of the configured countries. Nothing to build.</code>, the same for the minimum, and the runner's line that it wrote no GDX.</p><p>Rows of other years are not read. With no row of the build's year and none without a year, no series is built, and every unit runs on its constant availability. A <code>year</code> cell that is not a number is read as every year.</p><p class="by"><span class="badge warn">yours</span> the shipped table holds 2030, 2035, 2040 and 2050; a build of another year needs rows of its own.</p></li>
+<li id="trap-year"><strong>A scenario year the exceptions do not hold</strong><p class="looks"><b>Looks like</b> an ordinary build: no line says it.</p><p>A zone's rows of other years are not read. Its units take its rows without a year and their type's defaults, so where a zone's values change from year to year, a build of a year between them runs on the defaults. A <code>year</code> cell that is not a number is read as every year.</p><p class="by"><span class="badge warn">yours</span> the shipped exceptions hold 2030, 2035, 2040 and 2050; a build of another year needs rows of its own.</p></li>
 </ul>
 
 <section id="which-units"><h3>Which units a row reaches</h3>
-<p><strong>A row reaches every unit of its unit type in its zone</strong>: every unit of <code>unitdata</code> whose <code>country</code> and <code>unittype</code> are the row's, whatever its <code>unit_name_prefix</code>, with case and surrounding spaces ignored. <code>unitdata</code> is read as the build has merged it, with its scenario, year and variants. A made-up example: <code>FI00_gasCCGTOld2</code> and <code>FI00_chp_gasCCGTOld2</code> get the same shares, each times its own capacity.</p>
+<p><strong>A default reaches every unit of its unit type, in every zone of the config; an exception, those of its zone.</strong> A unit is matched by its <code>country</code> and <code>unittype</code> in <code>unitdata</code>, whatever its <code>unit_name_prefix</code>, with case and surrounding spaces ignored. <code>unitdata</code> is read as the build has merged it, with its scenario, year and variants. A made-up example: <code>FI00_gasCCGTOld2</code> and <code>FI00_chp_gasCCGTOld2</code> get the same shares, each times its own capacity.</p>
+<p><strong>Each limit is read from the first row that holds it</strong>, the availability and the must-run each on its own:</p>
+<ol>
+<li>the zone's exception of the build's scenario year;</li>
+<li>the zone's exception without a year;</li>
+<li>the unit type's default.</li>
+</ol>
+<p>Finland's nuclear in 2030 reads its availability from its 2030 row and its must-run from its row without a year. In the 2030 build of the shipped config, 80 of the 149 units with an availability read their type's default, 45 their zone's row without a year and 24 their zone's 2030 row.</p>
 <ul>
+<li><strong>A unit type that ends in one of the spec's <a href="#set-type-suffixes"><code>type_suffixes</code></a></strong>, and that neither file names, reads the rows of the type without the ending, its zone's included: with <code>['Bio', 'Cofire']</code>, <code>coalOld1Bio</code> reads <code>coalOld1</code>'s. A type either file names, in any zone, reads its own rows only. In the 2030 build 19 units read their class this way.</li>
 <li><strong>The minimum's size and place are the unit's first output</strong>: <code>capacity_output1</code> in MW, and that output's grid and node. A unit without a capacity above 0, a grid or a node gets no minimum, and the build names it.</li>
-<li><strong>What the table does not reach is passed over without a line</strong>: a row for a unit type the zone does not have, or for a zone the config leaves out of <code>country_codes</code>; and a unit the table does not name, which keeps its constant <code>availability</code> and a <code>minGen</code> only if its row writes one. The workbook says what the model has, and the table which units have a profile.</li>
+<li><strong>What the tables do not reach is passed over without a line</strong>: a row for a unit type the config's zones do not have, or an exception for a zone the config leaves out of <code>country_codes</code>; and a unit the tables do not name, which keeps its constant <code>availability</code> and a <code>minGen</code> only if its row writes one. The workbook says what the model has, and the tables which units have a profile.</li>
 </ul>
 </section>
 
-<section id="the-shipped-table"><h3>NationalTrends2026's table</h3>
-<p><code>src_files/timeseries/TYNDP2026-unit-limits/unit_limits.csv</code> <span class="badge warn">not in git yet</span>, with the scenario's other time series (<a href="tyndp2026-scenario.html#building-and-running">building and running</a>). The script that writes the scenario's workbook writes it too, from TYNDP 2026's data for each zone and class of thermal plant, and its <code>source</code> column says on every row what was done:</p>
+<section id="the-shipped-table"><h3>NationalTrends2026's tables</h3>
+<p><code>src_files/timeseries/TYNDP2026-unit-limits/</code> <span class="badge ok">in git</span>, 47 kB. The script that writes the scenario's workbook writes both, from TYNDP 2026's data for each zone and class of thermal plant, and each row's <code>source</code> says where its numbers come from:</p>
 <ul>
-<li><strong>The availability</strong> loses TYNDP's forced outage share in every hour, and all of its planned maintenance days fall in April to October.</li>
-<li><strong>The must-run</strong> is TYNDP 2026's monthly must-run, as a share of what is available. Oil plants and hydrogen turbines have none (<a href="tyndp2026-scenario.html#what-is-carried-from-tyndp-2026">what is carried from TYNDP 2026</a> says why).</li>
-<li><strong>It names more pairs than the workbook has units</strong>: for 2030, 429 zone and unit type pairs, 149 of them with a unit. The rest, such as the <code>Bio</code> and <code>Cofire</code> forms of a class in a zone that has none, are passed over. Wind, solar, batteries and hydro have no rows.</li>
+<li><strong>The defaults are TYNDP 2026's common data</strong> for each of its 27 classes: the availability loses the class's forced outage share in every hour, and all of its planned maintenance days fall in April to October. They hold no must-run.</li>
+<li><strong>The exceptions are where TYNDP gives a zone its own</strong>: an availability from the zone's forced outage and planned days, where it differs from the class's, and every must-run, TYNDP 2026's monthly must-run as a share of what is available. A row has no year where the zone's values are the same in every year it has the class: 260 rows for 101 zone and unit type pairs in 20 zones, 68 of them without a year. Oil plants and hydrogen turbines have no must-run (<a href="tyndp2026-scenario.html#what-is-carried-from-tyndp-2026">what is carried from TYNDP 2026</a> says why).</li>
+<li><strong>The config's <code>type_suffixes</code> are <code>Bio</code> and <code>Cofire</code></strong>: a plant that burns biomass alone or beside its fuel reads its class's rows. Wind, solar, batteries and hydro have no rows.</li>
 </ul>
 </section>
 </section>
 
 <section id="the-two-specs"><h2>The two specs</h2>
-<p>Two entries of <code>timeseries_specs</code> in <a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a>, one processor reading one table, each writing one limit. Each key is under <a href="timeseries.html#a-spec-in-the-config">A spec in the config</a>, all but <code>limit</code>, which is this processor's own:</p>
+<p>Two entries of <code>timeseries_specs</code> in <a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a>, one processor reading the same two tables, each writing one limit. Each key is under <a href="timeseries.html#a-spec-in-the-config">A spec in the config</a>, all but <code>limit</code> and <code>type_suffixes</code>, which are this processor's own:</p>
 <pre><code>'unit availability': {
     'processor_name': 'unit_limits_monthly',
     'bb_parameter': 'ts_unit',
@@ -183,6 +191,7 @@
     'gdx_name_suffix': 'unit_availability',
     'input_sub_folder': 'TYNDP2026-unit-limits/',
     'limit': 'availability',
+    'type_suffixes': ['Bio', 'Cofire'],
     'rounding_precision': 4,
     },
 'unit minimum': {
@@ -192,18 +201,24 @@
     'gdx_name_suffix': 'unit_minimum',
     'input_sub_folder': 'TYNDP2026-unit-limits/',
     'limit': 'minGen',
+    'type_suffixes': ['Bio', 'Cofire'],
     'rounding_precision': 2,
     },</code></pre>
 <div class="pair" id="set-limit">
-<div><strong><code>'limit': 'availability'</code></strong>writes the table's share for every hour as <code>ts_unit</code> <code>availability</code>, and sets <code>useTimeseriesAvailability = 1</code> in <code>unitdata</code> for each unit written: without that flag Backbone reads the constant.</div>
+<div><strong><code>'limit': 'availability'</code></strong>writes the tables' share for every hour as <code>ts_unit</code> <code>availability</code>, and sets <code>useTimeseriesAvailability = 1</code> in <code>unitdata</code> for each unit written: without that flag Backbone reads the constant.</div>
 <div><strong><code>'limit': 'minGen'</code></strong>writes must-run × availability × capacity, in MW, as <code>ts_gnu_io</code> <code>minGen</code> on the unit's first output.</div>
 </div>
+<div class="settings">
+<div class="setting" id="set-type-suffixes"><div class="sk"><code class="sn">type_suffixes</code><span class="scope item">per spec</span><span class="sf">its entry in <code>timeseries_specs</code></span></div>
+<p>Endings of a unit type that reads the rows of the type without them, when neither table names it (<a href="#which-units">which units a row reaches</a>). Give both specs the same list.</p>
+<p class="sd">Default none. NationalTrends2026: <code>['Bio', 'Cofire']</code></p></div>
+</div>
 <ul class="rules">
-<li><strong>Run the two together, on the same table</strong><p>The minimum is computed from the table's availability, while the maximum Backbone allows is the availability the unit reads.</p><p class="if"><b>If not</b> in a month where the table's availability is above the unit's constant, the minimum can stand above what the unit can make, and the run pays for the shortfall in every hour of that month.</p><p class="by"><span class="badge warn">yours</span> give both specs the same <code>input_sub_folder</code>, as the shipped config does.</p></li>
-<li id="set-rounding-precision"><strong>Give each spec its <code>rounding_precision</code>, the availability's no fewer decimals than the table has</strong><p>The default, 0, writes whole numbers. A minimum is computed from the table's availability and rounded down, so that it cannot stand above its maximum, the availability as written.</p><p class="if"><b>If not</b> at the default an availability of 0.52 is written as 1 and one of 0.4 as 0, a unit out for the month. With fewer decimals than the table, a must-run of 1 can stand a hair above a maximum that was rounded down, and Backbone pays a shortfall in every hour.</p><p class="by"><span class="badge warn">yours</span> nothing warns. NationalTrends2026 keeps four decimals of the availability, as its table has, and two of the minimum.</p></li>
+<li><strong>Run the two together, on the same tables</strong><p>The minimum is computed from the tables' availability, while the maximum Backbone allows is the availability the unit reads.</p><p class="if"><b>If not</b> in a month where the tables' availability is above the unit's constant, the minimum can stand above what the unit can make, and the run pays for the shortfall in every hour of that month.</p><p class="by"><span class="badge warn">yours</span> give both specs the same <code>input_sub_folder</code> and <code>type_suffixes</code>, as the shipped config does.</p></li>
+<li id="set-rounding-precision"><strong>Give each spec its <code>rounding_precision</code>, the availability's no fewer decimals than the tables have</strong><p>The default, 0, writes whole numbers. A minimum is computed from the tables' availability and rounded down, so that it cannot stand above its maximum, the availability as written.</p><p class="if"><b>If not</b> at the default an availability of 0.52 is written as 1 and one of 0.4 as 0, a unit out for the month. With fewer decimals than the tables, a must-run of 1 can stand a hair above a maximum that was rounded down, and Backbone pays a shortfall in every hour.</p><p class="by"><span class="badge warn">yours</span> nothing warns. NationalTrends2026 keeps four decimals of the availability, as its tables have, and two of the minimum.</p></li>
 </ul>
 <ul class="rules trap">
-<li id="trap-flag"><strong>A 0 written in <code>useTimeseriesAvailability</code></strong><p class="looks"><b>Looks like</b> a build that ran: no warning, and the availability series in its GDX. Only a run's warnings log says it, from Backbone: <code>Note: &lt;n&gt; unit(s) have an availability series in ts_unit, but not p_unit('useTimeseriesAvailability'), so the constant availability is used: &lt;unit&gt;, </code></p><p>A value written in a workbook wins over the processor's flag, on the unit's row or on its type's, and in the source workbooks a written 0 is a value, not an empty cell. The unit then runs on its constant availability while its minimum follows the table, which is the first rule broken.</p><p class="by"><span class="badge warn">yours</span> leave the cell empty.</p></li>
+<li id="trap-flag"><strong>A 0 written in <code>useTimeseriesAvailability</code></strong><p class="looks"><b>Looks like</b> a build that ran: no warning, and the availability series in its GDX. Only a run's warnings log says it, from Backbone: <code>Note: &lt;n&gt; unit(s) have an availability series in ts_unit, but not p_unit('useTimeseriesAvailability'), so the constant availability is used: &lt;unit&gt;, </code></p><p>A value written in a workbook wins over the processor's flag, on the unit's row or on its type's, and in the source workbooks a written 0 is a value, not an empty cell. The unit then runs on its constant availability while its minimum follows the tables, which is the first rule broken.</p><p class="by"><span class="badge warn">yours</span> leave the cell empty.</p></li>
 </ul>
 <p>How firmly the minimum holds is the workbook's to say:</p>
 <div class="settings">
@@ -218,33 +233,33 @@
 <section id="what-a-build-says"><h2>What a build says</h2>
 <p>The lines follow <a href="timeseries.html#what-a-build-says">the rule for what a build says</a>; each spec prints its own, and most name their cause and what to change. Three need more than their own words: a healthy build's, a warning, and a line from Backbone after the run.</p>
 <div class="says">
-<div class="msg" data-level="info"><span class="lvl">info</span><code>Unit availability by month: &lt;n&gt; unit(s).</code><p>A healthy build, and from the other spec <code>Unit minimum generation by month: &lt;n&gt; unit(s).</code> The counts are units, not rows: the shipped config's 2030 build says 149 and 57. A unit whose must-run is 0 or empty all year, such as an oil plant's in the shipped table, is in the first count and not the second, without a line.</p></div>
-<div class="msg" data-level="warn"><span class="lvl">warn</span><code>No availability series for &lt;n&gt; zone and unit type pair(s) or unit(s) the table names -- &lt;zone&gt; &lt;unittype&gt;, &lt;zone&gt; &lt;unittype&gt;, &lt;zone&gt; &lt;unittype&gt; and 2 more: the table does not hold its availability for all 12 months. These keep their constant availability and no minimum.</code><p>From the minimum's spec it says <code>minimum generation</code>, and its last sentence is not always so: a unit refused there alone keeps the other spec's availability series. A unit with no capacity, grid or node is named by itself, not by its pair. <strong>Asks:</strong> mend the rows (<a href="#the-table">the table</a>), or give the unit its <code>capacity_output1</code>.</p></div>
+<div class="msg" data-level="info"><span class="lvl">info</span><code>Unit availability by month: &lt;n&gt; unit(s).</code><p>A healthy build, and from the other spec <code>Unit minimum generation by month: &lt;n&gt; unit(s).</code> The counts are units, not rows: the shipped config's 2030 build says 149 and 57. A unit with no must-run, or one of 0 all year, such as an oil plant in the shipped tables, is in the first count and not the second, without a line.</p></div>
+<div class="msg" data-level="warn"><span class="lvl">warn</span><code>No availability series for &lt;n&gt; zone and unit type pair(s) or unit(s) -- &lt;zone&gt; &lt;unittype&gt;, &lt;zone&gt; &lt;unittype&gt;, &lt;zone&gt; &lt;unittype&gt; and 2 more: an availability missing in a month or outside 0 to 1. These keep their constant availability and no minimum.</code><p>Each cause gets its own list, after a semicolon. From the minimum's spec it says <code>minimum generation</code>, and its last sentence is not always so: a unit refused there alone keeps the other spec's availability series. A unit with no capacity, grid or node is named by itself, not by its pair. <strong>Asks:</strong> mend the rows (<a href="#the-table">the tables</a>), or give the unit its <code>capacity_output1</code>.</p></div>
 <div class="msg" data-level="warn"><span class="lvl">warn</span><code>!!! Warning: Completed run has dummies in the r_qMinGen_gnu, check the results file.</code><p>From Backbone, in a run's warnings log: some minimum was not met in some hour, and its penalty was paid. <code>r_qMinGen_gnu</code> says which unit and how much. <strong>Asks:</strong> whether the penalty was meant to be paid there (<a href="#set-mingenpenalty"><code>minGenPenalty_output1</code></a>), or the unit's other limits keep it from its minimum, as they do when <a href="#the-two-specs">a rule of the two specs</a> is broken.</p></div>
 </div>
-<p>Two mistakes say little or nothing: a month written twice (<a href="#the-table">the table</a>), and <a href="#trap-year">a scenario year the table does not hold</a>. What the table does not reach is silent by design (<a href="#which-units">which units</a>). A changed table, or a change to the unit rows the specs read, reruns both specs, and the build's opening lines name them (<a href="timeseries.html#what-is-cached-and-what-forces-a-rebuild">what is cached</a>).</p>
+<p>One mistake says nothing: <a href="#trap-year">a scenario year the exceptions do not hold</a>. What the tables do not reach is silent by design (<a href="#which-units">which units</a>). A changed table, or a change to the unit rows the specs read, reruns both specs, and the build's opening lines name them (<a href="timeseries.html#what-is-cached-and-what-forces-a-rebuild">what is cached</a>).</p>
 </section>
 
 <section id="zeros"><h2>What a zero means here</h2>
-<p>A zero is written as an absent value, as for any source (<a href="timeseries.html#why-zero-is-the-hard-case">why zero is the hard case</a>), and for both limits the two mean the same. In the table, an empty cell is not a zero.</p>
+<p>A zero is written as an absent value, as for any source (<a href="timeseries.html#why-zero-is-the-hard-case">why zero is the hard case</a>), and for both limits the two mean the same. In the tables, an empty cell is not a zero.</p>
 <dl class="glance">
-<div><dt>An availability of 0 in a month</dt><dd>The unit cannot run that month: under <code>useTimeseriesAvailability</code> Backbone reads the series alone, and an hour without a value is 0. Its minimum that month is 0 too. The shipped table has no such month.</dd></div>
+<div><dt>An availability of 0 in a month</dt><dd>The unit cannot run that month: under <code>useTimeseriesAvailability</code> Backbone reads the series alone, and an hour without a value is 0. Its minimum that month is 0 too. The shipped tables have no such month.</dd></div>
 <div><dt>A must-run of 0 in a month</dt><dd>No minimum that month, not even a constant <code>minGen</code> on the unit's row, which the series replaces in every hour.</dd></div>
-<div><dt>A must-run of 0 or empty all year</dt><dd>No series for the pair; its units keep whatever minimum their rows write, and NationalTrends2026's write none.</dd></div>
-<div><dt>An empty cell, or a month with no row</dt><dd>Not a zero: the pair is refused, and the build names it (<a href="#the-table">the table</a>).</dd></div>
+<div><dt>No must-run row, or one of 0 all year</dt><dd>No series for the pair; its units keep whatever minimum their rows write, and NationalTrends2026's write none.</dd></div>
+<div><dt>An empty month cell</dt><dd>Not a zero: the pair is refused, and the build names it (<a href="#the-table">the tables</a>).</dd></div>
 <div><dt>A zero nobody wrote</dt><dd>The default <code>rounding_precision</code> writes an availability under 0.5 as 0 (<a href="#set-rounding-precision">the rule</a>).</dd></div>
 </dl>
 </section>
 
 <section id="where-it-is-defined"><h2>Where it is defined</h2>
 <dl class="glance files">
-<div><dt><a class="ref" href="../src/timeseries/processors/unit_limits_monthly.py"><code>src/timeseries/processors/unit_limits_monthly.py</code></a></dt><dd>the processor. Reading the table, the year a row holds for, a month outside 1 to 12, and the lines for a missing file or column: <code>COLUMNS</code>, <code>_table</code>; the units a row reaches and their capacity: <code>_units</code>; every other check, the minimum rounded down, and the other lines a build prints, with their wording: <code>process</code>; the flag it contributes: <code>usetimeseriesavailability</code>; what reruns it: <code>reads_input_files</code>, <code>requires_source_data</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/processors/unit_limits_monthly.py"><code>src/timeseries/processors/unit_limits_monthly.py</code></a></dt><dd>the processor. The two files and their columns: <code>DEFAULTS_FILE</code>, <code>EXCEPTIONS_FILE</code>, <code>KEYS</code>; reading them, the year an exception holds for, and the lines for missing files, columns or limits: <code>_read</code>, <code>read_limits</code>; the row a unit reads: <code>limits_of</code>, and with <code>type_suffixes</code>, <code>_type_read</code>; the units and their capacity: <code>_units</code>; every other check, the minimum rounded down, and the other lines a build prints, with their wording: <code>process</code>; the flag it contributes: <code>usetimeseriesavailability</code>; what reruns it: <code>reads_input_files</code>, <code>requires_source_data</code></dd></div>
 <div><dt><a class="ref" href="../src/timeseries/timeseries_processor.py"><code>src/timeseries/timeseries_processor.py</code></a></dt><dd><code>ProcessorRunner</code>: rounds to <code>rounding_precision</code>, turns a bad <code>limit</code> into a warning, and says when a spec built nothing (<code>returned an empty DataFrame</code>)</dd></div>
 <div><dt><a class="ref" href="../src/source_data/source_data_contributions.py"><code>src/source_data/source_data_contributions.py</code></a></dt><dd>"The workbook wins" in its docstring, and <code>merge_contribution</code>: why a value written in the workbook wins over the processor's flag</dd></div>
 <div><dt><a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a></dt><dd>the specs <code>'unit availability'</code> and <code>'unit minimum'</code></dd></div>
 <div><dt><a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>src_files/data_files/TYNDP-2026_National_Trends.xlsx</code></a></dt><dd>NationalTrends2026's units and their <code>capacity_output1</code> on <code>unitdata</code>, and <code>minGenPenalty_output1</code> on <code>unittypedata</code></dd></div>
-<div><dt><code>src_files/timeseries/TYNDP2026-unit-limits/unit_limits.csv</code></dt><dd>NationalTrends2026's table <span class="badge warn">not in git yet</span></dd></div>
-<div><dt><a class="ref" href="../tests/unit/timeseries/processors/test_unit_limits_monthly.py"><code>tests/unit/timeseries/processors/test_unit_limits_monthly.py</code></a></dt><dd>what the tests pin: the months, the units a row reaches, the minimum and its rounding, and what is said</dd></div>
+<div><dt><code>src_files/timeseries/TYNDP2026-unit-limits/</code></dt><dd>NationalTrends2026's <code>unit_limits_defaults.csv</code> and <code>unit_limits_exceptions.csv</code> <span class="badge ok">in git</span></dd></div>
+<div><dt><a class="ref" href="../tests/unit/timeseries/processors/test_unit_limits_monthly.py"><code>tests/unit/timeseries/processors/test_unit_limits_monthly.py</code></a></dt><dd>what the tests pin: the months, the units a row reaches, which row wins, the minimum and its rounding, and what is said</dd></div>
 <div><dt><code>../docs/features/minimum-generation.md</code></dt><dd>Backbone's minimum generation, in the Backbone checkout above: "Availability and online status do not reduce the minimum"</dd></div>
 <div><dt><code>../inc/1e_inputs.gms</code>, <code>../inc/4b_outputInvariant.gms</code></dt><dd>Backbone's two lines quoted here: its note on <code>useTimeseriesAvailability</code>, and its warning on <code>r_qMinGen_gnu</code></dd></div>
 </dl>

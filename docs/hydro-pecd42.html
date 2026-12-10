@@ -42,7 +42,7 @@
 <dl class="strip" id="one-minute-summary">
 <div><dt>Processors</dt><dd><code>hydro_inflow_PECD42</code> <span class="badge param">ts_influx</span><br><code>hydro_storage_limits_shares</code> <span class="badge param">ts_node</span></dd></div>
 <div><dt>Reads</dt><dd>Copernicus's weekly inflow files; <code>hydro_level_limits.csv</code>, a table of weekly shares; the hydro rows of <code>nodedata</code></dd></div>
-<div><dt>Data in git</dt><dd>the workbook rows <span class="badge ok">in git</span><br>the inflow files <span class="badge warn">downloaded</span> <a href="#fetching">how</a>; the share table <span class="badge warn">not yet</span></dd></div>
+<div><dt>Data in git</dt><dd>the workbook rows <span class="badge ok">in git</span><br>the inflow files <span class="badge warn">downloaded</span> <a href="#fetching">how</a>; the share tables <span class="badge ok">in git</span></dd></div>
 <div><dt>Weather years</dt><dd>the config's <a href="climate-sources.html">climate source</a> on the calendar, history or a projection; a weather scenario: one projected year under every label. The band: the same 52 weeks in every year</dd></div>
 <div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026-ERA5-1980-2025.ini</code> runs both, with <a href="#zone-factors">Norway's five zone factors</a>; <code>config_NT2026-replication.ini</code> the water of each year's weather scenario</dd></div>
 <div><dt>A zero means</dt><dd>a dry week, as the source says it: written as it is. <a href="#zeros">What a zero means here</a></dd></div>
@@ -337,7 +337,7 @@
 <li><strong>A floor can look a week ahead, in the table itself</strong><p>A solve that averages a rising week into one step can plan below the floor at the week's end. Each week's floor written as the higher of its own and the next week's, never above the ceiling, avoids it: NationalTrends2026 does so for France's reservoir.</p></li>
 </ul>
 <p><strong>A storage the table does not name keeps the constant bounds of <code>nodedata</code></strong>, 0 to its <code>upwardLimit</code>, and is not mentioned: which storages have a seasonal band is the table's to say. No band is made up for it, because a plausible invented band is harder to catch later than an obviously flat one.</p>
-<p>NationalTrends2026's table takes TYNDP 2026's shares where TYNDP has them, and NVE's lowest and highest filling of each week for Norway; its <code>source</code> column names each. It is in <code>src_files/timeseries/TYNDP2026-hydro-levels/</code>, not in git yet (<a href="tyndp2026-scenario.html#building-and-running">the scenario's time series</a>).</p>
+<p>NationalTrends2026's table takes TYNDP 2026's shares where TYNDP has them, NVE's lowest and highest filling of each week for Norway, and MAF 2019's lowest and highest level of each week for Finland; its <code>source</code> column names each, and the folder's <code>README.md</code> says what each name stands for. Italy's reservoirs have a band in none of them, and keep their constant bounds. It is in <code>src_files/timeseries/TYNDP2026-hydro-levels/</code>, in git (<a href="tyndp2026-scenario.html#building-and-running">the scenario's time series</a>).</p>
 
 <section id="start-levels" data-cited="CHANGELOG.md, docs/input-excel.html"><h3>Start levels</h3>
 <p>A reservoir or open-loop storage starts at a <strong>share of its band</strong>, the <code>relative</code> column of its <code>nodedata</code> row, from 0 to 1. Backbone sets it on the step before the run's first hour:</p>
@@ -449,7 +449,7 @@
 <div><dt><a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a></dt><dd>the two specs</dd></div>
 <div><dt><code>src_files/timeseries/PECD42-hydro-inflow-*/</code></dt><dd>the inflow files of a climate source</dd></div>
 <div><dt><code>TYNDP2026-scenario/validation-oracle/PECD42-hydro-projection/</code></dt><dd>the inflow files of TYNDP 2026's climate models, and <code>weather_scenarios.csv</code>, for the replication build <span class="badge warn">downloaded</span></dd></div>
-<div><dt><code>src_files/timeseries/TYNDP2026-hydro-levels/</code></dt><dd><code>hydro_level_limits.csv</code> and <code>hydro_start_shares.csv</code> <span class="badge warn">not in git yet</span></dd></div>
+<div><dt><code>src_files/timeseries/TYNDP2026-hydro-levels/</code></dt><dd><code>hydro_level_limits.csv</code> and <code>hydro_start_shares.csv</code>, with a <code>README.md</code> on their sources <span class="badge ok">in git</span></dd></div>
 <div><dt><a class="ref" href="../copernicusAPI/query-pecd.py"><code>copernicusAPI/query-pecd.py</code></a></dt><dd>fetches the inflow files</dd></div>
 <div><dt><a class="ref" href="../build_input_summary.py"><code>build_input_summary.py</code></a>, <a class="ref" href="../tools/input_data_summary.py"><code>tools/input_data_summary.py</code></a></dt><dd>a built folder's report. Its Hydro chapter: <code>_hydro_chapter</code>, <code>hydro_characteristics</code>; its two checks: <code>hydro_checks</code></dd></div>
 <div><dt><a class="ref" href="../tools/check_hydro_sources.py"><code>tools/check_hydro_sources.py</code></a></dt><dd>a fleet, a water and a set of limits from source files, against each other; its module docstring has the sources, the seven checks and what it cannot see</dd></div>

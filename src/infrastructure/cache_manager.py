@@ -117,6 +117,8 @@ class CacheManager:
         Path("./src/timeseries/timeseries_pipeline.py"),
         Path("./src/timeseries/timeseries_processor.py"),
         Path("./src/timeseries/timeseries_helpers.py"),
+        # The calendar processors lay day types and months by.
+        Path("./src/timeseries/model_calendar.py"),
         Path("./src/timeseries/timeseries_inputs.py"),
         Path("./src/timeseries/timeseries_results.py"),
         Path("./src/GDX_exchange.py"),
