@@ -59,6 +59,13 @@ __pycache__/
 !/src_files/timeseries/PECD-hydro-*.csv
 !/src_files/timeseries/PEMMDB_*.xlsx
 !/src_files/timeseries/Temperature.csv
+# NationalTrends2026's hydro level limits and start shares, with the README that names
+# their sources; TYNDP2026-scenario/extract_hydro.py writes all three.
+!/src_files/timeseries/TYNDP2026-hydro-levels/
+# NationalTrends2026's EV day profiles and fleet week (TYNDP2026-scenario/extract_ev_fleets.py)
+# and its unit limit defaults and exceptions (TYNDP2026-scenario/process_tyndp2026_input.py).
+!/src_files/timeseries/TYNDP2026-EV/
+!/src_files/timeseries/TYNDP2026-unit-limits/
 
 # Same for data_files: the source workbooks listed here are shared, and any other
 # workbook -- your own scenario, a study's add-on, a trial copy -- stays on your

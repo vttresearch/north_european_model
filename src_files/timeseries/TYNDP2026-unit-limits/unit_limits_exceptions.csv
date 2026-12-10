@@ -1,0 +1,261 @@
+zone,unittype,year,limit,m01,m02,m03,m04,m05,m06,m07,m08,m09,m10,m11,m12,source
+AT00,gasCCGTOld1,2030,must_run,0.5107,0.4302,0.4131,0.0,0.0,0.0,0.0,0.0,0.0,0.4128,0.4128,0.4468,PEMMDB 2030: must-run units x share
+AT00,gasCCGTOld1,2035,must_run,0.57,0.5205,0.5,0.0,0.0,0.0,0.0,0.0,0.0,0.5,0.5,0.5245,PEMMDB 2035: must-run units x share
+AT00,gasCCGTOld2,2030,must_run,0.6185,0.5209,0.5003,0.0,0.0,0.0,0.0,0.0,0.0,0.5,0.5,0.5412,PEMMDB 2030: must-run units x share
+AT00,gasCCGTOld2,2035,must_run,0.57,0.5205,0.5,0.0,0.0,0.0,0.0,0.0,0.0,0.5,0.5,0.5245,PEMMDB 2035: must-run units x share
+AT00,gasCCGTpresent1,2030,must_run,0.6181,0.4813,0.4387,0.0,0.0,0.0,0.0,0.0,0.0,0.4,0.4083,0.5362,PEMMDB 2030: must-run units x share
+AT00,gasCCGTpresent1,2035,must_run,0.5604,0.4973,0.4089,0.0,0.0,0.0,0.0,0.0,0.0,0.4,0.4059,0.515,PEMMDB 2035: must-run units x share
+AT00,gasCCGTpresent2,2030,must_run,0.6181,0.4813,0.4387,0.0,0.0,0.0,0.0,0.0,0.0,0.4,0.4083,0.5362,PEMMDB 2030: must-run units x share
+AT00,gasCCGTpresent2,2035,must_run,0.5604,0.4973,0.4089,0.0,0.0,0.0,0.0,0.0,0.0,0.4,0.4059,0.515,PEMMDB 2035: must-run units x share
+AT00,gasOld1,2030,must_run,0.5421,0.4186,0.3729,0.0,0.0,0.0,0.0,0.0,0.0,0.2657,0.3229,0.4703,PEMMDB 2030: must-run units x share
+AT00,gasOld1,2035,must_run,0.5604,0.4973,0.3684,0.0,0.0,0.0,0.0,0.0,0.0,0.323,0.3661,0.515,PEMMDB 2035: must-run units x share
+AT00,gasOld2,2030,must_run,0.2036,0.1572,0.1401,0.0,0.0,0.0,0.0,0.0,0.0,0.0997,0.1213,0.1766,PEMMDB 2030: must-run units x share
+AT00,gasOld2,2035,must_run,0.1741,0.1545,0.1144,0.0,0.0,0.0,0.0,0.0,0.0,0.1003,0.1137,0.16,PEMMDB 2035: must-run units x share
+AT00,gasOCGTnew,,must_run,0.6181,0.4813,0.4387,0.0,0.0,0.0,0.0,0.0,0.0,0.4,0.4083,0.5362,PEMMDB 2030: must-run units x share
+AT00,gasOCGTold,,must_run,0.6185,0.5209,0.5003,0.0,0.0,0.0,0.0,0.0,0.0,0.5,0.5,0.5412,PEMMDB 2030: must-run units x share
+BE00,gasCCGTpresent2,2030,must_run,0.012,0.012,0.012,0.012,0.012,0.012,0.012,0.012,0.012,0.012,0.012,0.012,PEMMDB 2030: must-run units x share
+BE00,gasCCGTpresent2,2035,must_run,0.012,0.012,0.012,0.012,0.012,0.012,0.012,0.012,0.012,0.012,0.012,0.012,PEMMDB 2035: must-run units x share
+BE00,gasCCGTpresent2,2040,must_run,0.0153,0.0153,0.0153,0.0153,0.0153,0.0153,0.0153,0.0153,0.0153,0.0153,0.0153,0.0153,PEMMDB 2040: must-run units x share
+BE00,gasCCGTpresent2,2050,must_run,0.0373,0.0373,0.0373,0.0373,0.0373,0.0373,0.0373,0.0373,0.0373,0.0373,0.0373,0.0373,PEMMDB 2050: must-run units x share
+BE00,gasOld2,2030,must_run,0.0452,0.0452,0.0452,0.0452,0.0452,0.0452,0.0452,0.0452,0.0452,0.0452,0.0452,0.0452,PEMMDB 2030: must-run units x share
+BE00,gasOld2,2035,must_run,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,PEMMDB 2035: must-run units x share
+BE00,gasOld2,2040,must_run,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,PEMMDB 2040: must-run units x share
+BE00,gasOld2,2050,must_run,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,0.0486,PEMMDB 2050: must-run units x share
+BE00,coalOld2,,must_run,0.0625,0.0625,0.0625,0.0625,0.0625,0.0625,0.0625,0.0625,0.0625,0.0625,0.0625,0.0625,"PEMMDB 2030, 2035, 2040, 2050: must-run units x share"
+BE00,nuclear,,availability,0.8,0.8,0.8,0.5981,0.5981,0.5981,0.5981,0.5981,0.5981,0.5981,0.8,0.8,"PEMMDB 2030, 2035, 2040: the zone's forced outage, its own planned days"
+CH00,nuclear,,must_run,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,"PEMMDB 2030, 2035, 2040: must-run units x share"
+CZ00,nuclear,2030,must_run,0.1667,0.1667,0.1667,0.1667,0.1667,0.1667,0.1667,0.1667,0.1667,0.1667,0.1667,0.1667,PEMMDB 2030: must-run units x share
+CZ00,nuclear,2035,must_run,0.2857,0.2857,0.2857,0.2857,0.2857,0.2857,0.2857,0.2857,0.2857,0.2857,0.2857,0.2857,PEMMDB 2035: must-run units x share
+CZ00,nuclear,2040,must_run,0.2222,0.2222,0.2222,0.2222,0.2222,0.2222,0.2222,0.2222,0.2222,0.2222,0.2222,0.2222,PEMMDB 2040: must-run units x share
+CZ00,nuclear,2050,must_run,0.3333,0.3333,0.3333,0.3333,0.3333,0.3333,0.3333,0.3333,0.3333,0.3333,0.3333,0.3333,PEMMDB 2050: must-run units x share
+DE00,gasCCGTNew,,availability,0.9527,0.9527,0.9527,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.9527,0.9527,"PEMMDB 2030, 2035, 2040: the zone's forced outage, its own planned days"
+DE00,gasCCGTNew,2030,must_run,0.0501,0.0488,0.0393,0.0242,0.013,0.0077,0.0068,0.0068,0.0096,0.0232,0.0388,0.0497,PEMMDB 2030: must-run units x share
+DE00,gasCCGTNew,2035,must_run,0.0336,0.0308,0.0266,0.0152,0.0082,0.0048,0.0042,0.0042,0.006,0.0146,0.0262,0.0313,PEMMDB 2035: must-run units x share
+DE00,gasCCGTOld1,,availability,0.9527,0.9527,0.9527,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.9527,0.9527,"PEMMDB 2030, 2035: the zone's forced outage, its own planned days"
+DE00,gasCCGTOld1,2030,must_run,0.375,0.3647,0.2864,0.1846,0.0804,0.041,0.0359,0.0357,0.0667,0.1411,0.2825,0.372,PEMMDB 2030: must-run units x share
+DE00,gasCCGTOld1,2035,must_run,0.4695,0.4564,0.4193,0.3242,0.2354,0.1794,0.1567,0.1561,0.1946,0.3096,0.4135,0.4653,PEMMDB 2035: must-run units x share
+DE00,gasCCGTOld2,,availability,0.9527,0.9527,0.9527,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.9527,0.9527,"PEMMDB 2030, 2035: the zone's forced outage, its own planned days"
+DE00,gasCCGTOld2,2030,must_run,0.2826,0.2677,0.2256,0.1339,0.0714,0.0434,0.0331,0.0329,0.0501,0.1231,0.216,0.2804,PEMMDB 2030: must-run units x share
+DE00,gasCCGTOld2,2035,must_run,0.4695,0.4564,0.4193,0.2594,0.1177,0.0718,0.047,0.0468,0.0778,0.2167,0.4135,0.4653,PEMMDB 2035: must-run units x share
+DE00,gasCCGTpresent1,,availability,0.9527,0.9527,0.9527,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.9527,0.9527,"PEMMDB 2030, 2035: the zone's forced outage, its own planned days"
+DE00,gasCCGTpresent1,2030,must_run,0.376,0.3577,0.2976,0.1843,0.1004,0.0608,0.0477,0.0475,0.0731,0.1707,0.2937,0.3644,PEMMDB 2030: must-run units x share
+DE00,gasCCGTpresent1,2035,must_run,0.4695,0.4564,0.4193,0.281,0.1412,0.0837,0.0627,0.0624,0.1038,0.2477,0.4135,0.4653,PEMMDB 2035: must-run units x share
+DE00,gasCCGTpresent2,,availability,0.9527,0.9527,0.9527,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.9527,0.9527,"PEMMDB 2030, 2035: the zone's forced outage, its own planned days"
+DE00,gasCCGTpresent2,2030,must_run,0.135,0.1285,0.1073,0.0649,0.034,0.0205,0.015,0.0149,0.0234,0.0582,0.1033,0.1339,PEMMDB 2030: must-run units x share
+DE00,gasCCGTpresent2,2035,must_run,0.3379,0.3286,0.2686,0.1696,0.0859,0.0514,0.0387,0.0386,0.0556,0.1496,0.265,0.3349,PEMMDB 2035: must-run units x share
+DE00,gasOld1,,availability,0.9527,0.9527,0.9527,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.9527,0.9527,"PEMMDB 2030, 2035: the zone's forced outage, its own planned days"
+DE00,gasOld1,2030,must_run,0.2595,0.253,0.212,0.1341,0.0757,0.0477,0.0382,0.0381,0.0537,0.1247,0.2094,0.2575,PEMMDB 2030: must-run units x share
+DE00,gasOld1,2035,must_run,0.4695,0.4564,0.3145,0.1621,0.1177,0.0449,0.0392,0.039,0.0486,0.1548,0.3101,0.4653,PEMMDB 2035: must-run units x share
+DE00,gasOld2,,availability,0.9527,0.9527,0.9527,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.9527,0.9527,"PEMMDB 2030, 2035: the zone's forced outage, its own planned days"
+DE00,gasOld2,2030,must_run,0.3752,0.3651,0.3023,0.1843,0.0979,0.0565,0.0455,0.0412,0.0663,0.1683,0.2983,0.3722,PEMMDB 2030: must-run units x share
+DE00,gasOld2,2035,must_run,0.4695,0.4564,0.4193,0.2861,0.1385,0.0844,0.0645,0.0643,0.103,0.255,0.4135,0.4653,PEMMDB 2035: must-run units x share
+DE00,gasOCGTnew,,availability,0.9527,0.9527,0.9527,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.9527,0.9527,"PEMMDB 2030, 2035, 2040: the zone's forced outage, its own planned days"
+DE00,gasOCGTnew,2030,must_run,0.0331,0.031,0.0275,0.0172,0.0103,0.0065,0.0054,0.0054,0.0076,0.0157,0.026,0.0328,PEMMDB 2030: must-run units x share
+DE00,gasOCGTnew,2035,must_run,0.0099,0.0097,0.0082,0.0053,0.003,0.0021,0.0015,0.0015,0.0022,0.0051,0.0081,0.0099,PEMMDB 2035: must-run units x share
+DE00,gasOCGTnew,2040,must_run,0.0018,0.0017,0.0016,0.0012,0.0009,0.0007,0.0006,0.0006,0.0007,0.0012,0.0016,0.0018,PEMMDB 2040: must-run units x share
+DE00,gasOCGTold,,availability,0.9527,0.9527,0.9527,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.9527,0.9527,"PEMMDB 2030, 2035: the zone's forced outage, its own planned days"
+DE00,gasOCGTold,2030,must_run,0.2649,0.2578,0.2366,0.1841,0.1182,0.0706,0.0552,0.0541,0.0827,0.1761,0.2335,0.2629,PEMMDB 2030: must-run units x share
+DE00,gasOCGTold,2035,must_run,0.4135,0.402,0.3693,0.2855,0.2073,0.1579,0.138,0.1375,0.1714,0.2727,0.3641,0.4098,PEMMDB 2035: must-run units x share
+DE00,coalNew,,availability,0.9362,0.9362,0.9362,0.5468,0.5468,0.5468,0.5468,0.5468,0.5468,0.5468,0.9362,0.9362,"PEMMDB 2030: the zone's forced outage, its own planned days"
+DE00,coalNew,,must_run,0.1127,0.1093,0.0799,0.0465,0.0225,0.0085,0.0076,0.0076,0.0186,0.0444,0.0789,0.1119,PEMMDB 2030: must-run units x share
+DE00,coalOld1,,availability,0.9362,0.9362,0.9362,0.5468,0.5468,0.5468,0.5468,0.5468,0.5468,0.5468,0.9362,0.9362,"PEMMDB 2030: the zone's forced outage, its own planned days"
+DE00,coalOld1,,must_run,0.1246,0.1211,0.1115,0.0667,0.0336,0.0267,0.0122,0.0121,0.0286,0.0639,0.1103,0.1238,PEMMDB 2030: must-run units x share
+DE00,coalOld2,,availability,0.9362,0.9362,0.9362,0.5468,0.5468,0.5468,0.5468,0.5468,0.5468,0.5468,0.9362,0.9362,"PEMMDB 2030: the zone's forced outage, its own planned days"
+DE00,coalOld2,,must_run,0.0944,0.0916,0.084,0.0494,0.0242,0.0093,0.0084,0.0084,0.0101,0.0472,0.083,0.0938,PEMMDB 2030: must-run units x share
+DE00,oilHeavyOld1,,availability,0.961,0.961,0.961,0.7993,0.7993,0.7993,0.7993,0.7993,0.7993,0.7993,0.961,0.961,"PEMMDB 2030, 2035: the zone's forced outage, its own planned days"
+DE00,hydrogenCCGT,,availability,0.9527,0.9527,0.9527,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.9527,0.9527,"PEMMDB 2030, 2035, 2040, 2050: the zone's forced outage, its own planned days"
+DE00,hydrogenOCGT,,availability,0.9527,0.9527,0.9527,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.6411,0.9527,0.9527,"PEMMDB 2030, 2035, 2040, 2050: the zone's forced outage, its own planned days"
+DE00,ligniteNew,,availability,0.9793,0.9793,0.9793,0.7093,0.7093,0.7093,0.7093,0.7093,0.7093,0.7093,0.9793,0.9793,"PEMMDB 2030, 2035: the zone's forced outage, its own planned days"
+DE00,ligniteNew,2030,must_run,0.0561,0.0544,0.0248,0.0193,0.014,0.0106,0.0095,0.0094,0.0116,0.0184,0.0246,0.0557,PEMMDB 2030: must-run units x share
+DE00,ligniteNew,2035,must_run,0.0849,0.0821,0.0754,0.0292,0.0212,0.0162,0.0142,0.0141,0.0175,0.0279,0.0745,0.084,PEMMDB 2035: must-run units x share
+DE00,ligniteOld1,,availability,0.9793,0.9793,0.9793,0.7093,0.7093,0.7093,0.7093,0.7093,0.7093,0.7093,0.9793,0.9793,"PEMMDB 2030: the zone's forced outage, its own planned days"
+DE00,ligniteOld1,,must_run,0.1364,0.1329,0.1234,0.0672,0.0528,0.0218,0.0202,0.0202,0.0231,0.0648,0.1222,0.1356,PEMMDB 2030: must-run units x share
+DE00,ligniteOld2,,availability,0.9793,0.9793,0.9793,0.7093,0.7093,0.7093,0.7093,0.7093,0.7093,0.7093,0.9793,0.9793,"PEMMDB 2030, 2035: the zone's forced outage, its own planned days"
+DE00,ligniteOld2,2030,must_run,0.05,0.0323,0.0295,0.023,0.0083,0.0063,0.0056,0.0056,0.0069,0.0109,0.0292,0.0496,PEMMDB 2030: must-run units x share
+DE00,ligniteOld2,2035,must_run,0.0662,0.064,0.0588,0.0456,0.0331,0.0252,0.0221,0.022,0.0273,0.0435,0.0581,0.0655,PEMMDB 2035: must-run units x share
+DKE1,gasCCGTOld2,,availability,0.846,0.846,0.846,0.7393,0.7393,0.7393,0.7393,0.7393,0.7393,0.7393,0.846,0.846,"PEMMDB 2030, 2035, 2040, 2050: the zone's forced outage, its own planned days"
+DKE1,gasOCGTnew,2030,availability,0.9743,0.9743,0.9743,0.9151,0.9151,0.9151,0.9151,0.9151,0.9151,0.9151,0.9743,0.9743,"PEMMDB 2030: the zone's forced outage, its own planned days"
+DKE1,gasOCGTnew,2035,availability,0.9721,0.9721,0.9721,0.9131,0.9131,0.9131,0.9131,0.9131,0.9131,0.9131,0.9721,0.9721,"PEMMDB 2035: the zone's forced outage, its own planned days"
+DKE1,gasOCGTnew,2040,availability,0.9716,0.9716,0.9716,0.9126,0.9126,0.9126,0.9126,0.9126,0.9126,0.9126,0.9716,0.9716,"PEMMDB 2040: the zone's forced outage, its own planned days"
+DKE1,gasOCGTnew,2050,availability,0.9576,0.9576,0.9576,0.8994,0.8994,0.8994,0.8994,0.8994,0.8994,0.8994,0.9576,0.9576,"PEMMDB 2050: the zone's forced outage, its own planned days"
+DKE1,gasOCGTold,2030,availability,0.9597,0.9597,0.9597,0.9014,0.9014,0.9014,0.9014,0.9014,0.9014,0.9014,0.9597,0.9597,"PEMMDB 2030: the zone's forced outage, its own planned days"
+DKE1,gasOCGTold,2035,availability,0.9586,0.9586,0.9586,0.9003,0.9003,0.9003,0.9003,0.9003,0.9003,0.9003,0.9586,0.9586,"PEMMDB 2035: the zone's forced outage, its own planned days"
+DKE1,gasOCGTold,2040,availability,0.9576,0.9576,0.9576,0.8994,0.8994,0.8994,0.8994,0.8994,0.8994,0.8994,0.9576,0.9576,"PEMMDB 2040: the zone's forced outage, its own planned days"
+DKE1,gasOCGTold,2050,availability,0.9572,0.9572,0.9572,0.899,0.899,0.899,0.899,0.899,0.899,0.899,0.9572,0.9572,"PEMMDB 2050: the zone's forced outage, its own planned days"
+DKE1,coalNew,,availability,0.92,0.92,0.92,0.8039,0.8039,0.8039,0.8039,0.8039,0.8039,0.8039,0.92,0.92,"PEMMDB 2030, 2035, 2040, 2050: the zone's forced outage, its own planned days"
+DKE1,coalOld1,2030,availability,0.8731,0.8731,0.8731,0.7629,0.7629,0.7629,0.7629,0.7629,0.7629,0.7629,0.8731,0.8731,"PEMMDB 2030: the zone's forced outage, its own planned days"
+DKE1,coalOld1,2035,availability,0.8691,0.8691,0.8691,0.7594,0.7594,0.7594,0.7594,0.7594,0.7594,0.7594,0.8691,0.8691,"PEMMDB 2035: the zone's forced outage, its own planned days"
+DKE1,coalOld1,2040,availability,0.8691,0.8691,0.8691,0.7594,0.7594,0.7594,0.7594,0.7594,0.7594,0.7594,0.8691,0.8691,"PEMMDB 2040: the zone's forced outage, its own planned days"
+DKE1,coalOld1,2050,availability,0.8691,0.8691,0.8691,0.7594,0.7594,0.7594,0.7594,0.7594,0.7594,0.7594,0.8691,0.8691,"PEMMDB 2050: the zone's forced outage, its own planned days"
+DKE1,OilLightOld,,availability,0.9177,0.9177,0.9177,0.8619,0.8619,0.8619,0.8619,0.8619,0.8619,0.8619,0.9177,0.9177,"PEMMDB 2030, 2035, 2040, 2050: the zone's forced outage, its own planned days"
+DKW1,gasCCGTOld1,2030,availability,0.8872,0.8872,0.8872,0.7753,0.7753,0.7753,0.7753,0.7753,0.7753,0.7753,0.8872,0.8872,"PEMMDB 2030: the zone's forced outage, its own planned days"
+DKW1,gasCCGTOld1,2035,availability,0.8872,0.8872,0.8872,0.7753,0.7753,0.7753,0.7753,0.7753,0.7753,0.7753,0.8872,0.8872,"PEMMDB 2035: the zone's forced outage, its own planned days"
+DKW1,gasCCGTOld1,2040,availability,0.9285,0.9285,0.9285,0.8114,0.8114,0.8114,0.8114,0.8114,0.8114,0.8114,0.9285,0.9285,"PEMMDB 2040: the zone's forced outage, its own planned days"
+DKW1,gasCCGTOld1,2050,availability,0.9285,0.9285,0.9285,0.8114,0.8114,0.8114,0.8114,0.8114,0.8114,0.8114,0.9285,0.9285,"PEMMDB 2050: the zone's forced outage, its own planned days"
+DKW1,gasCCGTOld2,,availability,0.846,0.846,0.846,0.7393,0.7393,0.7393,0.7393,0.7393,0.7393,0.7393,0.846,0.846,"PEMMDB 2030, 2035, 2040: the zone's forced outage, its own planned days"
+DKW1,gasOCGTnew,2030,availability,0.9831,0.9831,0.9831,0.9233,0.9233,0.9233,0.9233,0.9233,0.9233,0.9233,0.9831,0.9831,"PEMMDB 2030: the zone's forced outage, its own planned days"
+DKW1,gasOCGTnew,2035,availability,0.9864,0.9864,0.9864,0.9265,0.9265,0.9265,0.9265,0.9265,0.9265,0.9265,0.9864,0.9864,"PEMMDB 2035: the zone's forced outage, its own planned days"
+DKW1,gasOCGTnew,2040,availability,0.9861,0.9861,0.9861,0.9262,0.9262,0.9262,0.9262,0.9262,0.9262,0.9262,0.9861,0.9861,"PEMMDB 2040: the zone's forced outage, its own planned days"
+DKW1,gasOCGTnew,2050,availability,0.9805,0.9805,0.9805,0.921,0.921,0.921,0.921,0.921,0.921,0.921,0.9805,0.9805,"PEMMDB 2050: the zone's forced outage, its own planned days"
+DKW1,gasOCGTold,,availability,1.0,1.0,1.0,0.9393,0.9393,0.9393,0.9393,0.9393,0.9393,0.9393,1.0,1.0,"PEMMDB 2030, 2035, 2040, 2050: the zone's forced outage, its own planned days"
+DKW1,coalOld1,2030,availability,0.891,0.891,0.891,0.7785,0.7785,0.7785,0.7785,0.7785,0.7785,0.7785,0.891,0.891,"PEMMDB 2030: the zone's forced outage, its own planned days"
+DKW1,coalOld1,2035,availability,0.8909,0.8909,0.8909,0.7785,0.7785,0.7785,0.7785,0.7785,0.7785,0.7785,0.8909,0.8909,"PEMMDB 2035: the zone's forced outage, its own planned days"
+DKW1,coalOld1,2040,availability,0.8882,0.8882,0.8882,0.7762,0.7762,0.7762,0.7762,0.7762,0.7762,0.7762,0.8882,0.8882,"PEMMDB 2040: the zone's forced outage, its own planned days"
+DKW1,coalOld1,2050,availability,0.8882,0.8882,0.8882,0.7762,0.7762,0.7762,0.7762,0.7762,0.7762,0.7762,0.8882,0.8882,"PEMMDB 2050: the zone's forced outage, its own planned days"
+DKW1,OilLightOld,2030,availability,0.8884,0.8884,0.8884,0.8344,0.8344,0.8344,0.8344,0.8344,0.8344,0.8344,0.8884,0.8884,"PEMMDB 2030: the zone's forced outage, its own planned days"
+DKW1,OilLightOld,2035,availability,0.8844,0.8844,0.8844,0.8307,0.8307,0.8307,0.8307,0.8307,0.8307,0.8307,0.8844,0.8844,"PEMMDB 2035: the zone's forced outage, its own planned days"
+DKW1,OilLightOld,2040,availability,0.8844,0.8844,0.8844,0.8307,0.8307,0.8307,0.8307,0.8307,0.8307,0.8307,0.8844,0.8844,"PEMMDB 2040: the zone's forced outage, its own planned days"
+DKW1,OilLightOld,2050,availability,0.8844,0.8844,0.8844,0.8307,0.8307,0.8307,0.8307,0.8307,0.8307,0.8307,0.8844,0.8844,"PEMMDB 2050: the zone's forced outage, its own planned days"
+EE00,gasOCGTnew,2035,availability,0.974,0.974,0.974,0.9148,0.9148,0.9148,0.9148,0.9148,0.9148,0.9148,0.974,0.974,"PEMMDB 2035: the zone's forced outage, its own planned days"
+EE00,oilshaleNew,,availability,0.88,0.88,0.88,0.7566,0.7566,0.7566,0.7566,0.7566,0.7566,0.7566,0.88,0.88,"PEMMDB 2030: the zone's forced outage, its own planned days"
+ES00,gasCCGTpresent1,,availability,0.91,0.91,0.91,0.7952,0.7952,0.7952,0.7952,0.7952,0.7952,0.7952,0.91,0.91,"PEMMDB 2030, 2035, 2040, 2050: the zone's forced outage, its own planned days"
+ES00,gasCCGTpresent1,2030,must_run,0.0063,0.0063,0.0063,0.0063,0.0063,0.0063,0.0063,0.0063,0.0063,0.0063,0.0063,0.0063,PEMMDB 2030: must-run units x share
+ES00,gasCCGTpresent1,2035,must_run,0.013,0.013,0.013,0.013,0.013,0.013,0.013,0.013,0.013,0.013,0.013,0.013,PEMMDB 2035: must-run units x share
+ES00,gasCCGTpresent1,2040,must_run,0.013,0.013,0.013,0.013,0.013,0.013,0.013,0.013,0.013,0.013,0.013,0.013,PEMMDB 2040: must-run units x share
+ES00,nuclear,,must_run,0.3577,0.3577,0.3577,0.3577,0.3577,0.3577,0.3577,0.3577,0.3577,0.3577,0.3577,0.3577,PEMMDB 2030: must-run units x share
+FI00,gasCCGTOld2,,availability,0.96,0.96,0.96,0.5226,0.5226,0.5226,0.5226,0.5226,0.5226,0.5226,0.96,0.96,"PEMMDB 2030, 2035: the zone's forced outage, its own planned days"
+FI00,gasCCGTOld2,,must_run,0.6731,0.6839,0.5807,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5249,0.614,"PEMMDB 2030, 2035: must-run units x share"
+FI00,gasCCGTpresent1,,availability,0.96,0.96,0.96,0.0179,0.0179,0.0179,0.0179,0.0179,0.0179,0.0179,0.96,0.96,"PEMMDB 2030, 2035: the zone's forced outage, its own planned days"
+FI00,gasOCGTnew,2030,availability,0.96,0.96,0.96,0.8398,0.8398,0.8398,0.8398,0.8398,0.8398,0.8398,0.96,0.96,"PEMMDB 2030: the zone's forced outage, its own planned days"
+FI00,gasOCGTnew,2035,availability,0.96,0.96,0.96,0.8597,0.8597,0.8597,0.8597,0.8597,0.8597,0.8597,0.96,0.96,"PEMMDB 2035: the zone's forced outage, its own planned days"
+FI00,gasOCGTnew,2040,availability,0.96,0.96,0.96,0.8597,0.8597,0.8597,0.8597,0.8597,0.8597,0.8597,0.96,0.96,"PEMMDB 2040: the zone's forced outage, its own planned days"
+FI00,gasOCGTnew,2050,availability,0.96,0.96,0.96,0.8597,0.8597,0.8597,0.8597,0.8597,0.8597,0.8597,0.96,0.96,"PEMMDB 2050: the zone's forced outage, its own planned days"
+FI00,gasOCGTold,,availability,0.96,0.96,0.96,0.8254,0.8254,0.8254,0.8254,0.8254,0.8254,0.8254,0.96,0.96,"PEMMDB 2030: the zone's forced outage, its own planned days"
+FI00,coalNew,,availability,0.96,0.96,0.96,0.7729,0.7729,0.7729,0.7729,0.7729,0.7729,0.7729,0.96,0.96,"PEMMDB 2030, 2035, 2040, 2050: the zone's forced outage, its own planned days"
+FI00,coalNew,,must_run,0.6427,0.6528,0.6023,0.5102,0.431,0.3645,0.2538,0.3427,0.3826,0.4559,0.5609,0.6091,"PEMMDB 2030, 2035, 2040, 2050: must-run units x share"
+FI00,coalOld1,2030,availability,0.96,0.96,0.96,0.6788,0.6788,0.6788,0.6788,0.6788,0.6788,0.6788,0.96,0.96,"PEMMDB 2030: the zone's forced outage, its own planned days"
+FI00,coalOld1,2035,availability,0.96,0.96,0.96,0.6908,0.6908,0.6908,0.6908,0.6908,0.6908,0.6908,0.96,0.96,"PEMMDB 2035: the zone's forced outage, its own planned days"
+FI00,coalOld1,2030,must_run,0.4542,0.4615,0.3919,0.2886,0.2699,0.2699,0.2699,0.2699,0.2699,0.2726,0.3449,0.4143,PEMMDB 2030: must-run units x share
+FI00,coalOld2,2030,availability,0.96,0.96,0.96,0.545,0.545,0.545,0.545,0.545,0.545,0.545,0.96,0.96,"PEMMDB 2030: the zone's forced outage, its own planned days"
+FI00,coalOld2,2035,availability,0.96,0.96,0.96,0.545,0.545,0.545,0.545,0.545,0.545,0.545,0.96,0.96,"PEMMDB 2035: the zone's forced outage, its own planned days"
+FI00,coalOld2,2040,availability,0.96,0.96,0.96,0.8254,0.8254,0.8254,0.8254,0.8254,0.8254,0.8254,0.96,0.96,"PEMMDB 2040: the zone's forced outage, its own planned days"
+FI00,coalOld2,2050,availability,0.96,0.96,0.96,0.8254,0.8254,0.8254,0.8254,0.8254,0.8254,0.8254,0.96,0.96,"PEMMDB 2050: the zone's forced outage, its own planned days"
+FI00,coalOld2,2030,must_run,0.648,0.6582,0.5986,0.5001,0.4607,0.4176,0.4,0.405,0.42,0.4587,0.5522,0.6099,PEMMDB 2030: must-run units x share
+FI00,coalOld2,2035,must_run,0.648,0.6582,0.5986,0.5001,0.4607,0.4176,0.4,0.405,0.42,0.4587,0.5522,0.6099,PEMMDB 2035: must-run units x share
+FI00,coalOld2,2040,must_run,0.6301,0.6399,0.6113,0.5519,0.5041,0.4302,0.4,0.4086,0.4342,0.4978,0.5816,0.607,PEMMDB 2040: must-run units x share
+FI00,coalOld2,2050,must_run,0.6301,0.6399,0.6113,0.5519,0.5041,0.4302,0.4,0.4086,0.4342,0.4978,0.5816,0.607,PEMMDB 2050: must-run units x share
+FI00,nuclear,2030,availability,0.9695,0.9695,0.9695,0.8643,0.8643,0.8643,0.8643,0.8643,0.8643,0.8643,0.9695,0.9695,"PEMMDB 2030: the zone's forced outage, its own planned days"
+FI00,nuclear,2035,availability,0.9695,0.9695,0.9695,0.8643,0.8643,0.8643,0.8643,0.8643,0.8643,0.8643,0.9695,0.9695,"PEMMDB 2035: the zone's forced outage, its own planned days"
+FI00,nuclear,2040,availability,0.9695,0.9695,0.9695,0.8643,0.8643,0.8643,0.8643,0.8643,0.8643,0.8643,0.9695,0.9695,"PEMMDB 2040: the zone's forced outage, its own planned days"
+FI00,nuclear,2050,availability,0.9664,0.9664,0.9664,0.8706,0.8706,0.8706,0.8706,0.8706,0.8706,0.8706,0.9664,0.9664,"PEMMDB 2050: the zone's forced outage, its own planned days"
+FI00,nuclear,,must_run,0.93,0.93,0.93,0.93,0.93,0.93,0.93,0.93,0.93,0.93,0.93,0.93,"PEMMDB 2030, 2035, 2040, 2050: must-run units x share"
+FR00,nuclear,,availability,0.955,0.955,0.955,0.714,0.714,0.714,0.714,0.714,0.714,0.714,0.955,0.955,"PEMMDB 2030, 2035, 2040, 2050: the zone's forced outage, the class's planned days"
+FR00,nuclear,2030,must_run,0.0421,0.0421,0.0421,0.0421,0.0421,0.0421,0.0421,0.0421,0.0421,0.0421,0.0421,0.0421,PEMMDB 2030: must-run units x share
+FR00,nuclear,2035,must_run,0.0421,0.0421,0.0421,0.0421,0.0421,0.0421,0.0421,0.0421,0.0421,0.0421,0.0421,0.0421,PEMMDB 2035: must-run units x share
+FR00,nuclear,2040,must_run,0.0393,0.0393,0.0393,0.0393,0.0393,0.0393,0.0393,0.0393,0.0393,0.0393,0.0393,0.0393,PEMMDB 2040: must-run units x share
+FR00,nuclear,2050,must_run,0.0533,0.0533,0.0533,0.0533,0.0533,0.0533,0.0533,0.0533,0.0533,0.0533,0.0533,0.0533,PEMMDB 2050: must-run units x share
+IE00,gasCCGTpresent1,2030,must_run,0.004,0.004,0.004,0.004,0.004,0.004,0.004,0.004,0.004,0.004,0.004,0.004,PEMMDB 2030: must-run units x share
+IE00,gasOCGTnew,2030,availability,0.9552,0.9552,0.9552,0.8934,0.8934,0.8934,0.8934,0.8934,0.8934,0.8934,0.9552,0.9552,"PEMMDB 2030: the zone's forced outage, its own planned days"
+IE00,gasOCGTnew,2035,availability,0.9552,0.9552,0.9552,0.8934,0.8934,0.8934,0.8934,0.8934,0.8934,0.8934,0.9552,0.9552,"PEMMDB 2035: the zone's forced outage, its own planned days"
+IE00,gasOCGTnew,2040,availability,0.9552,0.9552,0.9552,0.8934,0.8934,0.8934,0.8934,0.8934,0.8934,0.8934,0.9552,0.9552,"PEMMDB 2040: the zone's forced outage, its own planned days"
+IE00,gasOCGTnew,2050,availability,0.9604,0.9604,0.9604,0.8946,0.8946,0.8946,0.8946,0.8946,0.8946,0.8946,0.9604,0.9604,"PEMMDB 2050: the zone's forced outage, its own planned days"
+IE00,OilLightOld,,availability,0.9725,0.9725,0.9725,0.877,0.877,0.877,0.877,0.877,0.877,0.877,0.9725,0.9725,"PEMMDB 2030, 2035, 2040, 2050: the zone's forced outage, its own planned days"
+ITCN,gasCCGTOld2,,must_run,0.1428,0.1428,0.1428,0.1428,0.1428,0.1428,0.1428,0.1428,0.1428,0.1428,0.1428,0.1428,"PEMMDB 2030, 2035, 2040, 2050: must-run units x share"
+ITCN,gasOld1,,must_run,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,"PEMMDB 2030, 2035, 2040, 2050: must-run units x share"
+ITCN,gasOCGTold,,must_run,0.0116,0.0116,0.0116,0.0116,0.0116,0.0116,0.0116,0.0116,0.0116,0.0116,0.0116,0.0116,"PEMMDB 2030, 2035, 2040, 2050: must-run units x share"
+ITN1,gasCCGTCCS,2030,availability,0.95,0.95,0.95,0.838,0.838,0.838,0.838,0.838,0.838,0.838,0.95,0.95,"PEMMDB 2030: the zone's forced outage, its own planned days"
+ITN1,gasCCGTCCS,2035,availability,0.9472,0.9472,0.9472,0.8298,0.8298,0.8298,0.8298,0.8298,0.8298,0.8298,0.9472,0.9472,"PEMMDB 2035: the zone's forced outage, its own planned days"
+ITN1,gasCCGTCCS,2040,availability,0.9449,0.9449,0.9449,0.8276,0.8276,0.8276,0.8276,0.8276,0.8276,0.8276,0.9449,0.9449,"PEMMDB 2040: the zone's forced outage, its own planned days"
+ITN1,gasCCGTCCS,2050,availability,0.9449,0.9449,0.9449,0.8276,0.8276,0.8276,0.8276,0.8276,0.8276,0.8276,0.9449,0.9449,"PEMMDB 2050: the zone's forced outage, its own planned days"
+ITN1,gasCCGTCCS,2035,must_run,0.0204,0.0189,0.0137,0.0114,0.0113,0.0113,0.0113,0.0113,0.0113,0.0114,0.0122,0.0179,PEMMDB 2035: must-run units x share
+ITN1,gasCCGTCCS,2040,must_run,0.0864,0.0805,0.0583,0.047,0.047,0.047,0.047,0.047,0.047,0.047,0.0518,0.0761,PEMMDB 2040: must-run units x share
+ITN1,gasCCGTCCS,2050,must_run,0.0864,0.0805,0.0583,0.047,0.047,0.047,0.047,0.047,0.047,0.047,0.0518,0.0761,PEMMDB 2050: must-run units x share
+ITN1,gasCCGTOld1,2030,availability,0.925,0.925,0.925,0.8083,0.8083,0.8083,0.8083,0.8083,0.8083,0.8083,0.925,0.925,"PEMMDB 2030: the zone's forced outage, its own planned days"
+ITN1,gasCCGTOld1,2035,availability,0.9276,0.9276,0.9276,0.8105,0.8105,0.8105,0.8105,0.8105,0.8105,0.8105,0.9276,0.9276,"PEMMDB 2035: the zone's forced outage, its own planned days"
+ITN1,gasCCGTOld1,2040,availability,0.9276,0.9276,0.9276,0.8105,0.8105,0.8105,0.8105,0.8105,0.8105,0.8105,0.9276,0.9276,"PEMMDB 2040: the zone's forced outage, its own planned days"
+ITN1,gasCCGTOld1,2050,availability,0.9276,0.9276,0.9276,0.8105,0.8105,0.8105,0.8105,0.8105,0.8105,0.8105,0.9276,0.9276,"PEMMDB 2050: the zone's forced outage, its own planned days"
+ITN1,gasCCGTOld1,2030,must_run,0.0891,0.0846,0.0744,0.0662,0.0653,0.0653,0.0653,0.0653,0.0653,0.0662,0.072,0.0813,PEMMDB 2030: must-run units x share
+ITN1,gasCCGTOld1,2035,must_run,0.1564,0.1487,0.1306,0.1163,0.1147,0.1147,0.1147,0.1147,0.1147,0.1163,0.1265,0.1428,PEMMDB 2035: must-run units x share
+ITN1,gasCCGTOld1,2040,must_run,0.1564,0.1487,0.1306,0.1163,0.1147,0.1147,0.1147,0.1147,0.1147,0.1163,0.1265,0.1428,PEMMDB 2040: must-run units x share
+ITN1,gasCCGTOld1,2050,must_run,0.1564,0.1487,0.1306,0.1163,0.1147,0.1147,0.1147,0.1147,0.1147,0.1163,0.1265,0.1428,PEMMDB 2050: must-run units x share
+ITN1,gasCCGTOld2,2030,availability,0.941,0.941,0.941,0.8243,0.8243,0.8243,0.8243,0.8243,0.8243,0.8243,0.941,0.941,"PEMMDB 2030: the zone's forced outage, its own planned days"
+ITN1,gasCCGTOld2,2035,availability,0.9406,0.9406,0.9406,0.8242,0.8242,0.8242,0.8242,0.8242,0.8242,0.8242,0.9406,0.9406,"PEMMDB 2035: the zone's forced outage, its own planned days"
+ITN1,gasCCGTOld2,2040,availability,0.9408,0.9408,0.9408,0.825,0.825,0.825,0.825,0.825,0.825,0.825,0.9408,0.9408,"PEMMDB 2040: the zone's forced outage, its own planned days"
+ITN1,gasCCGTOld2,2050,availability,0.9363,0.9363,0.9363,0.8218,0.8218,0.8218,0.8218,0.8218,0.8218,0.8218,0.9363,0.9363,"PEMMDB 2050: the zone's forced outage, its own planned days"
+ITN1,gasCCGTOld2,2030,must_run,0.0369,0.0344,0.025,0.0205,0.0205,0.0205,0.0205,0.0205,0.0205,0.0205,0.0222,0.0325,PEMMDB 2030: must-run units x share
+ITN1,gasCCGTOld2,2035,must_run,0.0272,0.0254,0.0185,0.0149,0.0149,0.0149,0.0149,0.0149,0.0149,0.0149,0.0164,0.0241,PEMMDB 2035: must-run units x share
+ITN1,gasCCGTOld2,2040,must_run,0.0004,0.0004,0.0003,0.0002,0.0002,0.0002,0.0002,0.0002,0.0002,0.0002,0.0002,0.0004,PEMMDB 2040: must-run units x share
+ITN1,gasCCGTOld2,2050,must_run,0.0015,0.0014,0.0011,0.0008,0.0008,0.0008,0.0008,0.0008,0.0008,0.0008,0.0009,0.0014,PEMMDB 2050: must-run units x share
+ITN1,gasCCGTpresent1,,availability,0.95,0.95,0.95,0.8923,0.8923,0.8923,0.8923,0.8923,0.8923,0.8923,0.95,0.95,"PEMMDB 2030: the zone's forced outage, its own planned days"
+ITN1,gasOld1,2030,availability,0.922,0.922,0.922,0.8098,0.8098,0.8098,0.8098,0.8098,0.8098,0.8098,0.922,0.922,"PEMMDB 2030: the zone's forced outage, its own planned days"
+ITN1,gasOld1,2035,availability,0.923,0.923,0.923,0.8125,0.8125,0.8125,0.8125,0.8125,0.8125,0.8125,0.923,0.923,"PEMMDB 2035: the zone's forced outage, its own planned days"
+ITN1,gasOld1,2040,availability,0.923,0.923,0.923,0.8125,0.8125,0.8125,0.8125,0.8125,0.8125,0.8125,0.923,0.923,"PEMMDB 2040: the zone's forced outage, its own planned days"
+ITN1,gasOld1,2050,availability,0.923,0.923,0.923,0.8125,0.8125,0.8125,0.8125,0.8125,0.8125,0.8125,0.923,0.923,"PEMMDB 2050: the zone's forced outage, its own planned days"
+ITN1,gasOld1,2030,must_run,0.2012,0.187,0.1289,0.0229,0.0155,0.0155,0.0155,0.0155,0.0155,0.0229,0.0951,0.1763,PEMMDB 2030: must-run units x share
+ITN1,gasOld1,2035,must_run,0.118,0.1096,0.0756,0.0199,0.0193,0.0193,0.0193,0.0193,0.0193,0.0199,0.0558,0.1034,PEMMDB 2035: must-run units x share
+ITN1,gasOld1,2040,must_run,0.118,0.1096,0.0756,0.0199,0.0193,0.0193,0.0193,0.0193,0.0193,0.0199,0.0558,0.1034,PEMMDB 2040: must-run units x share
+ITN1,gasOld1,2050,must_run,0.118,0.1096,0.0756,0.0199,0.0193,0.0193,0.0193,0.0193,0.0193,0.0199,0.0558,0.1034,PEMMDB 2050: must-run units x share
+ITN1,gasOld2,2030,availability,0.9336,0.9336,0.9336,0.8296,0.8296,0.8296,0.8296,0.8296,0.8296,0.8296,0.9336,0.9336,"PEMMDB 2030: the zone's forced outage, its own planned days"
+ITN1,gasOld2,2035,availability,0.9356,0.9356,0.9356,0.8493,0.8493,0.8493,0.8493,0.8493,0.8493,0.8493,0.9356,0.9356,"PEMMDB 2035: the zone's forced outage, its own planned days"
+ITN1,gasOld2,2030,must_run,0.0489,0.0463,0.0354,0.0271,0.0271,0.0271,0.0271,0.0271,0.0271,0.0271,0.0292,0.0443,PEMMDB 2030: must-run units x share
+ITN1,gasOld2,2035,must_run,0.1873,0.1771,0.1357,0.1039,0.1039,0.1039,0.1039,0.1039,0.1039,0.1039,0.1117,0.1695,PEMMDB 2035: must-run units x share
+ITN1,gasOld2,2040,must_run,0.5838,0.5522,0.4231,0.3237,0.3237,0.3237,0.3237,0.3237,0.3237,0.3237,0.348,0.5284,PEMMDB 2040: must-run units x share
+ITN1,gasOld2,2050,must_run,0.5838,0.5522,0.4231,0.3237,0.3237,0.3237,0.3237,0.3237,0.3237,0.3237,0.348,0.5284,PEMMDB 2050: must-run units x share
+ITN1,gasOCGTnew,,availability,0.9279,0.9279,0.9279,0.8267,0.8267,0.8267,0.8267,0.8267,0.8267,0.8267,0.9279,0.9279,"PEMMDB 2030, 2035, 2040, 2050: the zone's forced outage, its own planned days"
+ITN1,gasOCGTold,2030,availability,0.92,0.92,0.92,0.8174,0.8174,0.8174,0.8174,0.8174,0.8174,0.8174,0.92,0.92,"PEMMDB 2030: the zone's forced outage, its own planned days"
+ITN1,gasOCGTold,2035,availability,0.92,0.92,0.92,0.8174,0.8174,0.8174,0.8174,0.8174,0.8174,0.8174,0.92,0.92,"PEMMDB 2035: the zone's forced outage, its own planned days"
+ITN1,gasOCGTold,2040,availability,0.92,0.92,0.92,0.8039,0.8039,0.8039,0.8039,0.8039,0.8039,0.8039,0.92,0.92,"PEMMDB 2040: the zone's forced outage, its own planned days"
+ITN1,gasOCGTold,2050,availability,0.92,0.92,0.92,0.8039,0.8039,0.8039,0.8039,0.8039,0.8039,0.8039,0.92,0.92,"PEMMDB 2050: the zone's forced outage, its own planned days"
+ITN1,gasOCGTold,2030,must_run,0.2871,0.2668,0.184,0.029,0.0268,0.0268,0.0268,0.0268,0.0268,0.029,0.1357,0.2516,PEMMDB 2030: must-run units x share
+ITN1,gasOCGTold,2035,must_run,0.2871,0.2668,0.184,0.029,0.0268,0.0268,0.0268,0.0268,0.0268,0.029,0.1357,0.2516,PEMMDB 2035: must-run units x share
+ITN1,gasOCGTold,2040,must_run,0.3847,0.3575,0.2465,0.0353,0.03,0.03,0.03,0.03,0.03,0.0353,0.1819,0.3372,PEMMDB 2040: must-run units x share
+ITN1,gasOCGTold,2050,must_run,0.3847,0.3575,0.2465,0.0353,0.03,0.03,0.03,0.03,0.03,0.0353,0.1819,0.3372,PEMMDB 2050: must-run units x share
+ITS0,gasCCGTOld1,2030,must_run,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,PEMMDB 2030: must-run units x share
+ITS0,gasCCGTOld1,2035,must_run,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,PEMMDB 2035: must-run units x share
+ITS0,gasCCGTOld1,2040,must_run,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,0.0354,PEMMDB 2040: must-run units x share
+ITS0,gasCCGTOld2,2030,must_run,0.2097,0.2097,0.2097,0.2097,0.2097,0.2097,0.2097,0.2101,0.2098,0.2097,0.2097,0.2097,PEMMDB 2030: must-run units x share
+ITS0,gasCCGTOld2,2035,must_run,0.2097,0.2097,0.2097,0.2097,0.2097,0.2097,0.2097,0.2101,0.2098,0.2097,0.2097,0.2097,PEMMDB 2035: must-run units x share
+ITS0,gasCCGTOld2,2040,must_run,0.2097,0.2097,0.2097,0.2097,0.2097,0.2097,0.2097,0.2101,0.2098,0.2097,0.2097,0.2097,PEMMDB 2040: must-run units x share
+ITS0,gasCCGTOld2,2050,must_run,0.2421,0.2421,0.2421,0.2421,0.2421,0.2421,0.2421,0.2421,0.2421,0.2421,0.2421,0.2421,PEMMDB 2050: must-run units x share
+ITS0,gasOld1,2030,must_run,0.0102,0.0095,0.0065,0.0007,0.0007,0.0007,0.0007,0.0007,0.0007,0.0007,0.0048,0.009,PEMMDB 2030: must-run units x share
+ITS0,gasOld1,2035,must_run,0.0102,0.0095,0.0065,0.0007,0.0007,0.0007,0.0007,0.0007,0.0007,0.0007,0.0048,0.009,PEMMDB 2035: must-run units x share
+ITS0,gasOld1,2040,must_run,0.0102,0.0095,0.0065,0.0007,0.0007,0.0007,0.0007,0.0007,0.0007,0.0007,0.0048,0.009,PEMMDB 2040: must-run units x share
+ITS0,gasOld1,2050,must_run,0.0373,0.0346,0.0239,0.0026,0.0026,0.0026,0.0026,0.0026,0.0026,0.0026,0.0176,0.0327,PEMMDB 2050: must-run units x share
+ITS0,gasOCGTnew,2030,must_run,0.0552,0.0552,0.0552,0.0552,0.0552,0.0552,0.0552,0.0552,0.0552,0.0552,0.0552,0.0552,PEMMDB 2030: must-run units x share
+ITS0,gasOCGTnew,2035,must_run,0.0552,0.0552,0.0552,0.0552,0.0552,0.0552,0.0552,0.0552,0.0552,0.0552,0.0552,0.0552,PEMMDB 2035: must-run units x share
+ITS0,gasOCGTnew,2040,must_run,0.1742,0.1742,0.1742,0.1742,0.1742,0.1742,0.1742,0.1742,0.1742,0.1742,0.1742,0.1742,PEMMDB 2040: must-run units x share
+ITS0,gasOCGTold,,must_run,0.3655,0.3655,0.3655,0.3655,0.3655,0.3655,0.3655,0.3655,0.3655,0.3655,0.3655,0.3655,"PEMMDB 2030, 2035, 2040, 2050: must-run units x share"
+NL00,gasCCGTOld1,2030,availability,0.921,0.921,0.921,0.8048,0.8048,0.8048,0.8048,0.8048,0.8048,0.8048,0.921,0.921,"PEMMDB 2030: the zone's forced outage, its own planned days"
+NL00,gasCCGTOld1,2035,availability,0.9208,0.9208,0.9208,0.8047,0.8047,0.8047,0.8047,0.8047,0.8047,0.8047,0.9208,0.9208,"PEMMDB 2035: the zone's forced outage, its own planned days"
+NL00,gasCCGTOld1,2040,availability,0.9224,0.9224,0.9224,0.806,0.806,0.806,0.806,0.806,0.806,0.806,0.9224,0.9224,"PEMMDB 2040: the zone's forced outage, its own planned days"
+NL00,gasCCGTOld1,2050,availability,0.932,0.932,0.932,0.8144,0.8144,0.8144,0.8144,0.8144,0.8144,0.8144,0.932,0.932,"PEMMDB 2050: the zone's forced outage, its own planned days"
+NL00,gasCCGTOld1,2030,must_run,0.6039,0.6039,0.6039,0.6039,0.6039,0.6039,0.6039,0.6039,0.6039,0.6039,0.6039,0.6039,PEMMDB 2030: must-run units x share
+NL00,gasCCGTOld1,2035,must_run,0.6046,0.6047,0.6047,0.6046,0.6047,0.6047,0.6047,0.6047,0.6047,0.6046,0.6047,0.6047,PEMMDB 2035: must-run units x share
+NL00,gasCCGTOld1,2040,must_run,0.7317,0.7317,0.7317,0.7317,0.7317,0.7317,0.7317,0.7317,0.7317,0.7317,0.7317,0.7317,PEMMDB 2040: must-run units x share
+NL00,gasCCGTOld1,2050,must_run,0.82,0.82,0.82,0.82,0.82,0.82,0.82,0.82,0.82,0.82,0.82,0.82,PEMMDB 2050: must-run units x share
+NL00,gasCCGTOld2,2030,must_run,0.0263,0.0263,0.0263,0.0256,0.0256,0.0256,0.0256,0.0256,0.0256,0.0263,0.0263,0.0263,PEMMDB 2030: must-run units x share
+NL00,gasCCGTOld2,2035,must_run,0.0162,0.0162,0.0162,0.0156,0.0156,0.0156,0.0156,0.0156,0.0156,0.0162,0.0162,0.0162,PEMMDB 2035: must-run units x share
+NL00,gasCCGTpresent2,2030,must_run,0.0027,0.0027,0.0027,0.0027,0.0027,0.0027,0.0027,0.0027,0.0027,0.0027,0.0027,0.0027,PEMMDB 2030: must-run units x share
+NL00,gasCCGTpresent2,2035,must_run,0.0057,0.0057,0.0057,0.0057,0.0057,0.0057,0.0057,0.0057,0.0057,0.0057,0.0057,0.0057,PEMMDB 2035: must-run units x share
+NL00,gasOCGTnew,2030,availability,0.95,0.95,0.95,0.8901,0.8901,0.8901,0.8901,0.8901,0.8901,0.8901,0.95,0.95,"PEMMDB 2030: the zone's forced outage, its own planned days"
+NL00,gasOCGTnew,2035,availability,0.95,0.95,0.95,0.8901,0.8901,0.8901,0.8901,0.8901,0.8901,0.8901,0.95,0.95,"PEMMDB 2035: the zone's forced outage, its own planned days"
+NL00,gasOCGTnew,2030,must_run,0.1609,0.1609,0.1609,0.1609,0.1609,0.1609,0.1609,0.1609,0.1609,0.1609,0.1609,0.1609,PEMMDB 2030: must-run units x share
+NL00,gasOCGTnew,2035,must_run,0.1609,0.1609,0.1609,0.1609,0.1609,0.1609,0.1609,0.1609,0.1609,0.1609,0.1609,0.1609,PEMMDB 2035: must-run units x share
+NL00,gasOCGTnew,2040,must_run,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,PEMMDB 2040: must-run units x share
+NL00,gasOCGTold,2030,availability,0.92,0.92,0.92,0.8378,0.8378,0.8378,0.8378,0.8378,0.8378,0.8378,0.92,0.92,"PEMMDB 2030: the zone's forced outage, its own planned days"
+NL00,gasOCGTold,2035,availability,0.92,0.92,0.92,0.8378,0.8378,0.8378,0.8378,0.8378,0.8378,0.8378,0.92,0.92,"PEMMDB 2035: the zone's forced outage, its own planned days"
+NL00,gasOCGTold,2030,must_run,0.1153,0.1153,0.1153,0.1153,0.1153,0.1153,0.1153,0.1153,0.1153,0.1153,0.1153,0.1153,PEMMDB 2030: must-run units x share
+NL00,gasOCGTold,2035,must_run,0.1153,0.1153,0.1153,0.1153,0.1153,0.1153,0.1153,0.1153,0.1153,0.1153,0.1153,0.1153,PEMMDB 2035: must-run units x share
+NL00,gasOCGTold,2040,must_run,0.9999,1.0,1.0,0.9999,1.0,1.0,1.0,1.0,1.0,0.9999,1.0,1.0,PEMMDB 2040: must-run units x share
+NL00,gasOCGTold,2050,must_run,0.9999,1.0,1.0,0.9999,1.0,1.0,1.0,1.0,1.0,0.9999,1.0,1.0,PEMMDB 2050: must-run units x share
+NL00,coalOld2,,must_run,0.43,0.43,0.43,0.32,0.32,0.32,0.32,0.32,0.32,0.43,0.43,0.43,"PEMMDB 2030, 2035, 2040: must-run units x share"
+NL00,nuclear,,availability,0.97,0.97,0.97,0.7796,0.7796,0.7796,0.7796,0.7796,0.7796,0.7796,0.97,0.97,"PEMMDB 2030, 2035, 2040, 2050: the zone's forced outage, its own planned days"
+PL00,gasCCGTNew,,availability,0.9379,0.9379,0.9379,0.8546,0.8546,0.8546,0.8546,0.8546,0.8546,0.8546,0.9379,0.9379,"PEMMDB 2030, 2035, 2040, 2050: the zone's forced outage, its own planned days"
+PL00,coalNew,,availability,0.9269,0.9269,0.9269,0.8359,0.8359,0.8359,0.8359,0.8359,0.8359,0.8359,0.9269,0.9269,"PEMMDB 2030, 2035, 2040: the zone's forced outage, its own planned days"
+PL00,coalOld1,,availability,0.9269,0.9269,0.9269,0.8359,0.8359,0.8359,0.8359,0.8359,0.8359,0.8359,0.9269,0.9269,"PEMMDB 2030, 2035, 2040: the zone's forced outage, its own planned days"
+PL00,coalOld2,,availability,0.9269,0.9269,0.9269,0.8359,0.8359,0.8359,0.8359,0.8359,0.8359,0.8359,0.9269,0.9269,"PEMMDB 2030, 2035, 2040: the zone's forced outage, its own planned days"
+PL00,ligniteOld1,,availability,0.9269,0.9269,0.9269,0.8359,0.8359,0.8359,0.8359,0.8359,0.8359,0.8359,0.9269,0.9269,"PEMMDB 2030, 2035, 2040: the zone's forced outage, its own planned days"
+PL00,ligniteOld2,,availability,0.9269,0.9269,0.9269,0.8359,0.8359,0.8359,0.8359,0.8359,0.8359,0.8359,0.9269,0.9269,"PEMMDB 2030, 2035, 2040: the zone's forced outage, its own planned days"
+SE03,nuclear,,availability,0.95,0.95,0.95,0.7946,0.7946,0.7946,0.7946,0.7946,0.7946,0.7946,0.95,0.95,"PEMMDB 2030, 2035, 2040, 2050: the zone's forced outage, its own planned days"
+UK00,gasCCGTNew,2030,must_run,0.0444,0.0444,0.0444,0.0444,0.0444,0.0444,0.0444,0.0444,0.0444,0.0444,0.0444,0.0444,PEMMDB 2030: must-run units x share
+PL00,nuclear,,availability,0.9451,0.9451,0.9451,0.8789,0.8789,0.8789,0.8789,0.8789,0.8789,0.8789,0.9451,0.9451,"PEMMDB 2035, 2040, 2050: the zone's forced outage, its own planned days"
+AT00,hydrogenCCGT,,availability,0.9436,0.9436,0.9436,0.8245,0.8245,0.8245,0.8245,0.8245,0.8245,0.8245,0.9436,0.9436,"PEMMDB 2040, 2050: the zone's forced outage, its own planned days"
+AT00,hydrogenOCGT,,availability,0.9226,0.9226,0.9226,0.8133,0.8133,0.8133,0.8133,0.8133,0.8133,0.8133,0.9226,0.9226,"PEMMDB 2040, 2050: the zone's forced outage, its own planned days"
+EE00,hydrogenOCGT,2040,availability,0.9785,0.9785,0.9785,0.9661,0.9661,0.9661,0.9661,0.9661,0.9661,0.9661,0.9785,0.9785,"PEMMDB 2040: the zone's forced outage, its own planned days"
+EE00,hydrogenOCGT,2050,availability,0.9827,0.9827,0.9827,0.9773,0.9773,0.9773,0.9773,0.9773,0.9773,0.9773,0.9827,0.9827,"PEMMDB 2050: the zone's forced outage, its own planned days"
+PL00,gasOCGTnew,,availability,0.9379,0.9379,0.9379,0.8546,0.8546,0.8546,0.8546,0.8546,0.8546,0.8546,0.9379,0.9379,"PEMMDB 2040, 2050: the zone's forced outage, its own planned days"
+FR00,hydrogenOCGT,,availability,0.95,0.95,0.95,0.8301,0.8301,0.8301,0.8301,0.8301,0.8301,0.8301,0.95,0.95,"PEMMDB 2050: the zone's forced outage, its own planned days"
+ITCN,nuclear,,must_run,0.95,0.84,0.73,0.72,0.68,0.7,0.7,0.78,0.83,0.86,0.87,0.85,PEMMDB 2050: must-run units x share
+ITN1,nuclear,,must_run,0.95,0.84,0.73,0.72,0.68,0.7,0.7,0.78,0.83,0.86,0.87,0.85,PEMMDB 2050: must-run units x share
+ITS0,nuclear,,must_run,0.95,0.84,0.73,0.72,0.68,0.7,0.7,0.78,0.83,0.86,0.87,0.85,PEMMDB 2050: must-run units x share
+SE01,nuclear,,availability,0.95,0.95,0.95,0.7946,0.7946,0.7946,0.7946,0.7946,0.7946,0.7946,0.95,0.95,"PEMMDB 2050: the zone's forced outage, its own planned days"
