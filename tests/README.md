@@ -13,7 +13,9 @@ Use `python -m pytest`, not bare `pytest`, so the repo root lands on `sys.path`.
 
 The run header prints `gams.transfer: real API` or `gams.transfer: STUBBED`. Check it.
 A green run on a machine without GAMS has skipped every `@pytest.mark.gams` test,
-and the header is the only thing that says so.
+and the header is the only thing that says so. To check by hand, run `import gams.transfer`:
+the package installs as `gamsapi` but imports as `gams`, so
+`importlib.util.find_spec("gamsapi")` finds nothing even where it is installed.
 
 ## Layout
 
