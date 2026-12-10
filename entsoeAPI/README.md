@@ -78,6 +78,53 @@ repository.
 
 The queries are entsoe-py's: https://github.com/EnergieID/entsoe-py.
 
+## What the platform's data holds
+
+What these scripts met in autumn 2026, with entsoe-py 0.8.1. The platform changes, so
+read each as a thing to check, not as a rule.
+
+**Requests**
+
+- **A server error such as HTTP 599 comes and goes.** entsoe-py retries a dropped
+  connection only, so loop around the query, as `query-dayAheadPrices-FI.py` does.
+- **The raw client waits for ever** unless it is given `timeout=`.
+- **400 requests a minute** is what the platform allows one user.
+- **Denmark and Germany answer by bidding zone** where they return nothing as countries:
+  `DK_1`, `DK_2`, `DE_LU`. Northern Ireland is `NIE`.
+
+**Prices and exchanges**
+
+- **A price is in its zone's own currency**: PLN for Poland, GBP for Great Britain, EUR
+  for the rest.
+- **Day-ahead prices are hourly until delivery day 2025-10-01 and 15-minute after.**
+  entsoe-py returns both in one series and includes the end stamp: filter with `< end`.
+- **A negative price can be real.** Finland's -500 EUR/MWh for ten hours on 2023-11-24
+  was a trading error, and is the published price.
+- **`NO_4`-`FI` has physical flows and no scheduled exchanges.**
+
+**Generation and reservoirs**
+
+- **A generation query limited to a month can return one series in two columns**, a plain
+  one and a (type, Actual Aggregated) one.
+- **"Actual Consumption" on a type that is not storage is not pumping.**
+- **Great Britain has no wind since 2021.** NESO's historic generation mix has it, as
+  `WIND` and `WIND_EMB`.
+- **Reservoir filling is weekly energy, with no storage size**, and is published for AT,
+  CH, ES, FI, FR, IT, LT, LV, NO, PT, SE and SI, with the zones of IT, NO and SE; not for
+  BE, CZ, DE, DK, EE, GB, IE, NL, PL or SK.
+
+**Installed capacity**
+
+- **Capacity per production type undercounts small units**: Finland's solar for 2024 is
+  27 MW, against about 1 GW in Fingrid's own register. Sweden reports all its thermal
+  capacity as "Other".
+- **entsoe-py cannot read the per-unit reply**, whose field names changed, so
+  `query-installedCapacityPerUnit.py` reads the XML itself. A year's reply holds two
+  periods, that year and the one before.
+- **A unit's year stamp is not its history.** A unit can be listed years before it starts
+  and a year after it closes, some countries send one unchanged list every year, and a
+  whole list can come twice in one year: drop the repeats by unit id.
+
 ## Licence
 
 The data belongs to the transparency platform's data owners and is used under the

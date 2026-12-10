@@ -3,6 +3,10 @@
 Grouped by subject rather than by date. For what v1 and v2 were, see the version
 history in [README.md](README.md).
 
+An entry is one short line: what changed and where, with a link to the `docs/` page that
+explains it. What every entry of a section shares is said once, in the section's lead. A
+fault that came and went between two releases gets no entry.
+
 ## v3 (in development)
 
 ### Timeseries
@@ -516,3 +520,5 @@ not build and why, and has a documentation page of its own.
   opens them through htmlpreview. A page keeps its name with `.html`, and its section links.
 - `docs/hydro.md` is gone with the MAF2019 hydro: [docs/hydro-pecd42.html](docs/hydro-pecd42.html)
   holds what every hydro source shares. Wind and solar are documented on PECD 4.2 alone.
+- Two more traps of changing a workbook: one saved by a script, and a formula that sums a
+  sheet holding several options. [docs/source-workbook-conventions.html](docs/source-workbook-conventions.html#changing-a-workbook)

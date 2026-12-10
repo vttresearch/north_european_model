@@ -86,6 +86,33 @@ Without refusing anything, a unit that does not fit `v_act_msn` stays on `v_gen`
 among others, units with `cv`, investment, a cost series, or a unit constraint other
 than its `cb` row. A storage whose spill limits are series keeps its hourly balance.
 
+## What the trials behind it found
+
+Each part was tried on its own before the mod was written, on three-day and one-year
+schedule runs of the scenario the repository held in October 2026. The findings are why
+the mod is built as it is:
+
+- **One variable per unit saves GAMS time, not solver work.** The solver's presolve
+  already reduces a simple unit to the same LP, so its effort hardly moves. What is saved
+  is the time GAMS takes to write each solve, a large part of a rolling run.
+- **`v_act_msn` is scaled as `v_gen` is.** Unscaled, it cost about a fifth more solver
+  effort in every case tried: `scaling_changes.inc`.
+- **Units on `v_act_msn` beside units on `v_gen` cost nothing**, so a unit that does not
+  fit stays where it was.
+- **No scaling of hydro storages.** A storage scaled more coarsely than the flows of its
+  own turbines made the solves slower, the more so the wider the gap, and no combination
+  beat the build's default.
+- **Blocks of 24 h, on the large storages only.** Blocks shorter than 12 h saved nothing
+  that could be measured: the gain is in the longer steps after the first days of a
+  solve. Blocks on every hydro storage saved about twice as much and moved prices by more
+  than a euro per MWh in a run of three days.
+- **Day blocks look neutral over three days and are not over a year**: reservoirs spill
+  less and end fuller. Judge a change to them by a year's run.
+- **Hydro storages with inflow keep their dummies.** A dry forecast branch can need one,
+  and a run without them turned infeasible. A shorter list picked by hand held in one
+  year and failed in another, and no list can be promised for data a user has changed.
+- **Dropping the other balance dummies was the largest gain that changed no result.**
+
 ## Files
 
 | file | what it does |

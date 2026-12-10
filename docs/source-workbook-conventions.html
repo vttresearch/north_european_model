@@ -303,6 +303,8 @@
 <tbody data-topic="edit" data-label="Editing">
 <tr class="tg"><th colspan="4">Editing a workbook</th></tr>
 <tr data-k="formula sumif vlookup countif rename lookup key"><td>a renamed name that a formula looks up</td><td>the formula returns 0, or a neighbouring row's value</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#renaming-a-value-a-formula-depends-on">Renaming a value a formula depends on</a></td></tr>
+<tr data-k="openpyxl script python saved cached formula value empty not set"><td>a workbook saved by a script and not by Excel</td><td>reads every formula cell as empty</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#saving-a-workbook-from-a-script">Saving a workbook from a script</a></td></tr>
+<tr data-k="variant option sumif sumifs helper formula sums double count criterion"><td>a second option's rows on a sheet a formula sums</td><td>reads the formula's value, which now counts both options</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#a-formula-that-sums-a-sheet-with-options">A formula that sums a sheet with options</a></td></tr>
 <tr data-k="cache processor timeseries rebuild need to run"><td>an edit to a workbook a processor reads</td><td>reruns the processor if what it is handed changed</td><td><span class="lv" data-level="info">info</span></td><td><a href="#editing-a-workbook-reruns-processors">Editing a workbook reruns processors</a></td></tr>
 <tr data-k="reorder tab drag cache rebuild precedence"><td>a tab dragged, or a <code>*_files</code> list put in a new order</td><td>rebuilds nothing; the tables keep the old winner</td><td><span class="lv" data-level="silent">silent</span></td><td><a href="#a-new-order-alone-does-not-rebuild">A new order alone</a></td></tr>
 </tbody>
@@ -527,6 +529,15 @@ unitdata_files = ['TYNDP-2026_National_Trends.xlsx']</code></pre>
 <li><strong>Compare what a build made</strong><p><code>tools/compare_input_excels.py</code> compares two <code>inputData.xlsx</code> sheet by sheet; for a model run, compare <code>results.gdx</code> from before and after with <code>gdxdiff</code>.</p></li>
 </ol>
 <p class="note">The compare tool reads the values Excel cached for each formula. A workbook saved by a script and never opened in Excel has none, and shows as a sheet full of differences.</p>
+</section>
+
+<section id="saving-a-workbook-from-a-script"><h3>Saving a workbook from a script</h3>
+<div class="callout trap"><p><strong>A workbook saved by a script has lost the value of every formula.</strong> Excel stores each formula with the number it last computed, and a build reads only that number. A library such as openpyxl writes the formula back without it, so every formula cell reads as empty, and an empty cell is a legal "not set": a unit whose capacity is a formula is built with none, and nothing is said.</p></div>
+<p><strong>Edit a source workbook in Excel.</strong> After a scripted save, opening the workbook in Excel and saving it computes the formulas again, and the compare tool above shows whether a number moved. A script that must write a workbook changes only the sheet's own part inside the <code>.xlsx</code> file, which is a zip archive, and copies every other part as it is.</p>
+</section>
+
+<section id="a-formula-that-sums-a-sheet-with-options"><h3>A formula that sums a sheet with options</h3>
+<div class="callout trap"><p><strong>A helper formula that sums a sheet counts every option on it.</strong> Once a sheet holds a country's rows for two options of a <a href="#variants">variant</a>, a <code>SUMIFS</code> that picks its rows by country adds both, and the cell it fills is too large in every build. A variant's <code>totals</code> check compares demand and unit capacity only, so a doubled node parameter, a storage's spill limit say, passes it. <strong>Give every such formula a criterion on the <code>variant</code> column</strong> when the sheet gets its second option.</p></div>
 </section>
 
 <section id="editing-a-workbook-reruns-processors"><h3>Editing a workbook reruns processors</h3>

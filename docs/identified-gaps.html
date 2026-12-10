@@ -483,6 +483,16 @@
 </dl>
 </article>
 
+<article class="lk-item gap" id="each-folder-builds-its-own-time-series" data-tags="ts" data-k="cache reuse scenario year build folder processor rerun copy series output_root input record">
+<h4>Each folder builds its own time series&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A folder's cache is its own, so a second scenario year or build runs every processor again, also where the series come out the same, as capacity factors on the same climate years do.</dd></div>
+<div><dt>Code</dt><dd><code>save_processor_input_record</code>, <a class="ref" href="../src/infrastructure/cache_manager.py#L668"><code>cache_manager.py:668</code></a>; <code>input_record</code>, <a class="ref" href="../src/timeseries/timeseries_processor.py#L565"><code>timeseries_processor.py:565</code></a></dd></div>
+<div><dt>Would take</dt><dd>The record of what a processor was given, compared across the folders of one output root, and the series copied where it matches. Worth it only when one build writes many folders.</dd></div>
+<div><dt>Page</dt><dd><a href="timeseries.html#what-is-cached-and-what-forces-a-rebuild">What is cached, and what forces a rebuild</a></dd></div>
+</dl>
+</article>
+
 </div>
 </section>
 
@@ -644,6 +654,16 @@
 <div><dt>Code</dt><dd><a class="ref" href="../src/source_workbook_shape.py#L290"><code>source_workbook_shape.py:290</code></a>; <a class="ref" href="../tests/unit/source_data/test_source_workbook_shape.py#L290"><code>test_source_workbook_shape.py:290</code></a></dd></div>
 <div><dt>Would take</dt><dd>Processors' declarations read without importing them.</dd></div>
 <div><dt>Page</dt><dd><a href="timeseries.html#what-a-processor-declares">What a processor declares</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="the-underscore-rule-reads-every-text-column" data-tags="wb sd" data-k="underscore _ drop_underscore_values separator node name variant tag option build name free text">
+<h4>The underscore rule reads every text column alike&nbsp;<span class="lv" data-level="warn">warn</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A row is dropped when any text cell holds <code>_</code>, the node-name separator, though only some columns become part of a name. So a variant, an option or a build cannot be named with one either.</dd></div>
+<div><dt>Code</dt><dd><code>drop_underscore_values</code>, <a class="ref" href="../src/source_data/source_data_loader.py#L793"><code>source_data_loader.py:793</code></a></dd></div>
+<div><dt>Would take</dt><dd>A decision on which columns the rule is for, and how a variant tag stands beside them.</dd></div>
+<div><dt>Page</dt><dd><a href="source-workbook-conventions.html#underscore-is-the-node-name-separator">Underscore is the node-name separator</a></dd></div>
 </dl>
 </article>
 
@@ -812,6 +832,16 @@
 <div><dt>Code</dt><dd><code>week_series</code>, <a class="ref" href="../src/timeseries/processors/base_EV_fleets.py#L102"><code>base_EV_fleets.py:102</code></a>; <a class="ref" href="../src/timeseries/processors/EV_fleet_demand.py#L184"><code>EV_fleet_demand.py:184</code></a></dd></div>
 <div><dt>Would take</dt><dd>Driving or connection that follows the season or the temperature.</dd></div>
 <div><dt>Page</dt><dd><a href="ev-fleets.html#not">EV fleets: what it does not model</a></dd></div>
+</dl>
+</article>
+
+<article class="lk-item gap" id="a-branch-cannot-be-calmer-than-its-own-length" data-tags="ts" data-k="forecast branch energy_quantiles quantile_days length_days calm lull wind drought hydrogen storage measuring window">
+<h4>A branch cannot be calmer than its own length allows&nbsp;<span class="lv" data-level="none">—</span></h4>
+<dl>
+<div><dt>Today</dt><dd>A side branch's energy quantile is measured over the days the branch lasts: a five-day branch at 0.05 is a one-in-twenty five-day period. It cannot say that one calm day may last for five, which a system leaning on wind and stored hydrogen would plan for.</dd></div>
+<div><dt>Code</dt><dd><code>branch_energy_days</code>, <a class="ref" href="../src/infrastructure/config_reader.py#L711"><code>config_reader.py:711</code></a>; <code>_energy_targets</code>, <a class="ref" href="../src/timeseries/timeseries_helpers.py#L906"><code>timeseries_helpers.py:906</code></a></dd></div>
+<div><dt>Would take</dt><dd>A measuring window for each branch, shorter than its length.</dd></div>
+<div><dt>Page</dt><dd><a href="timeseries.html#how-a-branch-is-built">How a branch is built</a></dd></div>
 </dl>
 </article>
 
