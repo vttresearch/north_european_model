@@ -1,4 +1,26 @@
+import csv
 import time
+from pathlib import Path
+
+#: Warnings checked and found to be about correct data, in the input folder.
+ACCEPTED_WARNINGS_FILE = "accepted_warnings.csv"
+
+
+def read_accepted_warnings(input_folder) -> frozenset[str]:
+    """The texts of `accepted_warnings.csv` in the input folder, each stripped.
+
+    An absent file accepts nothing. Read before the logger exists, so a file
+    without a `warning` column raises. See "What a build says" in
+    docs/timeseries.html.
+    """
+    path = Path(input_folder) / ACCEPTED_WARNINGS_FILE
+    if not path.exists():
+        return frozenset()
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        if "warning" not in (reader.fieldnames or []):
+            raise ValueError(f"{path} has no 'warning' column; its columns are {reader.fieldnames}.")
+        return frozenset(row["warning"].strip() for row in reader if (row["warning"] or "").strip())
 
 
 class IterationLogger:
@@ -7,10 +29,16 @@ class IterationLogger:
     Creating an instance starts a fresh elapsed-time clock and clears all
     accumulated messages and warnings. Pass the instance through all sub-pipelines
     so that every log_status() call writes directly into this object.
+
+    A warning whose whole text is in `accepted_warnings` is counted in
+    `accepted_count` and neither printed nor logged. An error never is.
     """
 
-    def __init__(self, *, print_all_elapsed_times: bool) -> None:
+    def __init__(self, *, print_all_elapsed_times: bool,
+                 accepted_warnings: frozenset[str] = frozenset()) -> None:
         self.print_all_elapsed_times = bool(print_all_elapsed_times)
+        self.accepted_warnings = frozenset(accepted_warnings)
+        self.accepted_count = 0
         self.messages: list[str] = []
         self._warning_log: list[str] = []
         self._error_log: list[str] = []
@@ -50,6 +78,10 @@ class IterationLogger:
             add_empty_line_before (bool): Print a blank line before the message.
             add_empty_line_after (bool): Print a blank line after the message.
         """
+        if level == "warn" and message.strip() in self.accepted_warnings:
+            self.accepted_count += 1
+            return
+
         prefix = {
             "info": "✓",
             "warn": "⚠️",

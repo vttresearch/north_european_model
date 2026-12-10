@@ -9,7 +9,7 @@ from itertools import product
 
 import src.infrastructure.config_reader as config_reader
 from src.infrastructure.cache_manager import CacheManager
-from src.infrastructure.logger import IterationLogger
+from src.infrastructure.logger import ACCEPTED_WARNINGS_FILE, IterationLogger, read_accepted_warnings
 from src.source_data.source_data_contributions import apply_contributions, combine_contributions
 from src.source_data.source_data_inputs import SourceDataPipelineInputs
 from src.source_data.source_data_pipeline import SourceDataPipeline
@@ -127,6 +127,9 @@ def main(input_folder: Path, config_file: Path, output_root: Path | None = None,
     # Before the logger exists, so an unknown --variant raises, naming the builds.
     builds = config_reader.selected_builds(config, variant)
 
+    # Warnings checked and found to be about correct data: counted, not shown.
+    accepted_warnings = read_accepted_warnings(input_folder)
+
     # The Copernicus folders the build reads and this machine lacks: fetched with
     # the user's yes or --download, and otherwise the build stops before it starts.
     if not _copernicus_folders_ready(input_folder, config_file, config, download):
@@ -141,7 +144,8 @@ def main(input_folder: Path, config_file: Path, output_root: Path | None = None,
 
         # --- 2.1. Preparations ---
         # Create per-iteration logger: resets warning log and elapsed-time clock
-        logger = IterationLogger(print_all_elapsed_times=config['print_all_elapsed_times'])
+        logger = IterationLogger(print_all_elapsed_times=config['print_all_elapsed_times'],
+                                 accepted_warnings=accepted_warnings)
         iteration_start_time = time.time()
 
         # Printing the (scenario, year, build) combination; '' is the build with no suffix
@@ -358,6 +362,10 @@ def main(input_folder: Path, config_file: Path, output_root: Path | None = None,
 
         status_dict = {"workflow_run_successfully": not logger.has_errors}
         cache_manager.merge_dict_to_cache(status_dict, "general_flags.json")
+
+        if logger.accepted_count:
+            logger.log_status(f"{logger.accepted_count} warning(s) accepted in "
+                              f"{ACCEPTED_WARNINGS_FILE}, not shown.", level="info")
 
         # Printing elapsed time (per iteration)
         minutes, seconds = logger.elapsed_time(iteration_start_time)

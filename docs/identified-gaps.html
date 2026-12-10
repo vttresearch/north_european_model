@@ -503,9 +503,9 @@
 <article class="lk-item gap" id="the-isolated-hour-check-speaks-on-offshore" data-tags="ts" data-k="VRE_PECD isolated empty hour dropout offshore storm">
 <h4>The isolated empty hour check warns on every offshore build&nbsp;<span class="lv" data-level="warn">warn</span></h4>
 <dl>
-<div><dt>Today</dt><dd>PECD 4.2's offshore downloads have empty hours between two above 0.5, so the warning fires on every build that reads them, and changes nothing. Whether those are storm stops or lost values is not known.</dd></div>
+<div><dt>Today</dt><dd>PECD 4.2's offshore downloads have empty hours between two above 0.5, so the warning fires on builds that read them, and changes nothing. NationalTrends2026's ERA5 builds accept their one hour, FR00's storm stop of 16 October 1987, in <code>accepted_warnings.csv</code>; the hours of other downloads are not checked.</dd></div>
 <div><dt>Code</dt><dd><code>_report_isolated_dropouts</code>, <a class="ref" href="../src/timeseries/processors/VRE_PECD.py#L743"><code>VRE_PECD.py:743</code></a></dd></div>
-<div><dt>Would take</dt><dd>A decision: a warning, an info line, or the hours accepted.</dd></div>
+<div><dt>Would take</dt><dd>A download's hours checked against the weather of their day, and accepted when real.</dd></div>
 <div><dt>Page</dt><dd><a href="vre-timeseries.html#msg-isolated">Wind and solar: the message</a></dd></div>
 </dl>
 </article>

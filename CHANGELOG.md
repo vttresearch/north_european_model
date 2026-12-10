@@ -140,6 +140,10 @@ not build and why, and has a documentation page of its own.
   [docs/timeseries.html](docs/timeseries.html#code-that-several-processors-share)
 - `copernicusAPI/` and `entsoeAPI/`: scripts that fetch PECD 4.2 and ENTSO-E
   transparency data, each with a personal key that stays out of git.
+- `src_files/accepted_warnings.csv`: a warning about data that is right, word for word
+  with its reason; a build counts it and does not show it. NationalTrends2026's ERA5
+  builds accept FR00's offshore stop in the storm of 16 October 1987.
+  [docs/timeseries.html](docs/timeseries.html#what-a-build-says)
 
 ### Scenarios
 
@@ -156,9 +160,10 @@ not build and why, and has a documentation page of its own.
   non-renewables store a year of their energy, pinned at the year's end; France's
   reservoir floor looks a week ahead in its level limits. Its level limits and start
   shares are in git, `TYNDP2026-hydro-levels/`, Finland's band from MAF 2019; Italy's
-  reservoirs have none. Its EV profiles and unit limit tables are in git too. A zone's vehicles are a fixed share and one flexible fleet
-  (variant `ev`: `1fleet`, the default); the build `ev-fixed` has every car on the
-  fixed profile.
+  reservoirs have none. Its EV profiles and unit limit tables are in git too. A zone's
+  vehicles are a fixed share and one flexible fleet (variant `ev`: `1fleet`, the
+  default); the build `ev-fixed` has every car on the fixed profile. Estonia's offshore
+  wind reads its western PECD zone, `EEW1`, by `zone_folding`.
   [docs/tyndp2026-scenario.html](docs/tyndp2026-scenario.html)
 
 ### Source workbooks

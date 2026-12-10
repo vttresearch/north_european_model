@@ -8,7 +8,9 @@ pinned here.  Message *formatting* is not pinned -- it is free to change.
 
 import pytest
 
-from src.infrastructure.logger import IterationLogger
+from src.infrastructure.logger import (
+    ACCEPTED_WARNINGS_FILE, IterationLogger, read_accepted_warnings,
+)
 
 
 def _logger(**kwargs) -> IterationLogger:
@@ -140,3 +142,48 @@ class TestIsolationBetweenIterations:
         assert second.error_count == 0
         assert second.messages == []
         assert first.error_count == 1
+
+
+ACCEPTED = "1 isolated empty hour(s) in 1 node(s): FR00 1. Earliest 1987-10-16 00:00:00."
+
+
+class TestAcceptedWarnings:
+    def test_an_accepted_warning_is_counted_and_neither_printed_nor_logged(self, capsys):
+        logger = _logger(accepted_warnings=frozenset({ACCEPTED}))
+        _log(logger, ACCEPTED, "warn")
+        assert logger.accepted_count == 1
+        assert logger.messages == []
+        assert logger.warnings == []
+        assert capsys.readouterr().out == ""
+
+    def test_only_the_whole_text_is_accepted(self):
+        # A new hour, node or count is new information and shows again.
+        logger = _logger(accepted_warnings=frozenset({ACCEPTED}))
+        _log(logger, ACCEPTED.replace("FR00 1", "FR00 2"), "warn")
+        _log(logger, ACCEPTED + " And more.", "warn")
+        assert logger.accepted_count == 0
+        assert len(logger.warnings) == 2
+
+    @pytest.mark.parametrize("level", ["error", "info", "none"])
+    def test_only_a_warning_is_accepted(self, level):
+        logger = _logger(accepted_warnings=frozenset({ACCEPTED}))
+        _log(logger, ACCEPTED, level)
+        assert logger.accepted_count == 0
+        assert len(logger.messages) == 1
+        assert logger.error_count == (1 if level == "error" else 0)
+
+
+class TestReadAcceptedWarnings:
+    def test_no_file_accepts_nothing(self, tmp_path):
+        assert read_accepted_warnings(tmp_path) == frozenset()
+
+    def test_texts_are_read_whole_and_stripped(self, tmp_path):
+        (tmp_path / ACCEPTED_WARNINGS_FILE).write_bytes(
+            f'warning,why,by,date\n"  {ACCEPTED} ","A storm, really.",Tomi,2026-12-10\n,,,\n'
+            .encode("utf-8"))
+        assert read_accepted_warnings(tmp_path) == frozenset({ACCEPTED})
+
+    def test_a_file_without_a_warning_column_raises(self, tmp_path):
+        (tmp_path / ACCEPTED_WARNINGS_FILE).write_bytes(b"text,why\nsomething,because\n")
+        with pytest.raises(ValueError, match="no 'warning' column"):
+            read_accepted_warnings(tmp_path)

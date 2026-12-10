@@ -1,0 +1,2 @@
+warning,why,by,date
+"1 isolated empty hour(s) in 1 node(s), each between two hours above 0.5: FR00 1. Earliest 1987-10-16 00:00:00. Values unchanged.","The Great Storm of 15-16 October 1987 crossed Brittany around midnight with hurricane-force gusts, above the turbines' cut-out speed, so FR00's offshore wind stops for an hour between hours of strong wind. The zero is real, not a lost value.",Tomi,2026-12-10
