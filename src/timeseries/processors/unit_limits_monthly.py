@@ -19,10 +19,11 @@ class unit_limits_monthly(BaseProcessor):
 
     ``unit_limits_defaults.csv`` holds a unit type's limits in every zone:
     ``unittype, limit, m01..m12``. ``unit_limits_exceptions.csv`` holds a zone's own:
-    ``zone, unittype, year, limit, m01..m12``, a row without a year holding in every
-    scenario year. Both can carry a free-text ``source``, and either may be absent.
-    For a unit, a limit is read from the first that has it: its zone's exception of
-    the build's year, its zone's exception without a year, its type's default.
+    ``zone, unittype, year, limit, m01..m12``, where ``year`` is a scenario year, or 1
+    for every scenario year, as in the source workbooks. Both can carry a free-text
+    ``source``, and either may be absent. For a unit, a limit is read from the first
+    that has it: its zone's exception of the build's year, its zone's exception of
+    year 1, its type's default.
 
     A unit type ending in one of the spec's ``type_suffixes`` and named in neither file
     reads the limits of the type without the ending: with ``['Bio']``, ``coalOld1Bio``
@@ -61,7 +62,7 @@ class unit_limits_monthly(BaseProcessor):
     start_year, end_year : int
         The years of the one window the series is written on.
     scenario_year : int
-        The build's year, for the exceptions with a ``year``.
+        The build's year, for the exceptions of one year.
     df_unitdata : pd.DataFrame
         Merged unitdata: the units, their types and countries, their first output's
         grid and node and its capacity. The source stage names that capacity
@@ -100,8 +101,10 @@ class unit_limits_monthly(BaseProcessor):
     reads_input_files = (DEFAULTS_FILE, EXCEPTIONS_FILE)
 
     MONTH_COLUMNS = tuple(f"m{month:02d}" for month in range(1, 13))
-    #: The columns each file needs. ``year`` and ``source`` are optional.
+    #: The columns each file needs. ``source`` is optional.
     KEYS = {DEFAULTS_FILE: ('unittype', 'limit'), EXCEPTIONS_FILE: ('zone', 'unittype', 'limit')}
+    #: The exceptions' year that holds in every scenario year, as in the source workbooks.
+    EVERY_YEAR = 1
     #: The limits a row can state, and the series a spec can write.
     ROW_LIMITS = ('availability', 'must_run')
     LIMITS = ('availability', 'minGen')
@@ -160,8 +163,9 @@ class unit_limits_monthly(BaseProcessor):
         if not os.path.isfile(path):
             return None
         table = self.read_input_csv(path)
-        absent = [column for column in (*self.KEYS[name], *self.MONTH_COLUMNS)
-                  if column not in table.columns]
+        needed = (*self.KEYS[name], *(('year',) if name == self.EXCEPTIONS_FILE else ()),
+                  *self.MONTH_COLUMNS)
+        absent = [column for column in needed if column not in table.columns]
         if absent:
             self.logger.log_status(
                 f"'{path}' has no {', '.join(absent[:3])} column. The {self.limit} series are "
@@ -172,14 +176,24 @@ class unit_limits_monthly(BaseProcessor):
         table = table.copy()
         for column in self.KEYS[name]:
             table[column] = table[column].astype('string').str.strip().str.lower()
-        table['year'] = (pd.to_numeric(table['year'], errors='coerce') if 'year' in table.columns
-                         else np.nan)
+        if name == self.EXCEPTIONS_FILE:
+            table['year'] = pd.to_numeric(table['year'], errors='coerce')
+            wrong = ~(table['year'].eq(self.EVERY_YEAR) | table['year'].between(1900, 2200)).fillna(False)
+            if wrong.any():
+                self.logger.log_status(
+                    f"{int(wrong.sum())} row(s) of '{path}' have a year that is neither a scenario "
+                    f"year nor {self.EVERY_YEAR}, for every year, and are not read: "
+                    f"{summarise([f'{z} {t}' for z, t in table.loc[wrong, ['zone', 'unittype']].itertuples(index=False)])}.",
+                    level="error",
+                )
+                table = table[~wrong]
         return table
 
     def read_limits(self) -> tuple[dict, set] | None:
         """(limits, named types), for `limits_of`. Limits: key -> twelve values, the key
         (unittype, limit) for a default and (zone, unittype, limit, own_year) for an
-        exception; a key held twice maps to None. None when neither file can be read."""
+        exception, own_year False for year 1; a key held twice maps to None. None when
+        neither file can be read."""
         limits, named, any_file, unknown = {}, set(), False, set()
         countries = {str(code).strip().lower() for code in self.country_codes}
         for name in (self.DEFAULTS_FILE, self.EXCEPTIONS_FILE):
@@ -192,7 +206,7 @@ class unit_limits_monthly(BaseProcessor):
             unknown |= set(table.loc[~table['limit'].isin(self.ROW_LIMITS), 'limit'].fillna('(empty)'))
             if name == self.EXCEPTIONS_FILE:
                 table = table[table['zone'].isin(countries)
-                              & (table['year'].isna() | (table['year'] == int(self.scenario_year)))]
+                              & table['year'].isin([self.EVERY_YEAR, int(self.scenario_year)])]
             values = table[list(self.MONTH_COLUMNS)].apply(pd.to_numeric, errors='coerce').to_numpy(float)
             for row, months in zip(table.to_dict('records'), values):
                 if row['limit'] not in self.ROW_LIMITS:
@@ -200,7 +214,7 @@ class unit_limits_monthly(BaseProcessor):
                 if name == self.DEFAULTS_FILE:
                     key = (row['unittype'], row['limit'])
                 else:
-                    key = (row['zone'], row['unittype'], row['limit'], pd.notna(row['year']))
+                    key = (row['zone'], row['unittype'], row['limit'], row['year'] != self.EVERY_YEAR)
                 limits[key] = None if key in limits else months
         if not any_file:
             self.logger.log_status(

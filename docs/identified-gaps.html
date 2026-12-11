@@ -327,10 +327,10 @@
 </article>
 
 <article class="lk-item gap" id="a-scenario-year-the-unit-limit-table-does-not-hold" data-tags="ts" data-k="unit_limits_monthly scenario year exceptions defaults availability must-run fallback">
-<h4>A scenario year the unit limit exceptions do not hold falls back to the defaults without a line&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<h4>A scenario year the unit limit exceptions do not hold reads their rows of year 1 without a line&nbsp;<span class="lv" data-level="silent">silent</span></h4>
 <dl>
-<div><dt>Today</dt><dd>A zone's exceptions of other years are not read: its units take its rows without a year and their type's defaults, and nothing says so.</dd></div>
-<div><dt>Code</dt><dd><code>read_limits</code>, <a class="ref" href="../src/timeseries/processors/unit_limits_monthly.py#L191"><code>unit_limits_monthly.py:191</code></a></dd></div>
+<div><dt>Today</dt><dd>A zone's exceptions of other years are not read: its units take its rows of year 1 and their type's defaults, and nothing says so. The shipped table's year 1 holds 2030's values, so a build of 2025 or 2045 runs on them.</dd></div>
+<div><dt>Code</dt><dd><code>read_limits</code>, <a class="ref" href="../src/timeseries/processors/unit_limits_monthly.py#L208"><code>unit_limits_monthly.py:208</code></a></dd></div>
 <div><dt>Would take</dt><dd>A warning naming the zones whose exceptions hold other years only.</dd></div>
 <div><dt>Page</dt><dd><a href="unit-limits-timeseries.html#trap-year">Unit limits by month</a></dd></div>
 </dl>
@@ -504,7 +504,7 @@
 <h4>The unit limits warning names a fallback that is not always so&nbsp;<span class="lv" data-level="warn">warn</span></h4>
 <dl>
 <div><dt>Today</dt><dd>Both specs end the warning "These keep their constant availability and no minimum." In the minimum's spec a refused unit may keep the other spec's availability series, or a constant <code>minGen</code> its row writes.</dd></div>
-<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/unit_limits_monthly.py#L305"><code>unit_limits_monthly.py:305</code></a></dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/unit_limits_monthly.py#L319"><code>unit_limits_monthly.py:319</code></a></dd></div>
 <div><dt>Would take</dt><dd>Wording per spec.</dd></div>
 <div><dt>Page</dt><dd><a href="unit-limits-timeseries.html#what-a-build-says">Unit limits by month: what a build says</a></dd></div>
 </dl>

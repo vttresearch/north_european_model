@@ -7,7 +7,8 @@ share of the available capacity must run. What can go quietly wrong:
 - a month's value has to hold from its first hour to its last, in every climate
   year, leap days included, or a season moves by a day;
 - a unit has to read the most particular row there is: its zone's of the build's year,
-  its zone's of every year, its type's, and a unit type on biofuel its class's;
+  its zone's of every year (year 1, as in the source workbooks), its type's, and a unit
+  type on biofuel its class's;
 - a row has to reach every unit of its type in its zone, whatever the unit's name;
 - the workbook has to be told which units got an availability series, or Backbone
   never looks at it;
@@ -49,15 +50,15 @@ def write_defaults(folder: Path, rows: dict) -> Path:
     return folder
 
 
-def write_exceptions(folder: Path, rows: dict, year=None) -> Path:
-    """`rows` is {(zone, unittype, limit): a number or 12 values}."""
+def write_exceptions(folder: Path, rows: dict, year=1) -> Path:
+    """`rows` is {(zone, unittype, limit): a number or 12 values}; `year` 1 is every year."""
     append(folder / unit_limits_monthly.EXCEPTIONS_FILE,
            [{"zone": z, "unittype": t, "year": year, "limit": limit, **dict(zip(MONTHS, twelve(v))),
              "source": "a test"} for (z, t, limit), v in rows.items()])
     return folder
 
 
-def write_both(folder: Path, defaults: dict = None, exceptions: dict = None, year=None) -> Path:
+def write_both(folder: Path, defaults: dict = None, exceptions: dict = None, year=1) -> Path:
     """Both files, either of them header-only when it has no rows."""
     write_defaults(folder, defaults or {})
     write_exceptions(folder, exceptions or {}, year=year)
@@ -139,6 +140,15 @@ class TestAvailability:
         assert (of(run(tmp_path, units=units, codes=("XX00", "YY00"), year=2030)[0]) == 0.9).all()
         assert (of(run(tmp_path, units=units, codes=("XX00", "YY00"), year=2035)[0]) == 0.7).all()
         assert (of(run(tmp_path, units=units, codes=("XX00", "YY00"), year=2035)[0], "YY00_nuclear") == 0.6).all()
+
+    @pytest.mark.parametrize("year", [None, 2])
+    def test_a_row_of_no_year_is_named_and_not_read(self, tmp_path, year):
+        write_both(tmp_path, {("nuclear", "availability"): 0.6},
+                   {("XX00", "nuclear", "availability"): 0.7}, year=year)
+        result, _, logger = run(tmp_path)
+        assert (of(result) == 0.6).all()
+        logger.assert_logged("neither a scenario year nor 1, for every year, and are not read: "
+                             "xx00 nuclear", level="error")
 
     def test_a_type_with_a_suffix_reads_its_class_unless_it_is_named(self, tmp_path):
         write_both(tmp_path, {("coalOld1", "availability"): 0.8, ("coalOld1Cofire", "availability"): 0.7})

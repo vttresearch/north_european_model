@@ -13,7 +13,7 @@
      unit-limits-timeseries.md: every heading's, and #one-minute-summary on the strip.
      Two figures, both drawn from FI00's rows of NationalTrends2026's exceptions table as the
      2030 build reads them, src_files/timeseries/TYNDP2026-unit-limits/unit_limits_exceptions.csv
-     (gasCCGTOld2's rows hold without a year), with capacity_output1 from the
+     (gasCCGTOld2's rows are of year 1, every year), with capacity_output1 from the
      unitdata sheet of src_files/data_files/TYNDP-2026_National_Trends.xlsx (FI00 gasCCGTOld2
      640 MW, FI00 nuclear 4,572 MW); the minimums are the values that build wrote to
      ts_gnu_io_unit_minimum.gdx. x: 640 px for 365 days from x=90. The first figure's
@@ -146,14 +146,14 @@
 <div class="tw"><table class="kv"><thead><tr><th>Column</th><th>Holds</th><th>Row</th></tr></thead><tbody>
 <tr><td><code>zone</code></td><td>exceptions only: the units' <code>country</code> in <code>unitdata</code></td><td>FI00</td></tr>
 <tr><td><code>unittype</code></td><td>the units' <code>unittype</code></td><td>gasCCGTOld2</td></tr>
-<tr><td><code>year</code></td><td>exceptions only, and optional: the scenario year the row holds for. A row without one holds for every year</td><td><em>empty</em></td></tr>
+<tr><td><code>year</code></td><td>exceptions only: the scenario year the row holds for, or 1 for every year without a row of its own, as in <a href="source-workbook-conventions.html#rows-that-apply-to-everything">the source workbooks</a></td><td>required</td></tr>
 <tr><td><code>limit</code></td><td><code>availability</code>, the share of the capacity that can run, or <code>must_run</code>, the share of the <em>available</em> capacity that must run</td><td>must_run</td></tr>
 <tr><td><code>m01</code> to <code>m12</code></td><td>the twelve months' shares, each from 0 to 1. A must-run month may be 0: no minimum that month</td><td>0.6731, 0.6839, 0.5807, 0.5, …</td></tr>
 <tr><td><code>source</code></td><td>free text for the reader; not read, nor is any other column</td><td>PEMMDB 2030, 2035: must-run units x share</td></tr>
 </tbody></table></div>
 <p>A unit whose rows break these gets no series, or no minimum where only its must-run does, and the build names its zone and unit type (<a href="#what-a-build-says">what a build says</a>): a month empty or outside 0 to 1, a must-run without an availability, or one row written twice. A row whose <code>limit</code> is neither word is named and not read.</p>
 <ul class="rules trap">
-<li id="trap-year"><strong>A scenario year the exceptions do not hold</strong><p class="looks"><b>Looks like</b> an ordinary build: no line says it.</p><p>A zone's rows of other years are not read. Its units take its rows without a year and their type's defaults, so where a zone's values change from year to year, a build of a year between them runs on the defaults. A <code>year</code> cell that is not a number is read as every year.</p><p class="by"><span class="badge warn">yours</span> the shipped exceptions hold 2030, 2035, 2040 and 2050; a build of another year needs rows of its own.</p></li>
+<li id="trap-year"><strong>A scenario year the exceptions do not hold</strong><p class="looks"><b>Looks like</b> an ordinary build: no line says it.</p><p>A zone's rows of other years are not read. Its units take its rows of year 1 and their type's defaults. The shipped table's year 1 is the first year the zone has the type, 2030 as a rule, so a build of 2025 or 2045 runs on 2030's values. A <code>year</code> cell that is neither a year nor 1 is not read, and the build says so.</p><p class="by"><span class="badge warn">yours</span> the shipped exceptions hold 2030, 2035, 2040 and 2050; another year whose values differ from 2030's needs rows of its own.</p></li>
 </ul>
 
 <section id="which-units"><h3>Which units a row reaches</h3>
@@ -161,10 +161,10 @@
 <p><strong>Each limit is read from the first row that holds it</strong>, the availability and the must-run each on its own:</p>
 <ol>
 <li>the zone's exception of the build's scenario year;</li>
-<li>the zone's exception without a year;</li>
+<li>the zone's exception of year 1, every year;</li>
 <li>the unit type's default.</li>
 </ol>
-<p>Finland's nuclear in 2030 reads its availability from its 2030 row and its must-run from its row without a year. In the 2030 build of the shipped config, 80 of the 149 units with an availability read their type's default, 45 their zone's row without a year and 24 their zone's 2030 row.</p>
+<p>Finland's nuclear reads its availability and its must-run from its rows of year 1 in 2030, and its availability from its 2050 row in 2050. In the 2030 build of the shipped config, 80 of the 149 units with an availability read their type's default and 69 their zone's row of year 1.</p>
 <ul>
 <li><strong>A unit type that ends in one of the spec's <a href="#set-type-suffixes"><code>type_suffixes</code></a></strong>, and that neither file names, reads the rows of the type without the ending, its zone's included: with <code>['Bio', 'Cofire']</code>, <code>coalOld1Bio</code> reads <code>coalOld1</code>'s. A type either file names, in any zone, reads its own rows only. In the 2030 build 19 units read their class this way.</li>
 <li><strong>The minimum's size and place are the unit's first output</strong>: <code>capacity_output1</code> in MW, and that output's grid and node. A unit without a capacity above 0, a grid or a node gets no minimum, and the build names it.</li>
@@ -176,7 +176,7 @@
 <p><code>src_files/timeseries/TYNDP2026-unit-limits/</code> <span class="badge ok">in git</span>, 47 kB. The script that writes the scenario's workbook writes both, from TYNDP 2026's data for each zone and class of thermal plant, and each row's <code>source</code> says where its numbers come from:</p>
 <ul>
 <li><strong>The defaults are TYNDP 2026's common data</strong> for each of its 27 classes: the availability loses the class's forced outage share in every hour, and all of its planned maintenance days fall in April to October. They hold no must-run.</li>
-<li><strong>The exceptions are where TYNDP gives a zone its own</strong>: an availability from the zone's forced outage and planned days, where it differs from the class's, and every must-run, TYNDP 2026's monthly must-run as a share of what is available. A row has no year where the zone's values are the same in every year it has the class: 260 rows for 101 zone and unit type pairs in 20 zones, 68 of them without a year. Oil plants and hydrogen turbines have no must-run (<a href="tyndp2026-scenario.html#what-is-carried-from-tyndp-2026">what is carried from TYNDP 2026</a> says why).</li>
+<li><strong>The exceptions are where TYNDP gives a zone its own</strong>: an availability from the zone's forced outage and planned days, where it differs from the class's, and every must-run, TYNDP 2026's monthly must-run as a share of what is available. A zone's first year with the class is year 1, and a later year whose values differ has a row of its own, all zeros where its must-run ends: 254 rows for 101 zone and unit type pairs in 20 zones, 130 of them of year 1. Oil plants and hydrogen turbines have no must-run (<a href="tyndp2026-scenario.html#what-is-carried-from-tyndp-2026">what is carried from TYNDP 2026</a> says why).</li>
 <li><strong>The config's <code>type_suffixes</code> are <code>Bio</code> and <code>Cofire</code></strong>: a plant that burns biomass alone or beside its fuel reads its class's rows. Wind, solar, batteries and hydro have no rows.</li>
 </ul>
 </section>

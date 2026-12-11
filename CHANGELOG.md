@@ -120,6 +120,7 @@ not build and why, and has a documentation page of its own.
 - `unit_limits_monthly` processor: unit availability and minimum generation by month,
   from a unit type's defaults (`unit_limits_defaults.csv`) and a zone's exceptions
   (`unit_limits_exceptions.csv`), which replace `unit_limits.csv`; spec key `type_suffixes`.
+  An exception's `year` is a scenario year or 1, every year, as in the source workbooks.
   [docs/unit-limits-timeseries.html](docs/unit-limits-timeseries.html)
 - `VRE_TYNDP2026` and `elec_demand_TYNDP2026` processors: wind, solar and demand of
   TYNDP 2026's own weather scenarios.
