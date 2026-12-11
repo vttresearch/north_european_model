@@ -15,8 +15,8 @@ class hydro_storage_limits_shares(BaseProcessor):
     The table states, per zone, grid and week, the lowest and the highest level a
     storage may hold as a share of its size, at the beginning of the week. The
     size is the node's ``upwardLimit`` in nodedata, in MWh, so a share times it is
-    stored energy. The same 52 weeks are written for every climate year: the
-    limits are a pattern, not weather.
+    stored energy. The limits are a pattern, not weather, so the 52 weeks are
+    written once, and a run of any climate year reads them (``same_every_year``).
 
     Between two weeks the limit moves in a straight line, and from week 52 it
     moves on to week 1, so a year ends where the next begins.
@@ -45,7 +45,7 @@ class hydro_storage_limits_shares(BaseProcessor):
     country_codes : list of str
         Countries the run includes.
     start_year, end_year : int
-        First and last climate year.
+        The years of the one window the series is written on.
     df_nodedata : pd.DataFrame
         Merged nodedata, for the storage sizes and the workbook's start shares.
     window_start : str, optional
@@ -80,6 +80,8 @@ class hydro_storage_limits_shares(BaseProcessor):
         'userconstraintdata': ('group', '1st dimension', '2nd dimension', 'parameter', 'value'),
     }
     reads_window_start = True
+    #: A pattern, not weather: one file, read by every climate year.
+    same_every_year = True
 
     LIMITS_FILE = 'hydro_level_limits.csv'
     START_FILE = 'hydro_start_shares.csv'
@@ -148,7 +150,7 @@ class hydro_storage_limits_shares(BaseProcessor):
         return np.interp(np.minimum(position, float(self.WEEKS)), np.arange(self.WEEKS + 1), points)
 
     def _over_the_years(self, weekly: np.ndarray) -> np.ndarray:
-        """52 weekly values as hourly values over the climate years; week k begins
+        """52 weekly values as hourly values over the years asked for; week k begins
         7 * (k - 1) days into each year."""
         blocks = []
         for year in range(int(self.start_year), int(self.end_year) + 1):

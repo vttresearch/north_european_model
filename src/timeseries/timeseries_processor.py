@@ -24,6 +24,9 @@ chosen to carry the energy the branch's energy quantile asks for.
 Processors cover the full range from the start of ``start_year`` to
 ``{end_year}-12-31 23:00``, and must not filter to a particular window or
 timeseries length -- climate-window slicing belongs entirely to the runner.
+Those are the config's climate years, or the years of one window for a
+processor that declares ``same_every_year``: its series is written once, for
+every climate year to read, and gets no forecast branches.
 
 Validation
 ----------
@@ -70,9 +73,11 @@ from src.timeseries.processors.base_processor import declared_source_data
 from src.timeseries.timeseries_helpers import (
     INITIAL_STEP_PARAMETERS,
     add_initial_step,
+    climate_years_with_a_window,
     find_incomplete_climate_windows,
     find_time_axis_defects,
     order_timeseries_for_labelling,
+    plan_window_years,
     select_declared_columns,
     timeseries_folder,
     update_import_timeseries_inc,
@@ -87,10 +92,12 @@ from typing import Optional
 
 @dataclass
 class _Prepared:
-    """A processor class, the kwargs it will get, and the record of them."""
+    """A processor class, the kwargs it will get, the record of them, and the
+    climate years its series is cut into windows for."""
     processor_class: type
     kwargs: dict
     record: dict
+    climate_years: list
 
 
 @dataclass
@@ -106,7 +113,8 @@ class ProcessorRunner:
     Then, from the returned :class:`ProcessorOutput`:
 
     - Validates and cures ``main_result`` against the contract above.
-    - Writes one GDX per climate window and updates ``import_timeseries.inc``.
+    - Writes one GDX per climate window, or one for all of them where the
+      processor declares ``same_every_year``, and updates ``import_timeseries.inc``.
     - Computes forecast branches when the spec dimensions include both ``f`` and
       ``t`` and at least one grouping dimension.
     - Validates the processor's ``frames`` -- its contributions to the source
@@ -467,6 +475,17 @@ class ProcessorRunner:
         ProcessorClass = getattr(module, processor_name)
         declared_source = declared_source_data(ProcessorClass)
 
+        # The climate years a window is cut for, and the years the processor is
+        # asked to cover: the config's, or one window's for a series that is the
+        # same every year.
+        first_year, last_year = self.config["start_year"], self.config["end_year"]
+        window = {"bb_ts_start": self.config["bb_timeseries_start"],
+                  "bb_ts_length": self.config["bb_timeseries_length"]}
+        climate_years = climate_years_with_a_window(first_year, last_year, **window)
+        if getattr(ProcessorClass, "same_every_year", False) and climate_years:
+            first_year, last_year = plan_window_years(climate_years, **window)
+            climate_years = [first_year]
+
         # input_folder is pre-joined with the spec's input_sub_folder, so that a
         # processor receives one ready path and needs no knowledge of the base
         # timeseries directory. A mix of folders, {folder: share}, reaches it as
@@ -478,8 +497,8 @@ class ProcessorRunner:
         processor_kwargs = {
             "input_folder": next(iter(mix)) if mix else os.path.join(ts_base, own),
             "country_codes": self.config["country_codes"],
-            "start_year": self.config["start_year"],
-            "end_year": self.config["end_year"],
+            "start_year": first_year,
+            "end_year": last_year,
             "scenario_year": self.scenario_year,
             "exclude_nodes": self.config["exclude_nodes"],
             "logger": self.logger,
@@ -563,7 +582,7 @@ class ProcessorRunner:
                 more_folders=tuple(more_folders),
             ),
         )
-        return _Prepared(ProcessorClass, processor_kwargs, record), None
+        return _Prepared(ProcessorClass, processor_kwargs, record, climate_years), None
 
 
     def input_record(self) -> dict | None:
@@ -601,22 +620,12 @@ class ProcessorRunner:
 
         self.logger.log_status(f"{human_name}", section_start_length=45)
 
-        start_year = self.config["start_year"]
-        end_year   = self.config["end_year"]
         bb_ts_start  = self.config["bb_timeseries_start"]
         bb_ts_length = self.config["bb_timeseries_length"]
-        country_codes = self.config["country_codes"]
         rounding_precision = spec["rounding_precision"]
         cutoff_below = spec["cutoff_below"]
         bb_parameter = spec["bb_parameter"]
         gdx_name_suffix = spec["gdx_name_suffix"]
-
-        # Which climate years can start a complete window inside the data.
-        data_end = pd.Timestamp(f"{end_year}-12-31 23:00")
-        valid_climate_years = [
-            yr for yr in range(start_year, end_year + 1)
-            if pd.Timestamp(f"{yr}-{bb_ts_start}") + pd.Timedelta(bb_ts_length * 24 - 1, unit="h") <= data_end
-        ]
 
         prepared, failure = self._prepare()
         if failure is not None:
@@ -625,6 +634,10 @@ class ProcessorRunner:
         ProcessorClass = prepared.processor_class
         processor_kwargs = prepared.kwargs
         input_record = prepared.record
+        # The climate years that can start a complete window inside the data, or
+        # the one whose window stands for them all.
+        valid_climate_years = prepared.climate_years
+        same_every_year = bool(getattr(ProcessorClass, "same_every_year", False))
 
         # Recorded so the next run's CacheManager can rerun this processor when
         # one of those source files changes: it cannot import processor modules
@@ -787,7 +800,12 @@ class ProcessorRunner:
         # main_result stays unsorted on purpose: the domain caches read it below,
         # and reordering it would change the element order of the domain JSON --
         # same content, different bytes.
-        self.logger.log_status("Preparing annual GDX files...")
+        if same_every_year and valid_climate_years:
+            self.logger.log_status(
+                f"Preparing one GDX file for every climate year, on the calendar of "
+                f"{valid_climate_years[0]}...")
+        else:
+            self.logger.log_status("Preparing annual GDX files...")
         annual_dfs = split_timeseries_to_climate_windows(
             ordered_result,
             bb_parameter_dimensions=spec.get("bb_parameter_dimensions"),
@@ -841,6 +859,11 @@ class ProcessorRunner:
         # A spec may give some branches an energy quantile of its own.
         energy_quantiles = spec_energy_quantiles(self.config, spec)
         if calculate_forecasts and not energy_quantiles:
+            calculate_forecasts = False
+
+        # A series that is the same every climate year has no spread to build
+        # branches from: a branch of it would be the series again.
+        if same_every_year:
             calculate_forecasts = False
 
         # The branches are built from the spread across the climate windows, so

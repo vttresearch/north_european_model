@@ -542,6 +542,53 @@ def t_range(last: int, first: int = 1) -> List[str]:
     return [f"t{step:06d}" for step in range(first, last + 1)]
 
 
+def climate_window(year: int, *, bb_ts_start: str, bb_ts_length: int) -> Tuple[pd.Timestamp, pd.Timestamp]:
+    """The first and the last hour of a climate year's window: from
+    {year}-{bb_ts_start} 00:00, bb_ts_length * 24 hours in a row."""
+    first = pd.Timestamp(f"{year}-{bb_ts_start}")
+    return first, first + pd.Timedelta(bb_ts_length * 24 - 1, unit="h")
+
+
+def climate_years_with_a_window(
+    start_year: int, end_year: int, *, bb_ts_start: str, bb_ts_length: int
+    ) -> List[int]:
+    """The climate years whose whole window is inside the data, which ends with
+    ``end_year``."""
+    data_end = pd.Timestamp(f"{end_year}-12-31 23:00")
+    return [
+        year for year in range(start_year, end_year + 1)
+        if climate_window(year, bb_ts_start=bb_ts_start, bb_ts_length=bb_ts_length)[1] <= data_end
+    ]
+
+
+def plan_window_years(
+    climate_years: Sequence[int], *, bb_ts_start: str, bb_ts_length: int
+    ) -> Tuple[int, int]:
+    """The window a series that is the same every climate year is written on, as
+    (its climate year, the year of its last hour).
+
+    The first of ``climate_years`` whose window holds no 29 February, so that the
+    one calendar written is the common one; the first of them where every window
+    holds one. docs/timeseries.html, section "Climate years and the window".
+    """
+    windows = {
+        year: climate_window(year, bb_ts_start=bb_ts_start, bb_ts_length=bb_ts_length)
+        for year in climate_years
+    }
+
+    def holds_29_february(first: pd.Timestamp, last: pd.Timestamp) -> bool:
+        return any(
+            pd.Timestamp(year, 1, 1).is_leap_year and first <= pd.Timestamp(year, 2, 29) <= last
+            for year in range(first.year, last.year + 1)
+        )
+
+    chosen = next(
+        (year for year, window in windows.items() if not holds_29_february(*window)),
+        next(iter(windows)),
+    )
+    return int(chosen), int(windows[chosen][1].year)
+
+
 def split_timeseries_to_climate_windows(
     df: pd.DataFrame,
     *,
@@ -680,10 +727,9 @@ def climate_window_rows(
     series, which is the t-label minus one. A year with no rows at all yields
     nothing: it cannot start a window.
     """
-    max_hours = bb_ts_length * 24
     for yr in valid_climate_years:
-        window_start = pd.Timestamp(f"{yr}-{bb_ts_start}")
-        window_end   = window_start + pd.Timedelta(max_hours - 1, unit="h")
+        window_start, window_end = climate_window(
+            yr, bb_ts_start=bb_ts_start, bb_ts_length=bb_ts_length)
         mask = (time_np >= window_start.to_datetime64()) & (time_np <= window_end.to_datetime64())
         n_rows = int(mask.sum())
         if n_rows == 0:

@@ -2011,9 +2011,37 @@ class TestWhatNoChapterShowsIsCounted:
         ("ts_influx_elec_1995.gdx", "ts_influx_elec"),
         ("ts_influx_elec_forecasts.gdx", "ts_influx_elec"),
         ("ts_unit_EV_connected_2025.gdx", "ts_unit_EV_connected"),
+        ("ts_node_hydro_storage_limits.gdx", "ts_node_hydro_storage_limits"),
         ("ts_priceChange.gdx", "ts_priceChange")])
     def test_a_file_name_gives_its_family(self, name, family):
         assert summary.family_of(name) == family
+
+
+class TestTheFileAClimateYearReads:
+    """A family is a file a climate year, or one file every year reads."""
+
+    FAMILY = "ts_node_hydro_storage_limits"
+
+    def _write(self, folder, *names):
+        for name in names:
+            (folder / name).write_bytes(b"")
+        return folder
+
+    def test_a_family_that_is_the_same_every_year_is_one_file_for_each(self, tmp_path):
+        folder = self._write(tmp_path, f"{self.FAMILY}.gdx")
+        files = summary.files_of_years(folder, self.FAMILY, [1995, 1996])
+        assert [path.name for path in files] == [f"{self.FAMILY}.gdx"] * 2
+
+    def test_a_year_s_own_file_is_read_where_there_is_one(self, tmp_path):
+        folder = self._write(tmp_path, f"{self.FAMILY}_1995.gdx", f"{self.FAMILY}_1996.gdx",
+                             f"{self.FAMILY}_forecasts.gdx")
+        files = summary.files_of_years(folder, self.FAMILY, [1995, 1996])
+        assert [path.name for path in files] == [f"{self.FAMILY}_1995.gdx", f"{self.FAMILY}_1996.gdx"]
+
+    def test_a_year_with_no_file_is_a_path_that_is_not_there(self, tmp_path):
+        folder = self._write(tmp_path, f"{self.FAMILY}_1995.gdx")
+        files = summary.files_of_years(folder, self.FAMILY, [1995, 1996])
+        assert [path.is_file() for path in files] == [True, False]
 
 
 def test_the_page_carries_everything_it_shows():

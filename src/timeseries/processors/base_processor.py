@@ -127,6 +127,14 @@ class BaseProcessor(ABC):
         storage's start. Handed over on request only, so that the cache record of
         every other processor stays as it was.
 
+    same_every_year : bool
+        Whether the series is a plan and not weather: the same hours under every
+        climate year. ProcessorRunner then hands the processor the years of one
+        window as `start_year` and `end_year`, and writes its series once, to a
+        GDX file without a year in its name that a run of any climate year reads.
+        No forecast branches are built from it. docs/timeseries.html, section
+        "Climate years and the window".
+
     reads_input_files : tuple of str
         Which files under this processor's `input_folder` it opens, as glob
         patterns -- `('temperature_PECD42.csv',)`, or `('*.csv',)` for a whole folder.
@@ -185,6 +193,7 @@ class BaseProcessor(ABC):
     requires_source_data: dict[str, tuple[str, ...]] | tuple[str, ...] = {}
     reads_source_columns: tuple[str, ...] = ()
     reads_window_start: bool = False
+    same_every_year: bool = False
     reads_input_files: tuple[str, ...] = ()
 
     def __init__(self, **kwargs):

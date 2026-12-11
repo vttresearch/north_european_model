@@ -1,9 +1,9 @@
 """
 input_data_summary.py -- what is in one built input-data folder, as a report.
 
-Reads <built_folder>/inputData.xlsx and the per-climate-year ts_influx_*, ts_cf_*,
-ts_unit_EV_connected_* and ts_node_hydro_storage_limits_* GDX files in its
-timeseries/ subfolder, filled to the window length its scheduleInit.gms gives,
+Reads <built_folder>/inputData.xlsx and the per-climate-year ts_influx_*, ts_cf_*
+and ts_unit_EV_connected_* GDX files in its timeseries/ subfolder, with the hydro
+storage limits there, filled to the window length its scheduleInit.gms gives,
 plus what the build recorded about itself: build_info.json and summary.log.
 Writes the report twice into a subfolder of the built folder, from one text:
 report.html, one file that carries its figures, their data, its styles and its
@@ -2053,6 +2053,19 @@ def year_files(folder: Path, family: str) -> Dict[int, Path]:
     return found
 
 
+def files_of_years(folder: Path, family: str, years: Sequence[int]) -> List[Path]:
+    """The file each of ``years`` reads for one ts_* family, in their order.
+
+    A year's own file where the family has one. A family that is the same every
+    climate year is one file without a year in its name, and every year reads
+    that. A path that does not exist stands for a year with neither.
+    """
+    own = year_files(folder, family)
+    shared = folder / f"{family}.gdx"
+    return [own.get(year, shared if shared.is_file() else folder / f"{family}_{year}.gdx")
+            for year in years]
+
+
 def _records(container, path: Optional[Path], parameter: str) -> Optional[pd.DataFrame]:
     """One file's records, or None.
 
@@ -2201,13 +2214,13 @@ def _read_storage_limit_series(
 
     ``_read_storage_limit`` reads one file for three aggregate measures. The
     hydro checks need the hours themselves, from the same window as the inflow
-    they are set against, so this reads every per-year file on the lowest
-    forecast branch, which is f00 there.
+    they are set against, so this reads the file of every climate year on the
+    lowest forecast branch, which is f00 there. Limits that are the same every
+    year are one file, and it is read for each.
     """
-    available = year_files(folder, "ts_node_hydro_storage_limits")
-    if not available or not years:
+    ordered = files_of_years(folder, "ts_node_hydro_storage_limits", years)
+    if not any(path.is_file() for path in ordered):
         return {}, {}
-    ordered = [available.get(y, folder / f"ts_node_hydro_storage_limits_{y}.gdx") for y in years]
     parts: Dict[str, List] = {"upwardLimit": [], "downwardLimit": []}
 
     def reduce_one(_gdx_file, records):
@@ -2531,9 +2544,11 @@ def _read_storage_limit(container, folder: Path) -> Tuple[pd.DataFrame, Optional
     differing by up to 113 GWh, so the branches are never blended. The forecast
     file is tried first because it is one file rather than 35 -- it carries
     the forecast branches and no f00, while a per-year file carries f00 alone,
-    so the lowest label present is the branch either way.
+    so the lowest label present is the branch either way. Limits that are the
+    same every year are one file with no year in its name, f00 alone.
     """
-    candidates = [folder / "ts_node_hydro_storage_limits_forecasts.gdx"]
+    candidates = [folder / "ts_node_hydro_storage_limits_forecasts.gdx",
+                  folder / "ts_node_hydro_storage_limits.gdx"]
     per_year = year_files(folder, "ts_node_hydro_storage_limits")
     if per_year:
         candidates.append(per_year[min(per_year)])

@@ -16,7 +16,7 @@
      (gasCCGTOld2's rows hold without a year), with capacity_output1 from the
      unitdata sheet of src_files/data_files/TYNDP-2026_National_Trends.xlsx (FI00 gasCCGTOld2
      640 MW, FI00 nuclear 4,572 MW); the minimums are the values that build wrote to
-     ts_gnu_io_unit_minimum_1982.gdx. x: 640 px for 365 days from x=90. The first figure's
+     ts_gnu_io_unit_minimum.gdx. x: 640 px for 365 days from x=90. The first figure's
      y = 260 - 0.3125 x MW; the second's y = 180 - (MW - 3400) x 0.116667. Renumber the first
      figure's circles and its key together. Redraw both if the tables or the workbook change.
      The counts of "Which row a unit reads" and "NationalTrends2026's tables" are of the 2030
@@ -42,7 +42,7 @@
 <div><dt>Processor</dt><dd><code>unit_limits_monthly</code>, in two specs by <a href="#set-limit"><code>limit</code></a>:<br><code>'availability'</code> <span class="badge param">ts_unit</span> <code>'minGen'</code> <span class="badge param">ts_gnu_io</span></dd></div>
 <div><dt>Reads</dt><dd><code>unit_limits_defaults.csv</code>, a unit type's shares by month, and <code>unit_limits_exceptions.csv</code>, a zone's own; the units, their capacity and their node from <code>unitdata</code></dd></div>
 <div><dt>Data in git</dt><dd>the processor and the specs <span class="badge ok">in git</span><br>NationalTrends2026's tables <span class="badge ok">in git</span> <a href="#the-shipped-table">where they come from</a></dd></div>
-<div><dt>Weather years</dt><dd>none: the same twelve months under every climate year (<a href="#from-months-to-hours">from months to hours</a>)</dd></div>
+<div><dt>Weather years</dt><dd>none: twelve months in one file that every climate year reads (<a href="#from-months-to-hours">from months to hours</a>)</dd></div>
 <div><dt>Shipped config</dt><dd><span class="badge ok">shipped</span> <code>config_NT2026-ERA5-1980-2025.ini</code> runs both specs on TYNDP 2026's thermal plants: in its 2030 build 149 units get a monthly availability and 57 a minimum</dd></div>
 <div><dt>A zero means</dt><dd>an availability of 0: the unit is out that month. A must-run of 0 or empty: no minimum. <a href="#zeros">What a zero means here</a></dd></div>
 </dl>
@@ -134,8 +134,8 @@
 <section id="from-months-to-hours"><h2>From months to hours</h2>
 <p><strong>A month's value holds from its first hour to its last</strong>, so a change of month is a step: maintenance and a monthly must-run are steps, and nothing smooths them.</p>
 <ul>
-<li><strong>Every <a href="timeseries.html#climate-years-and-the-window">climate year</a> gets the same twelve months</strong>: the limits are a plan, not weather. 29 February takes February's value.</li>
-<li><strong><a href="timeseries.html#forecast-branches">Forecast branches</a></strong>, where a config has them, hold the realized limits, since every window holds the same months, except on the first day of a month from March on, where a leap year's window runs a day behind the others. The shipped config has no branches.</li>
+<li><strong>Every <a href="timeseries.html#climate-years-and-the-window">climate year</a> reads the same twelve months, from one file</strong>: the limits are a plan, not weather. The months are those of a year without 29 February, so in a leap climate year each month from March on begins a day early, March on 29 February.</li>
+<li><strong>No <a href="timeseries.html#forecast-branches">forecast branches</a> are written</strong>: a run that has branches reads these limits in every one of them.</li>
 </ul>
 </section>
 
@@ -253,7 +253,7 @@
 
 <section id="where-it-is-defined"><h2>Where it is defined</h2>
 <dl class="glance files">
-<div><dt><a class="ref" href="../src/timeseries/processors/unit_limits_monthly.py"><code>src/timeseries/processors/unit_limits_monthly.py</code></a></dt><dd>the processor. The two files and their columns: <code>DEFAULTS_FILE</code>, <code>EXCEPTIONS_FILE</code>, <code>KEYS</code>; reading them, the year an exception holds for, and the lines for missing files, columns or limits: <code>_read</code>, <code>read_limits</code>; the row a unit reads: <code>limits_of</code>, and with <code>type_suffixes</code>, <code>_type_read</code>; the units and their capacity: <code>_units</code>; every other check, the minimum rounded down, and the other lines a build prints, with their wording: <code>process</code>; the flag it contributes: <code>usetimeseriesavailability</code>; what reruns it: <code>reads_input_files</code>, <code>requires_source_data</code></dd></div>
+<div><dt><a class="ref" href="../src/timeseries/processors/unit_limits_monthly.py"><code>src/timeseries/processors/unit_limits_monthly.py</code></a></dt><dd>the processor. The two files and their columns: <code>DEFAULTS_FILE</code>, <code>EXCEPTIONS_FILE</code>, <code>KEYS</code>; reading them, the year an exception holds for, and the lines for missing files, columns or limits: <code>_read</code>, <code>read_limits</code>; the row a unit reads: <code>limits_of</code>, and with <code>type_suffixes</code>, <code>_type_read</code>; the units and their capacity: <code>_units</code>; every other check, the minimum rounded down, and the other lines a build prints, with their wording: <code>process</code>; the flag it contributes: <code>usetimeseriesavailability</code>; what reruns it: <code>reads_input_files</code>, <code>requires_source_data</code>; one file for every climate year: <code>same_every_year</code></dd></div>
 <div><dt><a class="ref" href="../src/timeseries/timeseries_processor.py"><code>src/timeseries/timeseries_processor.py</code></a></dt><dd><code>ProcessorRunner</code>: rounds to <code>rounding_precision</code>, turns a bad <code>limit</code> into a warning, and says when a spec built nothing (<code>returned an empty DataFrame</code>)</dd></div>
 <div><dt><a class="ref" href="../src/source_data/source_data_contributions.py"><code>src/source_data/source_data_contributions.py</code></a></dt><dd>"The workbook wins" in its docstring, and <code>merge_contribution</code>: why a value written in the workbook wins over the processor's flag</dd></div>
 <div><dt><a class="ref" href="../src_files/config_NT2026-ERA5-1980-2025.ini"><code>src_files/config_NT2026-ERA5-1980-2025.ini</code></a></dt><dd>the specs <code>'unit availability'</code> and <code>'unit minimum'</code></dd></div>

@@ -44,8 +44,9 @@ class unit_limits_monthly(BaseProcessor):
       unit whose must-run is zero in every month gets no series.
 
     A month's value holds from its first hour to its last: a change of season is a
-    step, as maintenance and a monthly must-run are. The same twelve months are
-    written for every climate year, since the limits are a plan, not weather.
+    step, as maintenance and a monthly must-run are. The limits are a plan, not
+    weather, so the twelve months are written once, on the calendar of one window,
+    and a run of any climate year reads them (``same_every_year``).
 
     A unit neither file has a limit for keeps its constant availability and no minimum,
     and is not reported: which units have a profile is a property of the tables, the
@@ -58,7 +59,7 @@ class unit_limits_monthly(BaseProcessor):
     country_codes : list of str
         Countries (zones) the run includes.
     start_year, end_year : int
-        First and last climate year.
+        The years of the one window the series is written on.
     scenario_year : int
         The build's year, for the exceptions with a ``year``.
     df_unitdata : pd.DataFrame
@@ -86,6 +87,9 @@ class unit_limits_monthly(BaseProcessor):
 
     #: Availability is a share and a minimum is MW; neither is below zero.
     value_sign = "non_negative"
+
+    #: A plan, not weather: one file, read by every climate year.
+    same_every_year = True
 
     #: The units are read from unitdata, never kept as a copy in the tables.
     requires_source_data = {'unitdata': ('unit', 'country', 'unittype', 'grid_output1',

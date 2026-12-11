@@ -152,6 +152,10 @@ not build and why, and has a documentation page of its own.
   with its reason; a build counts it and does not show it. NationalTrends2026's ERA5
   builds accept FR00's offshore stop in the storm of 16 October 1987.
   [docs/timeseries.html](docs/timeseries.html#what-a-build-says)
+- `unit_limits_monthly` and `hydro_storage_limits_shares` write one GDX file that every
+  climate year reads, not a file a year (`same_every_year`); a leap climate year reads the
+  months a day early from 29 February on. No forecast file is written for them.
+  [docs/timeseries.html](docs/timeseries.html#climate-years-and-the-window)
 
 ### Scenarios
 

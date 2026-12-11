@@ -29,7 +29,8 @@ def prepared(name: str, tmp_path: Path) -> dict:
         processor_spec={"name": name, "human_name": name, "file": str(PROCESSORS / f"{name}.py"),
                         "spec": {"input_sub_folder": "nowhere/"}},
         config={"country_codes": ["XX00"], "start_year": 2014, "end_year": 2014,
-                "exclude_nodes": [], "bb_timeseries_start": "06-01"},
+                "exclude_nodes": [], "bb_timeseries_start": "06-01",
+                "bb_timeseries_length": 30},
         input_folder=tmp_path, output_folder=tmp_path, cache_manager=None,
         source_data_pipeline=pipeline, logger=FakeLogger(), scenario_year=2030)
     ready, failure = runner._prepare()
