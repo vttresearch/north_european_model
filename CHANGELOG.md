@@ -40,6 +40,10 @@ not build and why, and has a documentation page of its own.
   lacks (`--download`, `download_timeseries.py`); `copernicusAPI/fetch-model-weather.py`
   is removed. [docs/climate-sources.html](docs/climate-sources.html)
 - `weather_scenario` may be one a scenario year, `{2030: 'WS003', 2035: 'WS037'}`.
+- `config_NT2026-ERA5-1980-2025.ini` starts each climate year on 1 July
+  (`bb_timeseries_start = 07-01`), so the winter is one block; its 2025 is no longer built,
+  since that window would run into 2026. `config_NT2026-replication.ini` keeps 1 January, as
+  TYNDP's runs. [docs/timeseries.html](docs/timeseries.html#set-bb-timeseries-start)
 - Four NT2026 configs, alike but for their weather: `config_NT2026-ERA5-1980-2025.ini`
   (PECD 4.2's history), `config_NT2026-CMR5-2025-2050.ini` and
   `config_NT2026-ECE3-2025-2050.ini` (two climate models under SSP2-4.5), all three with
@@ -545,6 +549,8 @@ not build and why, and has a documentation page of its own.
 - The pages in `docs/` are HTML on one shared stylesheet and script, each checked against
   the code; open `docs/index.html`, or on GitHub [docs/README.md](docs/README.md), which
   opens them through htmlpreview. A page keeps its name with `.html`, and its section links.
+- Start a run in July or August, not during or near the snowmelt: a window from summer to
+  summer holds the winter whole. [docs/timeseries.html](docs/timeseries.html#set-bb-timeseries-start)
 - `docs/hydro.md` is gone with the MAF2019 hydro: [docs/hydro-pecd42.html](docs/hydro-pecd42.html)
   holds what every hydro source shares. Wind and solar are documented on PECD 4.2 alone.
 - Two more traps of changing a workbook: one saved by a script, and a formula that sums a

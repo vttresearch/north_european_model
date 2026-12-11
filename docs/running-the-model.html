@@ -134,7 +134,7 @@ input-ERA5_NationalTrends2026_2030_ev-fixed free                        config_N
 <div class="settings">
 <div class="setting" id="set-year"><div class="sk"><code class="sn">--year</code><span class="scope item">per run</span><span class="sf"><code>run_model.py</code>, passed as <code>--climateYear</code></span></div>
 <p>The climate year to run: one the folder was built with. Nothing checks it (the first trap above); the years a folder holds end the names of the files in its <code>timeseries/</code> folder, such as <code>ts_influx_elec_1982.gdx</code>. <code>--climate-year</code> is the same flag.</p>
-<p class="sd">Default <code>1998</code>. The folders of <code>config_NT2026-ERA5-1980-2025.ini</code> take a year of its <code>climate_data</code>, those of <code>config_NT2026-replication.ini</code> <code>1982</code>.</p></div>
+<p class="sd">Default <code>1998</code>. The folders of <code>config_NT2026-ERA5-1980-2025.ini</code> take a year from 1980 to 2024, which runs from its 1 July, those of <code>config_NT2026-replication.ini</code> <code>1982</code>.</p></div>
 <div class="setting" id="set-days"><div class="sk"><code class="sn">--days</code><span class="scope item">per run</span><span class="sf"><code>run_model.py</code>, passed as <code>--modelledDays</code></span></div>
 <p>How many days to model, cut down to whole solve steps, and to at least one: <a href="#a-day-or-a-week-a-solve">A day or a week a solve</a>.</p>
 <p class="sd">Default <code>1</code>: one solve step, a week on the folders of <code>config_NT2026-ERA5-1980-2025.ini</code>. A year there is <code>364</code>.</p></div>
