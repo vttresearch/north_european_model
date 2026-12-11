@@ -21,7 +21,8 @@ without rows has no level limits.
 Where the measured filling typically stands in each week, as a share of that week's band,
 (median - lowest) / (highest - lowest), smoothed over five weeks: `zone`, `week`, `share`,
 `measured` (before smoothing), `source`. The same processor reads the share of the run's first
-day, between two weeks in a straight line, for the start option `typical`, and holds each
+day, between two weeks in a straight line, for a reservoir or open loop of these zones under
+the start option `typical`; any other hydro storage starts at 0.5 of its band. It holds each
 storage's end pin at the start level it gives.
 
 | source | what it is | series |

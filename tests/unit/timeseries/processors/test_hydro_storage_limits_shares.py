@@ -11,8 +11,8 @@ writes the result for every hour, and three things can go quietly wrong:
   never looks at them.
 
 And where a storage starts and ends: the typical share of the window's first day,
-and an end level that is the start level on that same day's band, so the two never
-come from different days.
+or the middle of the band where nothing is measured, and an end level that is the
+start level on that same day's band, so the two never come from different days.
 """
 
 from __future__ import annotations
@@ -134,7 +134,8 @@ class TestTheSeries:
         write_table(tmp_path, {("XX00", "reservoir"): (0.0, 0.8)})
         result, processor, _ = run(tmp_path)
         assert set(result["param_gnBoundaryTypes"]) == {"upwardLimit"}
-        assert processor.frames["boundarydata"]["param_gnboundarytypes"].tolist() == ["upwardLimit"]
+        told = processor.frames["boundarydata"]
+        assert told.loc[told["usetimeseries"] == 1, "param_gnboundarytypes"].tolist() == ["upwardLimit"]
 
 
 class TestWhatIsBuilt:
@@ -142,6 +143,7 @@ class TestWhatIsBuilt:
         write_table(tmp_path, {("XX00", "reservoir"): (0.2, 0.9), ("XX00", "psOpen"): (0.1, 0.8)})
         _, processor, _ = run(tmp_path, sizes={"XX00_reservoir": 1000.0, "XX00_psOpen": 50.0})
         told = processor.frames["boundarydata"]
+        told = told[told["param_gnboundarytypes"] != "relative"]    # the start shares
         assert sorted(zip(told["node"], told["param_gnboundarytypes"])) == [
             ("XX00_psOpen", "downwardLimit"), ("XX00_psOpen", "upwardLimit"),
             ("XX00_reservoir", "downwardLimit"), ("XX00_reservoir", "upwardLimit")]
@@ -225,13 +227,27 @@ class TestWhereAStorageStartsAndEnds:
         assert started(processor) == {"XX00_reservoir": pytest.approx(0.4)}
         assert ended(processor) == {}
 
-    def test_a_storage_of_a_kind_with_no_band_anywhere_is_not_started(self, tmp_path):
+    def test_a_storage_that_keeps_no_water_is_not_started(self, tmp_path):
         write_table(tmp_path, {("XX00", "reservoir"): (0.2, 0.9)})
         write_starts(tmp_path, {"XX00": 0.4})
         _, processor, logger = run(tmp_path, sizes={"XX00_reservoir": 1000.0, "XX00_battery": 10.0},
                                    pins=end_pin("XX00_battery", grid="battery"))
         assert set(started(processor)) == {"XX00_reservoir"}
         assert ended(processor) == {} and not logger.warnings
+
+    def test_a_kind_the_file_is_not_about_starts_at_half_its_band(self, tmp_path):
+        # A closed loop and a pond in a zone the file has: the zone's share is its
+        # reservoirs' filling, not theirs.
+        write_table(tmp_path, {("XX00", "reservoir"): (0.2, 0.9)})
+        write_starts(tmp_path, {"XX00": 0.4})
+        _, processor, logger = run(tmp_path, sizes={"XX00_reservoir": 1000.0, "XX00_psClosed": 60.0,
+                                                    "XX00_ror": 30.0},
+                                   pins=end_pin("XX00_psClosed", grid="psClosed"))
+        assert started(processor) == {"XX00_reservoir": pytest.approx(0.4), "XX00_psClosed": 0.5,
+                                      "XX00_ror": 0.5}
+        assert ended(processor) == {"storageEnd_XX00_psClosed": 30}
+        logger.assert_logged("1 start share(s) from 'hydro_start_shares.csv', 2 at 0.5 of the band",
+                             level="info")
 
     def test_a_storage_without_a_band_of_its_own_starts_on_its_constant_bounds(self, tmp_path):
         # psOpen has a band in another zone, so a zone's psOpen is a storage a share is for.
@@ -242,18 +258,26 @@ class TestWhereAStorageStartsAndEnds:
         assert started(processor) == {"XX00_psOpen": pytest.approx(0.4)}
         assert ended(processor) == {"storageEnd_XX00_psOpen": 80}
 
-    def test_an_end_with_nothing_to_take_its_level_from_is_named(self, tmp_path):
+    def test_a_zone_the_file_does_not_have_starts_at_half_its_band(self, tmp_path):
         write_table(tmp_path, {("XX00", "reservoir"): (0.2, 0.9)})
         _, processor, logger = run(tmp_path, pins=end_pin("XX00_reservoir"))
+        assert started(processor) == {"XX00_reservoir": 0.5}
+        # 0.2 + 0.5 x (0.9 - 0.2) of 1,000 MWh, on the day's band
+        assert ended(processor) == {"storageEnd_XX00_reservoir": 550}
+        assert not logger.warnings
+
+    def test_an_end_with_no_size_to_take_its_level_from_is_named(self, tmp_path):
+        write_table(tmp_path, {("XX00", "reservoir"): (0.2, 0.9)})
+        _, processor, logger = run(tmp_path, pins=end_pin("XX00_psOpen", grid="psOpen"))
         assert ended(processor) == {}
-        logger.assert_logged("without a level, and no start share to take one from: XX00_reservoir",
+        logger.assert_logged("without a level, and no size in nodedata to set one from: XX00_psOpen",
                              level="warn")
 
     def test_a_zone_without_its_52_weeks_is_named(self, tmp_path):
         write_table(tmp_path, {("XX00", "reservoir"): (0.2, 0.9)})
         write_starts(tmp_path, {"XX00": [0.4] * 51 + [1.4]})
         _, processor, logger = run(tmp_path)
-        assert started(processor) == {}
+        assert started(processor) == {"XX00_reservoir": 0.5}
         logger.assert_logged("do not hold 52 weeks of shares from 0 to 1: XX00", level="warn")
 
 

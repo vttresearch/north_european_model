@@ -140,9 +140,10 @@ not build and why, and has a documentation page of its own.
 - `hydro_inflow_PECD42`: `zone_factors`, one factor per zone of the files. Norway's
   five zones take their observed water of 2015-2025 in `NationalTrends2026`.
   [docs/hydro-pecd42.html](docs/hydro-pecd42.html#zone-factors)
-- `hydro_storage_limits_shares`: a storage the workbook gives no `relative` starts at its
-  zone's typical share on the run's first day, from `hydro_start_shares.csv`, and a user
-  constraint on its state written without a level is held at that start level.
+- `hydro_storage_limits_shares`: a hydro storage the workbook gives no `relative` starts
+  at a share of its band on the run's first day: a reservoir's or open loop's zone's
+  typical share from `hydro_start_shares.csv`, any other 0.5. A user constraint on its
+  state written without a level is held at that start level.
   [docs/hydro-pecd42.html](docs/hydro-pecd42.html#start-levels)
 - `processors/base_*.py`: a base class a family of processors shares, watched by the cache.
   [docs/timeseries.html](docs/timeseries.html#code-that-several-processors-share)
@@ -170,10 +171,11 @@ not build and why, and has a documentation page of its own.
   30 zones, with hydrogen and electric vehicles, on TYNDP's data and weather, a week a
   solve. Config `src_files/config_NT2026-ERA5-1980-2025.ini` (2030); its data is the generated
   `TYNDP-2026_National_Trends.xlsx`. Hydro storages start where their filling typically
-  stands on the run's first day, and end there; the variant `hydro-start: half` starts
-  them as TYNDP does. Hydrogen storages start and end half full. Other
-  non-renewables store a year of their energy, pinned at the year's end; France's
-  reservoir floor looks a week ahead in its level limits. Its level limits and start
+  stands on the run's first day, or in the middle of their band where nothing is
+  measured, and end there; the variant `hydro-start: half` starts them as TYNDP does.
+  Hydrogen storages start and end half full. Other non-renewables store a year of their
+  energy, pinned at the year's end; France's reservoir floor looks a week ahead in its
+  level limits. Its level limits and start
   shares are in git, `TYNDP2026-hydro-levels/`, Finland's band from MAF 2019; Italy's
   reservoirs have none. Its EV profiles and unit limit tables are in git too. A zone's
   vehicles are a fixed share and one flexible fleet (variant `ev`: `1fleet`, the

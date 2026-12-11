@@ -27,12 +27,13 @@ class hydro_storage_limits_shares(BaseProcessor):
 
     Where a storage starts, and ends
     --------------------------------
-    The run's first day is the window's, ``bb_timeseries_start``. A storage of a
-    kind the limit table has (its grid) and of a zone ``hydro_start_shares.csv``
-    has starts at the zone's typical share of its band on that day, unless the
-    workbook gives it a ``relative`` share of its own: the workbook wins. Its start
-    level in MWh is that share of the band on the same day, the seasonal one or
-    nodedata's constants. A user constraint on the storage's state that gives no
+    The run's first day is the window's, ``bb_timeseries_start``. Every hydro
+    storage, a node of one of ``STORAGE_GRIDS`` with a size in nodedata, starts at
+    a share of its band on that day: the workbook's ``relative`` where it gives
+    one; else, for a kind the limit table has (its grid), its zone's typical share
+    of that day from ``hydro_start_shares.csv``; else ``DEFAULT_START_SHARE``. Its
+    start level in MWh is that share of the band on the same day, the seasonal one
+    or nodedata's constants. A user constraint on the storage's state that gives no
     level, ``constant``, is held at that start level: the storage ends where it
     starts, whatever the day. The day is placed on the weeks of a year without
     29 February. docs/hydro-pecd42.html is the documentation.
@@ -82,6 +83,11 @@ class hydro_storage_limits_shares(BaseProcessor):
     reads_window_start = True
     #: A pattern, not weather: one file, read by every climate year.
     same_every_year = True
+
+    #: The hydro storages a start is chosen for, by grid, besides the limit table's own.
+    STORAGE_GRIDS = ('reservoir', 'psOpen', 'psClosed', 'ror')
+    #: The start share of a storage the start-share table has none for: the middle of its band.
+    DEFAULT_START_SHARE = 0.5
 
     LIMITS_FILE = 'hydro_level_limits.csv'
     START_FILE = 'hydro_start_shares.csv'
@@ -191,7 +197,7 @@ class hydro_storage_limits_shares(BaseProcessor):
             self.logger.log_status(
                 f"{len(refused)} zone(s) of '{self.start_file}' do not hold {self.WEEKS} weeks of "
                 f"shares from 0 to 1: {summarise(refused)}. Their storages start as the workbook "
-                f"says, or at the build's default level.", level="warn")
+                f"says, or at {self.DEFAULT_START_SHARE:g} of their band.", level="warn")
         return shares
 
     def _open_end_levels(self) -> dict:
@@ -219,30 +225,32 @@ class hydro_storage_limits_shares(BaseProcessor):
         return {on: sorted(set(names)) for on, names in open_levels.items()}
 
     def _starts(self, grids: set, bands: dict, sizes: dict) -> tuple[list, list]:
-        """(boundarydata rows, userconstraintdata rows): each storage's start share,
-        where the build chooses it, and the level of each user constraint on its state
-        that gives none."""
+        """(boundarydata rows, userconstraintdata rows): each hydro storage's start
+        share, where the build chooses it, and the level of each user constraint on
+        its state that gives none."""
         start_shares = self._start_shares()
         given = self._node_values(self.START_SHARE)
         floors = self._node_values(self.MINVARIABLE)
         open_levels = self._open_end_levels()
         position = self._first_day()
+        kinds = set(self.STORAGE_GRIDS) | grids
 
-        shares, levels, unstarted = [], [], []
+        shares, levels, started, from_file = [], [], set(), 0
         for node, size in sorted(sizes.items()):
             zone, _, grid = node.partition('_')
-            if grid not in grids:
+            if grid not in kinds:
                 continue
             if node in given:
                 share = given[node]
-            elif zone in start_shares:
-                share = round(float(self._on_the_weeks(start_shares[zone], position)), 3)
+            else:
+                if grid in grids and zone in start_shares:
+                    share = round(float(self._on_the_weeks(start_shares[zone], position)), 3)
+                    from_file += 1
+                else:
+                    share = self.DEFAULT_START_SHARE
                 shares.append({'grid': grid, 'node': node, 'param_gnboundarytypes': self.START_SHARE,
                                'useconstant': 1, 'constant': share})
-            else:
-                if node in open_levels:
-                    unstarted.append(node)
-                continue
+            started.add(node)
             if node in bands:
                 floor, ceiling = (float(self._on_the_weeks(weekly, position)) * size
                                   for weekly in bands[node])
@@ -256,14 +264,17 @@ class hydro_storage_limits_shares(BaseProcessor):
 
         if shares or levels:
             self.logger.log_status(
-                f"Storage starts on {self.window_start}: {len(shares)} start share(s) from "
-                f"'{self.START_FILE}', {len(levels)} end level(s) at the start level.", level="info")
-        if unstarted:
+                f"Storage starts on {self.window_start}: {from_file} start share(s) from "
+                f"'{self.START_FILE}', {len(shares) - from_file} at {self.DEFAULT_START_SHARE:g} "
+                f"of the band, {len(levels)} end level(s) at the start level.", level="info")
+        unsized = sorted(node for node in open_levels
+                         if node not in started and node.partition('_')[2] in kinds)
+        if unsized:
             self.logger.log_status(
-                f"{len(unstarted)} storage(s) have a user constraint on their state without a "
-                f"level, and no start share to take one from: {summarise(unstarted)}. Backbone "
-                f"reads the missing level as 0. Give the node a 'relative' share, its zone rows "
-                f"in '{self.START_FILE}', or the constraint a 'constant'.", level="warn")
+                f"{len(unsized)} storage(s) have a user constraint on their state without a "
+                f"level, and no size in nodedata to set one from: {summarise(unsized)}. Backbone "
+                f"reads the missing level as 0. Give the node an '{self.MAXVARIABLE}', or the "
+                f"constraint a 'constant'.", level="warn")
         return shares, levels
 
     def process(self) -> pd.DataFrame:
@@ -292,7 +303,7 @@ class hydro_storage_limits_shares(BaseProcessor):
             )
             return empty
 
-        # The kinds of storage the table has a band for: the ones a start share is for.
+        # The kinds of storage the table has a band for: the ones its start shares are for.
         grids = set(table['grid'].astype(str).str.strip())
         countries = {str(code).strip().upper() for code in self.country_codes}
         table = table[table['zone'].astype(str).str.strip().str.upper().isin(countries)
