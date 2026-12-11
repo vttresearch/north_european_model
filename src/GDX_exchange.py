@@ -65,6 +65,11 @@ def resolve_gams_system_directory() -> Optional[str]:
     return None
 
 
+#: Whether the GDX files are written compressed. GAMS reads either kind without
+#: being told which.
+COMPRESS_GDX = True
+
+
 def new_container(load_from: Optional[str] = None) -> "gt.Container":
     """Create a gams.transfer Container bound to a known GAMS installation.
 
@@ -422,7 +427,7 @@ def write_df_to_gdx(
     param.setRecords(work)
 
     # Write
-    m.write(output_file)
+    m.write(output_file, compress=COMPRESS_GDX)
 
 
 def write_climate_window_GDX_files(
@@ -499,6 +504,6 @@ def write_climate_window_GDX_files(
     for yr in tqdm(years, desc="  Writing"):
         param.setRecords(annual_dfs[yr][final_cols])
         fname = f"{fname_base}_{yr}.gdx" if not single_year else f"{fname_base}.gdx"
-        m.write(os.path.join(output_folder, fname))
+        m.write(os.path.join(output_folder, fname), compress=COMPRESS_GDX)
 
 

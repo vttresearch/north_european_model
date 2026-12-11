@@ -156,6 +156,8 @@ not build and why, and has a documentation page of its own.
   climate year reads, not a file a year (`same_every_year`); a leap climate year reads the
   months a day early from 29 February on. No forecast file is written for them.
   [docs/timeseries.html](docs/timeseries.html#climate-years-and-the-window)
+- The timeseries GDX files are written compressed (`COMPRESS_GDX` in `src/GDX_exchange.py`);
+  GAMS reads them as before.
 
 ### Scenarios
 
