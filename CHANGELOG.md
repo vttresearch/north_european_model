@@ -42,8 +42,10 @@ not build and why, and has a documentation page of its own.
 - `weather_scenario` may be one a scenario year, `{2030: 'WS003', 2035: 'WS037'}`.
 - `config_NT2026-ERA5-1980-2025.ini` starts each climate year on 1 July
   (`bb_timeseries_start = 07-01`), so the winter is one block; its 2025 is no longer built,
-  since that window would run into 2026. `config_NT2026-replication.ini` keeps 1 January, as
-  TYNDP's runs. [docs/timeseries.html](docs/timeseries.html#set-bb-timeseries-start)
+  since that window would run into 2026. `config_NT2026-CMR5-2025-2050.ini` and
+  `config_NT2026-ECE3-2025-2050.ini` do the same, and no longer build 2050.
+  `config_NT2026-replication.ini` keeps 1 January, as TYNDP's runs.
+  [docs/timeseries.html](docs/timeseries.html#set-bb-timeseries-start)
 - Four NT2026 configs, alike but for their weather: `config_NT2026-ERA5-1980-2025.ini`
   (PECD 4.2's history), `config_NT2026-CMR5-2025-2050.ini` and
   `config_NT2026-ECE3-2025-2050.ini` (two climate models under SSP2-4.5), all three with

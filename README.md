@@ -159,7 +159,7 @@ countries' own energy and climate plans. They differ in the weather:
 | Config file | Weather | The folder it makes |
 |---|---|---|
 | `config_NT2026-ERA5-1980-2025.ini` | the past weather of 45 years, each from 1 July: July 1980 to June 2025 | `input-ERA5_NationalTrends2026_2030` |
-| `config_NT2026-CMR5-2025-2050.ini` | future weather of 2025-2050 from the climate model CMR5, with medium emissions (SSP2-4.5) | `input-CMR5-SSP245_NationalTrends2026_2030` |
+| `config_NT2026-CMR5-2025-2050.ini` | future weather of 2025-2050 from the climate model CMR5, with medium emissions (SSP2-4.5), each year from 1 July: July 2025 to June 2050 | `input-CMR5-SSP245_NationalTrends2026_2030` |
 | `config_NT2026-ECE3-2025-2050.ini` | the same from another climate model, EC-Earth3 | `input-ECE3-SSP245_NationalTrends2026_2030` |
 | `config_NT2026-replication.ini` | the weather TYNDP 2026 itself used, to replicate TYNDP's run and compare the model with its results | one folder for each of 2030, 2035, 2040 and 2050: `input-replication_NationalTrends2026_2030` and so on |
 
