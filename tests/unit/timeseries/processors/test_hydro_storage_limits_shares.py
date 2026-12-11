@@ -205,6 +205,20 @@ class TestWhereAStorageStartsAndEnds:
         _, processor, _ = run(tmp_path, window_start="01-04")         # three days into week 1
         assert started(processor) == {"XX00_reservoir": pytest.approx(0.13)}
 
+    def test_the_start_is_on_the_band_the_file_holds_that_day(self, tmp_path):
+        # A band laid on a leap year has 1 July a day further into its weeks than a year
+        # without 29 February: the start and the end are read where the file holds the day.
+        weeks = [0.10 + 0.01 * week for week in range(52)]
+        write_table(tmp_path, {("XX00", "reservoir"): (weeks, [0.60 + 0.005 * week for week in range(52)])})
+        write_starts(tmp_path, {"XX00": weeks})
+        result, processor, _ = run(tmp_path, start=1980, end=1981, window_start="07-01",
+                                   pins=end_pin("XX00_reservoir"))
+        day = pd.Timestamp("1980-07-01 00:00")
+        floor, ceiling = of(result, "downwardLimit")[day], of(result, "upwardLimit")[day]
+        share = started(processor)["XX00_reservoir"]
+        assert share == pytest.approx(0.10 + 0.01 * 182 / 7, abs=0.0005)          # 1 July 1980 is day 183
+        assert ended(processor) == {"storageEnd_XX00_reservoir": round(floor + share * (ceiling - floor))}
+
     def test_29_february_starts_as_1_march(self, tmp_path):
         weeks = [0.01 * week for week in range(52)]
         write_table(tmp_path, {("XX00", "reservoir"): (0.0, 1.0)})

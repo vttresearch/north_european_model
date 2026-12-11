@@ -35,8 +35,9 @@ class hydro_storage_limits_shares(BaseProcessor):
     start level in MWh is that share of the band on the same day, the seasonal one
     or nodedata's constants. A user constraint on the storage's state that gives no
     level, ``constant``, is held at that start level: the storage ends where it
-    starts, whatever the day. The day is placed on the weeks of a year without
-    29 February. docs/hydro-pecd42.html is the documentation.
+    starts, whatever the day. The day is placed on the weeks as the band's own
+    first year places it, so the start is the band's at the file's first hour.
+    docs/hydro-pecd42.html is the documentation.
 
     Parameters
     ----------
@@ -165,12 +166,14 @@ class hydro_storage_limits_shares(BaseProcessor):
         return np.concatenate(blocks)
 
     def _first_day(self) -> float:
-        """The window's first day as a position in weeks from 1 January, in a year
-        without 29 February: 29 February is placed on 1 March."""
+        """The window's first day as a position in weeks from 1 January of the first
+        year written, as _over_the_years places it: in a leap year a day further on
+        from 1 March. 29 February of a year without one is placed on 1 March."""
         month, day = (int(part) for part in self.window_start.split('-'))
-        if (month, day) == (2, 29):
+        year = int(self.start_year)
+        if (month, day) == (2, 29) and not pd.Timestamp(year, 1, 1).is_leap_year:
             month, day = 3, 1
-        return (pd.Timestamp(2001, month, day) - pd.Timestamp(2001, 1, 1)).days / 7.0
+        return (pd.Timestamp(year, month, day) - pd.Timestamp(year, 1, 1)).days / 7.0
 
     def _start_shares(self) -> dict:
         """Zone -> its 52 weekly start shares, from the start-share table, or {} having said why."""
