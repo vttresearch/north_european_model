@@ -171,7 +171,7 @@
 <p>Which weather years are built: one year, <code>1995</code>, or a range, <code>1980-2025</code>. Each year opens a window of its own, written as its own GDX files, and a Backbone run reads one of them.</p>
 <p class="sd">Required. Years of the config's <a href="climate-sources.html#choosing-the-weather"><code>climate_source</code></a> only: 1980 to 2025 on PECD 4.2's history, the default, and 2015 to 2100 on a climate model's projection; the config reader refuses any other. <code>config_NT2026-ERA5-1980-2025.ini</code> sets <code>1980-2025</code>; <code>config_NT2026-replication.ini</code> sets <code>1982-1983</code>, one of TYNDP 2026's weather scenarios under both labels.</p></div>
 <div class="setting" id="set-bb-timeseries-start"><div class="sk"><code class="sn">bb_timeseries_start</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
-<p>The day each window opens, <code>MM-DD</code>.</p>
+<p>The day each window opens, <code>MM-DD</code>: <code>t000001</code> is that day's first hour. A built folder keeps it in its <code>build_info.json</code> (<a href="index.html#good-to-know">Good to know</a>), since the hours of its files no longer say it.</p>
 <p class="sd">Default <code>01-01</code></p></div>
 <div class="setting" id="set-bb-timeseries-length"><div class="sk"><code class="sn">bb_timeseries_length</code><span class="scope global">global</span><span class="sf"><code>src_files/config_*.ini</code></span></div>
 <p>How many days each window runs, from 1 to the days of the climate source, 16,802 on the history. It takes an expression: <code>365*5</code> is a five-year window, <code>365*46+12</code> the whole of 1980 to 2025 as one continuous series.</p>

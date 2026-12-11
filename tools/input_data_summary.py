@@ -4,8 +4,7 @@ input_data_summary.py -- what is in one built input-data folder, as a report.
 Reads <built_folder>/inputData.xlsx and the per-climate-year ts_influx_*, ts_cf_*,
 ts_unit_EV_connected_* and ts_node_hydro_storage_limits_* GDX files in its
 timeseries/ subfolder, filled to the window length its scheduleInit.gms gives,
-plus what the build recorded about itself: cache/config_structural.json,
-cache/general_flags.json and summary.log.
+plus what the build recorded about itself: build_info.json and summary.log.
 Writes the report twice into a subfolder of the built folder, from one text:
 report.html, one file that carries its figures, their data, its styles and its
 scripts inside it, so it can be sent on and opened in any browser with nothing
@@ -173,6 +172,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from src import build_info  # noqa: E402
 from src.timeseries.timeseries_helpers import t_range, timeseries_folder  # noqa: E402
 
 
@@ -1895,9 +1895,9 @@ def co2_price(workbook: Workbook) -> Optional[float]:
 class BuildRecord:
     """The build's own record of its settings, read from beside the data.
 
-    ``config`` is the config snapshot the build cache keeps
-    (``cache/config_structural.json``), so it is what the build actually used
-    even if the config file has changed since.
+    ``config`` is the folder's ``build_info.json``, the settings under their config
+    names, so it is what the build actually used even if the config file has
+    changed since.
     """
     config: Dict = field(default_factory=dict)
     flags: Dict = field(default_factory=dict)
@@ -1925,24 +1925,17 @@ _LOG_MARKS = "✓⚠️❌⏩ "
 def read_build_record(folder: Path) -> BuildRecord:
     """What ``build_input_data.py`` wrote about this folder: config, variants, status.
 
-    Every part is optional. A folder copied without its cache or its log still
-    gets a report, with the settings it cannot tell left out.
+    The settings, the time and the status are ``build_info.json``'s; the variant
+    lines and the warnings are ``summary.log``'s. Every part is optional. A folder
+    copied without them still gets a report, with what it cannot tell left out.
     """
     record = BuildRecord()
-    for name, attr in (("config_structural.json", "config"), ("general_flags.json", "flags")):
-        try:
-            setattr(record, attr, json.loads((folder / "cache" / name).read_text(encoding="utf-8")))
-        except (OSError, ValueError):
-            pass
-
-    # The same lookup as `run_model.py --list`: which config in src_files/ names
-    # this folder by the builder's own naming rule.
-    try:
-        from run_model import config_folders
-        found = config_folders().get(folder.resolve().name)
-        record.config_file = found[0] if found else None
-    except Exception:                              # noqa: BLE001 -- a hint, not a requirement
-        record.config_file = None
+    info = build_info.read(folder)
+    record.config = info
+    record.flags = {key: info[key] for key in ("workflow_run_successfully", "partial_causes")
+                    if key in info}
+    record.config_file = info.get("config_file")
+    record.built_at = info.get("built_at")
 
     try:
         lines = (folder / "summary.log").read_text(encoding="utf-8", errors="replace").splitlines()
@@ -1954,9 +1947,7 @@ def read_build_record(folder: Path) -> BuildRecord:
         body = text.lstrip(_LOG_MARKS)
         if body.startswith("---") and "Previous logs" in body:
             break           # the builder appends earlier runs below the latest one
-        if body.startswith("Run timestamp:") and record.built_at is None:
-            record.built_at = body.split(":", 1)[1].strip()
-        elif body.startswith(("Variant '", "Dormant variants")):
+        if body.startswith(("Variant '", "Dormant variants")):
             record.variant_lines.append(body)
         elif "Warnings and errors summary" in text:
             in_summary = True
@@ -7806,8 +7797,7 @@ def _build_section(report, record: BuildRecord, workbook: Workbook,
                    timeseries: Timeseries) -> None:
     """Which config and variants built the folder, and the settings that shape the data."""
     config = record.config
-    items = [("Config", f"`{record.config_file}`" if record.config_file
-              else "no config in `src_files/` names this folder"),
+    items = [("Config", f"`{record.config_file}`" if record.config_file else "not recorded"),
              ("Build", f"`{workbook.build}`" if workbook.build
               else "the default build, no variant suffix")]
 
@@ -7866,8 +7856,9 @@ def _build_section(report, record: BuildRecord, workbook: Workbook,
         report.add("No variant is declared in the source data.")
         report.add()
     if not config:
-        report.callout("`cache/config_structural.json` is missing, so the settings the build "
-                       "used are not known beyond what the data shows.")
+        report.callout("`build_info.json` is missing, so the settings the build used are not "
+                       "known beyond what the data shows. Every build writes it: run the build "
+                       "on this folder again, which reuses its cache.")
 
     changing = investment_and_timing(workbook)
     if changing:

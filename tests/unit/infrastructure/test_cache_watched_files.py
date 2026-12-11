@@ -35,6 +35,10 @@ DELIBERATELY_UNWATCHED = {
         "presentation only -- changes message formatting and the run's own "
         "error counters, never the data written to inputData.xlsx or GDX"
     ),
+    "src/build_info.py": (
+        "written at the end of every build, whatever the cache decides, from the "
+        "config; never read by a phase, so it cannot change inputData.xlsx or GDX"
+    ),
 }
 
 #: Processors are hashed individually, per processor, by ProcessorRunner --

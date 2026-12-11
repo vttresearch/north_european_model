@@ -318,6 +318,10 @@ not build and why, and has a documentation page of its own.
   days. Replaces the untracked `analyze_ts.py` draft and its ~874 per-node figures.
 - The report opens with the build's settings: config, variants, climate windows,
   forecast branches, and a note when investment or `utAvailabilityLimits` is set.
+- `build_info.json` in every built folder: what built it and the settings its data
+  follows, such as the day `t000001` opens, under their config names; written by every
+  build through `src/build_info.py`, and read there by the summary report in place of the
+  cache's files. [docs/index.html](docs/index.html#good-to-know)
 - Checks for production with nowhere to go, and for dispatchable capacity at least
   twice what could take it, shown per carrier.
 - Hydro table: minimum and maximum generation in, wettest and driest week out;

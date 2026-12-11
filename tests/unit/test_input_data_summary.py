@@ -1641,8 +1641,9 @@ class TestTheBuildRecordIsReadFromBesideTheData:
     def _folder(self, tmp_path):
         import json
 
-        (tmp_path / "cache").mkdir()
-        (tmp_path / "cache" / "config_structural.json").write_text(json.dumps({
+        (tmp_path / "build_info.json").write_text(json.dumps({
+            "format": 1, "config_file": "config_OT.ini", "built_at": "2026-10-20 13:10:59",
+            "workflow_run_successfully": True, "partial_causes": [],
             "climate_data": "1982-2016", "bb_timeseries_start": "01-01",
             "bb_timeseries_length": 365, "bb_horizon_weeks": 52,
             "energy_quantiles": {"f01": 0.5, "f02": 0.1},
@@ -1651,9 +1652,6 @@ class TestTheBuildRecordIsReadFromBesideTheData:
                                           "blend_days": 28}},
             "timeseries_specs": {"hydro inflow": {"energy_quantiles": {"f02": 0.01}}},
             "variant_choice": {}, "exclude_nodes": ["BE00_dheat"]}), encoding="utf-8")
-        (tmp_path / "cache" / "general_flags.json").write_text(
-            json.dumps({"workflow_run_successfully": True, "partial_causes": []}),
-            encoding="utf-8")
         (tmp_path / "summary.log").write_text("\n".join([
             "---     Observed Trends, 2030 ----",
             "  Run timestamp: 2026-10-20 13:10:59",
@@ -1666,9 +1664,15 @@ class TestTheBuildRecordIsReadFromBesideTheData:
         (summary.timeseries_folder(tmp_path) / "ts_cf_PV_forecasts.gdx").write_bytes(b"")
         return tmp_path
 
-    def test_the_log_gives_time_variants_and_warnings(self, tmp_path):
+    def test_the_record_gives_config_time_and_status(self, tmp_path):
         record = summary.read_build_record(self._folder(tmp_path))
         assert record.built_at == "2026-10-20 13:10:59"
+        assert record.config_file == "config_OT.ini"
+        assert record.flags == {"workflow_run_successfully": True, "partial_causes": []}
+        assert record.config["bb_timeseries_start"] == "01-01"
+
+    def test_the_log_gives_variants_and_warnings(self, tmp_path):
+        record = summary.read_build_record(self._folder(tmp_path))
         assert record.variant_lines == ["Variant 'dh-level': capitals in every country."]
         assert (record.warnings, record.errors) == (1, 0)
         assert record.forecast_files == ["ts_cf_PV_forecasts.gdx"]

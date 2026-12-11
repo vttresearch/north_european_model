@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from itertools import product
 
 import src.infrastructure.config_reader as config_reader
+from src import build_info
 from src.infrastructure.cache_manager import CacheManager
 from src.infrastructure.logger import ACCEPTED_WARNINGS_FILE, IterationLogger, read_accepted_warnings
 from src.source_data.source_data_contributions import apply_contributions, combine_contributions
@@ -362,6 +363,11 @@ def main(input_folder: Path, config_file: Path, output_root: Path | None = None,
 
         status_dict = {"workflow_run_successfully": not logger.has_errors}
         cache_manager.merge_dict_to_cache(status_dict, "general_flags.json")
+
+        # The folder's own record, for the scripts that read it: what built it, and
+        # the settings its data follows, such as the day its first hour is.
+        build_info.write(output_folder, config, config_file, scenario, year, build,
+                         now_str, not logger.has_errors, partial_causes)
 
         if logger.accepted_count:
             logger.log_status(f"{logger.accepted_count} warning(s) accepted in "
