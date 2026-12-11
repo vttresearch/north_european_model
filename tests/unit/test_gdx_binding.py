@@ -13,11 +13,30 @@ picks it deliberately, honouring the same ``BB_GAMS_API`` variable the parent
 Backbone repo uses so one setting covers both.
 """
 
+import subprocess
 from pathlib import Path
 
 import pytest
 
 import src.GDX_exchange as gdx
+
+
+def _own_python_files(repo_root):
+    """The repository's Python files: what git tracks, and new files it does not ignore.
+
+    A local work folder beside the tracked ones is ignored by git and is its owner's
+    business: a suite that read it would fail on a neighbour of the code, not on the code.
+    Without git, every Python file under the root.
+    """
+    try:
+        done = subprocess.run(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.py"],
+            cwd=repo_root, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        done = None
+    if done is None or done.returncode != 0 or not done.stdout:
+        return list(repo_root.rglob("*.py"))
+    return [repo_root / name for name in done.stdout.split("\0") if name and (repo_root / name).is_file()]
 
 
 class TestResolution:
@@ -72,7 +91,7 @@ class TestNoBareContainers:
 
         repo_root = Path(__file__).resolve().parents[2]
         offenders = []
-        for path in repo_root.rglob("*.py"):
+        for path in _own_python_files(repo_root):
             parts = path.relative_to(repo_root).parts
             if set(parts) & {"tests", ".git", "__pycache__", "dev", "scratch"}:
                 continue
