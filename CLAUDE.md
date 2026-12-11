@@ -65,11 +65,14 @@ See "Why zero is the hard case" in `docs/timeseries.html`, "Zero is not a number
 
 ## Running things
 
-**Never guess an interpreter or a command.** `local-setup.txt` at the model root (gitignored)
-holds this machine's interpreter, the commands proven on it and whether a build can run here.
-If there is none, say so and ask; "Scripts and assistants" in `README.md` says what it holds.
-When it disagrees with `../.claude/skills/backbone-quickstart/scripts/check_env.py`, the probe
-is right. Machine specifics live there only, never in a tracked file.
+**Never guess an interpreter or a command.** Two gitignored files hold this machine's facts.
+`local-setup-nebb.txt` at the model root has the model's Python environment and what a command
+needs added here. `../local-setup.txt` has how Backbone runs: GAMS, solver, licence,
+processors; the checkout's skills mean that one by "at the repository root". If the first is
+missing, say so and ask: `local-setup-nebb.template.txt` is its form. Change a line of it in
+place, and add no build, run, timing or dated entry. When either disagrees with
+`../.claude/skills/backbone-quickstart/scripts/check_env.py`, the probe is right. Machine
+specifics live in those two only, never in a tracked file.
 
 - **Python**: never install into a base interpreter. Start a command with the interpreter or
   the tool itself, never with `cd`, `$env:` or a variable assignment: the session already
@@ -80,6 +83,10 @@ is right. Machine specifics live there only, never in a tracked file.
 - **A build needs source data the repository does not ship.** When it is missing, say so: do
   not synthesise inputs or narrow the config until something passes. The test suite is then
   the only check.
+- **API keys**: `copernicusAPI/API-key/API-key.txt` and `entsoeAPI/API-key/API-key.txt` are
+  personal. Never open, print, copy or commit one, and never put a key into a command: the
+  scripts read the file themselves. Check one only with `git check-ignore -v <path>`, and show
+  a script's error only as the script printed it.
 - **The model**: `run_model.py <input folder>` hands off to `../scripts/run_backbone.py`; see
   `docs/running-the-model.html`. Say whether a run is a schedule or an investment run before
   choosing how to run it. Both use one solver thread, and no investment init file is shipped
