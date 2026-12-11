@@ -522,3 +522,7 @@ not build and why, and has a documentation page of its own.
   holds what every hydro source shares. Wind and solar are documented on PECD 4.2 alone.
 - Two more traps of changing a workbook: one saved by a script, and a formula that sums a
   sheet holding several options. [docs/source-workbook-conventions.html](docs/source-workbook-conventions.html#changing-a-workbook)
+- A machine's own notes are `local-setup-nebb.txt`, from a template in git; `local-setup.txt`
+  is the Backbone checkout's file alone. [README.md](README.md#scripts-and-assistants)
+- Accounts and API keys in one place: which client needs one, where a key goes, and that a
+  copy of the folder carries it. [README.md](README.md#accounts-and-keys)

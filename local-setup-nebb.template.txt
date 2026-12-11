@@ -1,0 +1,34 @@
+North European model: how this machine runs it.
+
+Copy this file to local-setup-nebb.txt beside it and fill in the lines in <angle brackets>.
+The copy is gitignored: it describes one machine and travels to nobody.
+
+What it is for. README.md, tests/README.md and docs/ write a command as `python ...`. This
+file says what `python` is on this machine and what else such a command needs here. A script
+or an assistant reads it before running anything.
+
+It holds the headings below and nothing else. Change a line in place. No build, run, timing,
+result or dated entry goes here: how something is run belongs in README.md or docs/, and a
+config in src_files/ is trusted as it is.
+
+How Backbone itself runs on this machine - GAMS, the solver, the licence, the processors -
+is in ../local-setup.txt, the Backbone checkout's own file.
+
+Checked: <date>
+
+PYTHON ENVIRONMENT
+  Interpreter:    <full path to the environment's python, e.g. ...\envs\northEuropeanModel\python.exe>
+  Created from:   environment.yml, <date>
+  gamsapi:        <version>; it reads and writes GDX files through <that GAMS's folder>
+  Added by hand:  <a package environment.yml does not list, and what needs it; or "nothing">
+  Not to be used: <what a bare `python` is on this machine, if it is another one>
+
+WHAT A COMMAND NEEDS ADDED HERE
+  A build:  <how `gams` gets on PATH for build_input_data.py; or "nothing">
+  A run:    <the GAMS that run_model.py is to take, as ../local-setup.txt names it; or "nothing">
+
+API KEYS
+  The keys are in copernicusAPI/API-key/API-key.txt and entsoeAPI/API-key/API-key.txt, one
+  line each. They are personal. Never open, print, copy or commit a key file, and never write
+  a key into a command: the scripts read the file themselves.
+  `git check-ignore -v <key file>` is the one check that names it.

@@ -1,4 +1,5 @@
-# What the scripts in this folder need. The model's own environment does not include them:
-# no build calls these scripts. Install into any environment of your own.
-entsoe-py>=0.8
+# What the scripts in this folder need. The model's environment has pandas; entsoe-py is
+# added to it by hand (README.md, "Setting up"), because no build calls these scripts.
+# Written on entsoe-py 0.8; 1.0 has not been tried with them.
+entsoe-py>=0.8,<1
 pandas>=2.0

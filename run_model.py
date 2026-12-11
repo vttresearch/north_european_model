@@ -116,7 +116,7 @@ parent's runner and performance-core probe use.
 `--cpus` is the parent's own flag, passed through, and an optional safeguard for
 one-thread runs: it holds GAMS and the solver on the listed logical processors, so
 a long run cannot slip onto an efficiency core. Fewer pinned runs than performance cores, and only
-with the list `local-setup.txt` records.
+with the list `../local-setup.txt` records.
 `../docs/running-backbone/performance-settings.md`, "One solver thread per run",
 has the parent's measurements.
 """
@@ -511,7 +511,7 @@ def main(argv=None) -> int:
                         help="Optional safeguard for schedule runs: hold GAMS and the "
                              "solver on these logical processors, e.g. 0-3, so a long run "
                              "stays on the fast cores. Fewer pinned runs than performance "
-                             "cores, with the list local-setup.txt records.")
+                             "cores, with the list ../local-setup.txt records.")
     parser.add_argument("--threads", type=int, default=None, metavar="N",
                         help="Solver threads for this run, over the input folder's "
                              "1_options.gms, which sets 1 for every run: the measured best "

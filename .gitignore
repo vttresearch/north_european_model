@@ -128,8 +128,11 @@ __pycache__/
 # personal notes
 todo.txt
 
-# This machine's interpreter and the commands proven to work on it. Machine-local by
-# construction -- that is what makes writing it allowed. See CLAUDE.md.
+# How this machine runs the model: its Python environment and what a command needs added
+# here. Machine-local by construction -- that is what makes writing it allowed. Its form is
+# local-setup-nebb.template.txt. local-setup.txt was its name before, and is the name of the
+# Backbone checkout's own file one folder up.
+local-setup-nebb.txt
 local-setup.txt
 
 # editor and OS files

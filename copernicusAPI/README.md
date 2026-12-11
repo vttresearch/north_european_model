@@ -47,8 +47,9 @@ Pan-European Climate Database, PECD 4.2, dataset `sis-energy-pecd`.
        git check-ignore -v copernicusAPI/API-key/API-key.txt
 
    A line of output means it is ignored.
-5. **Install the packages** of `requirements.txt` into an environment of your own. The
-   model's environment does not have them, because no build calls these scripts.
+5. **The packages are in the model's environment**: `environment.yml` lists the store's
+   client, because a build downloads with it. `requirements.txt` names the same two for an
+   environment of your own.
 
 A first try that costs the store little: one year of one technology.
 

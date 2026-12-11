@@ -8,7 +8,7 @@ shipped is TYNDP 2026 National Trends+, scenario year 2030.
 
 - [Documentation](#documentation)
 - [Installing](#installing) and [updating](#updating)
-- [Time series data](#time-series-data)
+- [Time series data](#time-series-data), with [accounts and keys](#accounts-and-keys)
 - [Building the input data](#building-the-input-data)
 - [Running the model](#running-the-model)
 - [Spine Toolbox](#spine-toolbox-optional) · [Scripts and assistants](#scripts-and-assistants) · [Tools](#tools)
@@ -54,6 +54,10 @@ You need GAMS with a solver licence, Git (for example
    newer beside it for reading and writing GDX files, which needs no licence. The build uses the
    GAMS whose major version matches the `gamsapi` you installed.
 
+   The build also looks for the `gams` program on the PATH and stops with `GAMS not found in
+   PATH` without it. `where gams` in the Miniforge Prompt prints its path when it is there;
+   otherwise add the GAMS folder to the PATH in Windows' environment variables.
+
 Miniforge is recommended because it uses conda-forge alone, as `environment.yml` asks. Miniconda
 and Anaconda stop `conda env create` at a Terms of Service prompt for Anaconda's own channels.
 
@@ -94,14 +98,43 @@ If some are missing, it lists them and asks whether to download them now:
 - Answer anything else, or nothing within a minute, and the build stops. It tells you the
   command that downloads the files later.
 
-Before the first download you need a free Copernicus account and a personal key.
-[copernicusAPI/README.md](copernicusAPI/README.md) shows how to get them.
+Before the first download you need a free Copernicus account and a personal key:
+[Accounts and keys](#accounts-and-keys) below.
 
 The data that can be downloaded, such as the types of wind turbine, is listed in
 [`src_files/timeseries_sources.csv`](src_files/timeseries_sources.csv). You can add rows for
 other data you need:
 [Climate sources](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/climate-sources.html)
 explains how.
+
+### Accounts and keys
+
+Two data services ask for a free account and give you a personal key: a long code that says
+who is asking when a script requests data. The repository has a small client for each, in a
+folder of its own.
+
+| Folder | Service | What needs it | Where your key goes |
+|---|---|---|---|
+| `copernicusAPI/` | Copernicus Climate Data Store | a build, when it downloads the weather data above | `copernicusAPI/API-key/API-key.txt` |
+| `entsoeAPI/` | ENTSO-E transparency platform | no build: scripts that fetch observed load, prices, exchanges and capacities, for comparisons of your own | `entsoeAPI/API-key/API-key.txt` |
+
+Each folder's `README.md` says how to open the account and where the service shows your key:
+[copernicusAPI/README.md](copernicusAPI/README.md) and
+[entsoeAPI/README.md](entsoeAPI/README.md). Both keys are handled the same way:
+
+- **One file for each service.** Save the key as the only line of `API-key.txt` in the
+  client's `API-key` folder. The scripts read it from there and from nowhere else, and never
+  print it. Do not write a key into a script, a config or a command.
+- **Git does not see it.** In the two folders git takes the scripts and their instructions
+  and ignores everything else, so a commit or a push cannot carry a key. Check once after
+  saving, in the model folder: `git check-ignore -v copernicusAPI/API-key/API-key.txt` prints
+  a line when the file is ignored.
+- **A copy of the folder does carry it.** A zip, a memory stick or a shared drive takes the
+  key file along with everything else. To pass the model on, give the repository's address,
+  or delete both `API-key.txt` files from the copy first.
+- **The key is personal.** A request made with it is made in your name, and a service
+  suspends an account that is misused. If a key gets out, replace it in your account on the
+  service's site before anything else.
 
 ### The other time series
 
@@ -229,9 +262,15 @@ those who manage the workflow there.
   GAMS, a green run has skipped every GAMS test, and that line is the only sign.
 - **GAMS, the solver and `gamsapi`** belong to the Backbone checkout: its `AGENTS.md` and its
   `backbone-quickstart` skill, whose `scripts/check_env.py` reports what the machine has.
-- **Write down what works on your machine** in `local-setup.txt` at the model root: the
-  interpreter, the commands proven, whether the time series are in place, with a date. It is
-  gitignored. Nothing machine-specific belongs in a tracked file.
+- **Write down how your machine runs the model** in `local-setup-nebb.txt` at the model root:
+  copy [local-setup-nebb.template.txt](local-setup-nebb.template.txt) and fill it in. It holds
+  the Python environment and what a command of this page needs added on your machine, and
+  nothing else. A script or an assistant reads it before running anything, so a log of builds
+  and runs does not belong in it. The Backbone checkout keeps a `local-setup.txt` of its own
+  for GAMS, the solver and the licence. Both are gitignored: nothing machine-specific belongs
+  in a tracked file.
+- **API keys**: a script or an assistant never opens, prints or copies a key file, and never
+  puts a key into a command. [Accounts and keys](#accounts-and-keys) says where they are.
 
 
 ## Tools

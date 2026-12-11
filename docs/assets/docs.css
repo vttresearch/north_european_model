@@ -71,7 +71,7 @@
    Links         a.ref > code for a file; a plain <a> for a page. Link only to what is in this
                  repository's git. A file of the Backbone checkout above is named, not linked,
                  written from the model folder: <code>../docs/dictionary.md</code>. So is
-                 anything local: local-setup.txt, a gitignored folder
+                 anything local: local-setup-nebb.txt, a gitignored folder
 
    SVG FIGURES (classes, so colours follow the theme; never write a colour into the SVG)
    shapes  dg-box  dg-hi (the part in focus)  dg-ext (outside this project, dashed)  dg-store (a file)

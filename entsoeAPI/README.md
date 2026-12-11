@@ -39,8 +39,12 @@ small and meant to be edited: each has its areas and dates at the top.
        git check-ignore -v entsoeAPI/API-key/API-key.txt
 
    A line of output means it is ignored.
-5. **Install the packages** of `requirements.txt` into an environment of your own. The
-   model's environment does not have them, because no build calls these scripts.
+5. **Install the package** into the model's environment, in the Miniforge Prompt:
+
+       conda install -n northEuropeanModel -c conda-forge "entsoe-py=0.8"
+
+   `environment.yml` does not list it, because no build calls these scripts. They were
+   written on entsoe-py 0.8; 1.0 has not been tried with them.
 
 ## Running a script
 
