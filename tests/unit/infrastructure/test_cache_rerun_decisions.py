@@ -149,7 +149,7 @@ class TestRebuildBBExcelFollowsTheTimeseries:
             for group in (CacheManager._TS_PIPELINE_FILES, CacheManager._OVERALL_CODE_FILES)
             for p in group
         }
-        assert "src/timeseries/processors/hydro_inflow_MAF2019.py" not in watched
+        assert "src/timeseries/processors/hydro_inflow_PECD42.py" not in watched
         assert "src/timeseries/processors/base_processor.py" in watched, (
             "the base class carries the declaration defaults, so it is watched"
         )

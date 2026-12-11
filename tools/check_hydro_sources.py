@@ -20,9 +20,9 @@ Sources
   folder holding ``PEMMDB_2.X`` and ``Hydro-Inflow``), for one ``--year``: fleet
   from the PEMMDB workbooks, inflow per weather scenario, limits from its hydro
   constraint files. Pondage is counted with run-of-river.
-- ``maf2019``    today's files in ``--timeseries DIR``: the three
-  ``PECD-hydro-*.csv`` of 1982 to 2017 and Norway's ``PEMMDB_*_Hydro Inflow_SOR
-  20.xlsx``. Inflow and level limits; no fleet.
+- ``maf2019``    the level files in ``--timeseries DIR``:
+  ``PECD-hydro-weekly-reservoir-levels.csv`` of 1982 to 2017 and Norway's
+  ``PEMMDB_*_Hydro Inflow_SOR 20.xlsx``. Level limits only.
 - ``pecd42``     PECD 4.2 hydro inflow from Copernicus (``--pecd42 DIR``, the CSV
   files as ``copernicusAPI/query-pecd.py hydro_inflow`` unpacks them). Inflow only.
 - ``workbook``   a source workbook with ``unitdata`` and ``nodedata`` sheets
@@ -280,36 +280,6 @@ def read_tyndp2026_limits(folder: Path, year: int) -> pd.DataFrame:
     summed = limits.groupby(keys)[["min_mw", "max_mw", "min_mwh", "max_mwh"]].sum(min_count=1)
     shares = limits.groupby(keys)[["floor", "ceiling"]].first()
     return summed.join(shares).reset_index().reindex(columns=empty_limits().columns)
-
-
-def read_maf2019_inflow(folder: Path) -> pd.DataFrame:
-    """Inflow from ``PECD-hydro-weekly-inflows.csv`` and ``PECD-hydro-daily-ror-generation.csv``.
-
-    Weeks 1 to 52 and days 1 to 365, as the build reads them. A zone and kind
-    whose every step is zero or empty is a plant the file says is not there.
-    """
-    weekly_file = Path(folder) / "PECD-hydro-weekly-inflows.csv"
-    daily_file = Path(folder) / "PECD-hydro-daily-ror-generation.csv"
-    for path in (weekly_file, daily_file):
-        if not path.is_file():
-            raise SourceError(f"{path} is not there")
-    weekly = pd.read_csv(weekly_file)
-    weekly = weekly[weekly["week"] <= 52]
-    parts = []
-    for position, kind in ((3, "reservoir"), (4, "psOpen")):
-        parts.append(pd.DataFrame({
-            "zone": weekly["zone"], "kind": kind, "year": weekly["year"].astype(str),
-            "step": weekly["week"].astype(int), "hours": 168.0,
-            "mwh": pd.to_numeric(weekly.iloc[:, position], errors="coerce") * 1000.0}))
-    daily = pd.read_csv(daily_file)
-    daily = daily[daily["Day"] <= 365]
-    parts.append(pd.DataFrame({
-        "zone": daily["zone"], "kind": "ror", "year": daily["year"].astype(str),
-        "step": daily["Day"].astype(int), "hours": 24.0,
-        "mwh": pd.to_numeric(daily.iloc[:, 4], errors="coerce") * 1000.0}))
-    inflow = pd.concat(parts, ignore_index=True).dropna(subset=["mwh"])
-    total = inflow.groupby(["zone", "kind"])["mwh"].transform("sum")
-    return inflow[total > 0].reset_index(drop=True)
 
 
 def read_maf2019_limits(folder: Path) -> pd.DataFrame:
@@ -974,11 +944,9 @@ def load_inflow(text: str, args) -> pd.DataFrame:
     source, year = _named(text, args)
     if source == "tyndp2026":
         return read_tyndp2026_inflow(_need(args.tyndp2026, "--tyndp2026 DIR", source), _need(year, "--year", source))
-    if source == "maf2019":
-        return read_maf2019_inflow(args.timeseries)
     if source == "pecd42":
         return read_pecd42_inflow(_need(args.pecd42, "--pecd42 DIR", source))
-    raise SourceError(f"'{source}' is not an inflow source: tyndp2026, maf2019 or pecd42")
+    raise SourceError(f"'{source}' is not an inflow source: tyndp2026 or pecd42")
 
 
 #: What ``--skip-limits`` takes, and the limit columns each name leaves out.
@@ -1027,7 +995,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--capacities", required=True, help="tyndp2026, workbook or table")
-    parser.add_argument("--inflow", required=True, help="tyndp2026, maf2019 or pecd42")
+    parser.add_argument("--inflow", required=True, help="tyndp2026 or pecd42")
     parser.add_argument("--limits", help="tyndp2026, maf2019, or both with a comma")
     parser.add_argument("--skip-limits", metavar="GROUP[,GROUP]",
                         help="leave out levels, power or energy limits of the limit sources")

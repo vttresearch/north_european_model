@@ -72,7 +72,7 @@ class BaseProcessor(ABC):
     value_sign : {"any", "non_negative", "non_positive"}
         Which side of zero values belong on. Per-class rather than per-parameter
         because the same Backbone parameter legitimately takes both signs: the
-        demand processors emit negative `ts_influx`, `hydro_inflow_MAF2019`
+        demand processors emit negative `ts_influx`, `hydro_inflow_PECD42`
         positive.
 
     expects_complete_datetime_axis : bool
@@ -170,7 +170,7 @@ class BaseProcessor(ABC):
         Most processors contribute nothing: a node, a grid and a flow the model
         already knows about need no announcing, and the workbooks name them
         already. What does need saying is a fact the workbooks cannot hold --
-        `hydro_storage_limits_MAF2019` contributes a `boundarydata` row stating
+        `hydro_storage_limits_shares` contributes a `boundarydata` row stating
         that a node's upwardLimit comes from a series rather than a constant,
         because nothing downstream can work that out from the GDX.
 

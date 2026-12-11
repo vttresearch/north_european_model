@@ -6,6 +6,7 @@ to do in the head, and every reader on a file of a few lines in the layout its
 source really has.
 """
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -410,38 +411,23 @@ class TestTyndp2026:
 class TestMaf2019:
     @pytest.fixture
     def folder(self, tmp_path):
-        weeks = [("AA00", w, y, 1.0, 0.0) for y in (1990, 1991) for w in range(1, 54)]
-        weeks += [("BB00", w, 1990, 2.0, 0.5) for w in range(1, 54)]
-        pd.DataFrame(weeks, columns=["zone", "week", "year", "Cumulated inflow into reservoirs per week in GWh",
-                                     "Cumulated NATURAL inflow into the pump-storage reservoirs per week in GWh"]
-                     ).to_csv(tmp_path / "PECD-hydro-weekly-inflows.csv", index=False)
-        days = [("AA00", d, d, 1990, 0.1) for d in range(1, 367)]
-        pd.DataFrame(days, columns=["zone", "Day", "week", "year", "Run of River Hydro Generation in GWh per day"]
-                     ).to_csv(tmp_path / "PECD-hydro-daily-ror-generation.csv", index=False)
         levels = [("AA00", w, y, 0.2, 0.8, "NA") for y in (1990, 1991) for w in range(1, 54)]
         pd.DataFrame(levels, columns=["zone", "week", "year", "Minimum Reservoir levels", "Maximum Reservoir level",
                                       "Reservoir levels"]).to_csv(tmp_path / "PECD-hydro-weekly-reservoir-levels.csv",
                                                                   index=False)
         return tmp_path
 
-    def test_weeks_1_to_52_and_days_1_to_365_in_mwh(self, folder):
-        inflow = hs.read_maf2019_inflow(folder)
-        one = inflow[(inflow["zone"] == "AA00") & (inflow["year"] == "1990")]
-        assert one[one["kind"] == "reservoir"]["mwh"].tolist() == [1000.0] * 52
-        assert one[one["kind"] == "ror"]["mwh"].tolist() == pytest.approx([100.0] * 365)
-
-    def test_a_kind_of_zeros_is_a_plant_that_is_not_there(self, folder):
-        inflow = hs.read_maf2019_inflow(folder)
-        assert set(inflow[inflow["zone"] == "AA00"]["kind"]) == {"reservoir", "ror"}
-        assert set(inflow[inflow["zone"] == "BB00"]["kind"]) == {"reservoir", "psOpen"}
-
     def test_the_level_pattern_is_read_once(self, folder):
         limits = hs.read_maf2019_limits(folder)
         assert len(limits) == 52 and limits[["floor", "ceiling"]].drop_duplicates().values.tolist() == [[0.2, 0.8]]
 
     def test_a_missing_file_says_which(self, tmp_path):
-        with pytest.raises(hs.SourceError, match="PECD-hydro-weekly-inflows.csv"):
-            hs.read_maf2019_inflow(tmp_path)
+        with pytest.raises(hs.SourceError, match="PECD-hydro-weekly-reservoir-levels.csv"):
+            hs.read_maf2019_limits(tmp_path)
+
+    def test_its_inflow_is_no_longer_a_source(self, tmp_path):
+        with pytest.raises(hs.SourceError, match="not an inflow source"):
+            hs.load_inflow("maf2019", argparse.Namespace(year=None, timeseries=tmp_path))
 
 
 class TestPecd42:

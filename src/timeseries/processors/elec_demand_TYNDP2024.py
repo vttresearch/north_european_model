@@ -16,6 +16,10 @@ class elec_demand_TYNDP2024(BaseProcessor):
     """
     Electricity demand for each node, from one TYNDP 2024 profile per country.
 
+    **Deprecated, and no longer maintained** (2026-12-11). It stays until users have
+    moved their work to ``elec_demand_TYNDP2026`` or ``elec_demand_fromTemperature``,
+    and a build that runs it says so.
+
     The same two steps as district heating, with the profile read from a workbook
     instead of derived from temperature: normalise so the mean climate year sums
     to one, then split each node's annual energy into a profile-driven and a flat
@@ -127,6 +131,9 @@ class elec_demand_TYNDP2024(BaseProcessor):
 
     #: Where the receipt lives in the parquet's schema metadata.
     RECEIPT_KEY = b'elec_demand_receipt'
+
+    #: What a build is told each time it runs this processor.
+    DEPRECATED = "elec_demand_TYNDP2024 is deprecated and no longer maintained"
 
     def __init__(self, **kwargs_processor):
         """Initialize the processor. Required kwargs are listed below."""
@@ -1339,6 +1346,9 @@ class elec_demand_TYNDP2024(BaseProcessor):
         pd.DataFrame
             Long format ['grid', 'node', 'time', 'value'], hourly, value negative.
         """
+        self.logger.log_status(
+            f"{self.DEPRECATED}: move this spec to elec_demand_TYNDP2026 or "
+            f"elec_demand_fromTemperature. docs/elec-demand-timeseries.html", level="warn")
         rows_by_country = self._demand_rows_by_country()
         if rows_by_country is None:
             return pd.DataFrame(columns=['grid', 'node', 'time', 'value'])

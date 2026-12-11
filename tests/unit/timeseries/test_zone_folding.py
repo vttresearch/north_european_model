@@ -5,8 +5,9 @@ in the model. A spec's ``zone_folding`` says which source zones a model zone is
 made of, and each processor combines them the way its quantity allows: energy is
 summed, a capacity factor takes the mean weighted by the capacity in each zone.
 
-The helpers are tested here, with the config check and the two processors that
-sum. The weighted mean is with the wind and solar processor, in test_vre_pecd.py.
+The helpers are tested here, with the config check and the demand processor, which
+sums. The hydro inflow's sum is in test_hydro_inflow_pecd42.py, and the weighted
+mean with the wind and solar processor, in test_vre_pecd.py.
 """
 
 from __future__ import annotations
@@ -22,7 +23,6 @@ from src.timeseries.timeseries_helpers import (
     read_zone_folding,
 )
 from tests.unit.timeseries.processors import test_elec_demand as elec
-from tests.unit.timeseries.processors import test_hydro_inflow as hydro
 
 
 class TestReadingTheSpec:
@@ -179,29 +179,3 @@ class TestElectricityDemandIsSummed:
             countries=["ITS0"], zone_folding={"ITS0": ["ITCA"]},
         )
         logger.assert_logged("none of the zones folded into it can be used")
-
-
-class TestHydroInflowIsSummed:
-    def run(self, tmp_path, zones, folding):
-        folder = hydro.write_inputs(tmp_path, zones=zones)
-        logger = hydro.FakeLogger()
-        processor = hydro.hydro_inflow_MAF2019(
-            input_folder=str(folder), country_codes=["XX00", "ITS0"],
-            start_year=hydro.START_YEAR, end_year=hydro.END_YEAR,
-            df_nodedata=hydro.nodedata("XX00_reservoir", "XX00_ror",
-                                       "ITS0_reservoir", "ITS0_ror"),
-            zone_folding=folding, logger=logger,
-        )
-        result = processor.run_processor().main_result
-        return result.groupby("node")["value"].sum(), logger
-
-    def test_two_zones_give_twice_one_zones_inflow(self, tmp_path):
-        totals, _ = self.run(tmp_path, ("XX00", "ITCS", "ITS1"), {"ITS0": ["ITCS", "ITS1"]})
-        assert totals["ITS0_reservoir"] == pytest.approx(2 * totals["XX00_reservoir"])
-        assert totals["ITS0_ror"] == pytest.approx(2 * totals["XX00_ror"])
-
-    def test_a_zone_the_files_lack_is_said_once_and_the_rest_is_summed(self, tmp_path):
-        totals, logger = self.run(tmp_path, ("XX00", "ITCS"), {"ITS0": ["ITCS", "ITCA"]})
-        assert totals["ITS0_reservoir"] == pytest.approx(totals["XX00_reservoir"])
-        logger.assert_logged("ITS0 (no ITCA)", level="info")
-        assert not logger.warnings

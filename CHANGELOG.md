@@ -160,6 +160,15 @@ not build and why, and has a documentation page of its own.
   [docs/timeseries.html](docs/timeseries.html#climate-years-and-the-window)
 - The timeseries GDX files are written compressed (`COMPRESS_GDX` in `src/GDX_exchange.py`);
   GAMS reads them as before.
+- `hydro_inflow_MAF2019` and `hydro_storage_limits_MAF2019` removed. A config still naming
+  either writes no timeseries for it; switch to `hydro_inflow_PECD42` and
+  `hydro_storage_limits_shares`. Their inflow files, `PECD-hydro-weekly-inflows.csv` and
+  `PECD-hydro-daily-ror-generation.csv`, leave git with them, and
+  `tools/check_hydro_sources.py` no longer takes `--inflow maf2019`; its `maf2019` level
+  limits stay. [docs/hydro-pecd42.html](docs/hydro-pecd42.html)
+- `elec_demand_TYNDP2024` is deprecated and no longer maintained, and a build that runs it
+  warns; it stays until users have moved to `elec_demand_TYNDP2026` or
+  `elec_demand_fromTemperature`. [docs/elec-demand-timeseries.html](docs/elec-demand-timeseries.html)
 
 ### Scenarios
 

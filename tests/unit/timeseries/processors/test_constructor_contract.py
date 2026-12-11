@@ -49,14 +49,6 @@ REQUIRED_KWARGS = {
         "input_folder", "country_codes", "start_year", "end_year",
         "df_unitdata",
     ),
-    "hydro_inflow_MAF2019": (
-        "input_folder", "country_codes", "start_year", "end_year",
-        "df_nodedata",
-    ),
-    "hydro_storage_limits_MAF2019": (
-        "input_folder", "country_codes", "start_year", "end_year",
-        "df_nodedata",
-    ),
     # No scenario_year: it is read only when the spec names a weather scenario, and
     # the history files need none.
     "hydro_inflow_PECD42": (

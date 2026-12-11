@@ -355,7 +355,7 @@ class TestLoadConfig:
                 'wind': {'processor_name': 'VRE_PECD', 'bb_parameter': 'ts_cf',
                          'bb_parameter_dimensions': ['flow', 'node', 'f', 't'],
                          'energy_quantiles': {'f02': 0.45}},
-                'hydro': {'processor_name': 'hydro_inflow_MAF2019', 'bb_parameter': 'ts_influx',
+                'hydro': {'processor_name': 'hydro_inflow_PECD42', 'bb_parameter': 'ts_influx',
                           'bb_parameter_dimensions': ['grid', 'node', 'f', 't']},
                 }
             """)

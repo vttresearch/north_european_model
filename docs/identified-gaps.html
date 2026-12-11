@@ -427,7 +427,7 @@
 <h4>The shipped scenario cannot be built on PECD 4.2's history&nbsp;<span class="lv" data-level="warn">warn</span></h4>
 <dl>
 <div><dt>Today</dt><dd>Demand over historical weather years comes from the TYNDP 2024 profiles, which have southern Norway as one zone, <code>NOS0</code>, and refuse Czechia's sheet, so four of the scenario's zones would get no demand.</dd></div>
-<div><dt>Code</dt><dd><code>ALLOWED_COUNTRIES</code>, <a class="ref" href="../src/timeseries/processors/elec_demand_TYNDP2024.py#L118"><code>elec_demand_TYNDP2024.py:118</code></a></dd></div>
+<div><dt>Code</dt><dd><code>ALLOWED_COUNTRIES</code>, <a class="ref" href="../src/timeseries/processors/elec_demand_TYNDP2024.py#L122"><code>elec_demand_TYNDP2024.py:122</code></a></dd></div>
 <div><dt>Would take</dt><dd>Demand profiles for the 30 zones over the history years.</dd></div>
 <div><dt>Page</dt><dd><a href="tyndp2026-scenario.html#weather">TYNDP 2026 scenario: weather</a></dd></div>
 </dl>
@@ -437,7 +437,7 @@
 <h4>Czechia's sheet of the TYNDP 2024 demand profiles is refused&nbsp;<span class="lv" data-level="warn">warn</span></h4>
 <dl>
 <div><dt>Today</dt><dd>Its sheet numbers months 1 to 12 where the reader expects 0 to 11, so every rebuild of the cache warns and <code>CZ00</code> gets no electricity demand, though it is in <code>ALLOWED_COUNTRIES</code>.</dd></div>
-<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/elec_demand_TYNDP2024.py#L388"><code>elec_demand_TYNDP2024.py:388</code></a>; the list, <a class="ref" href="../src/timeseries/processors/elec_demand_TYNDP2024.py#L118"><code>:118</code></a></dd></div>
+<div><dt>Code</dt><dd><a class="ref" href="../src/timeseries/processors/elec_demand_TYNDP2024.py#L395"><code>elec_demand_TYNDP2024.py:395</code></a>; the list, <a class="ref" href="../src/timeseries/processors/elec_demand_TYNDP2024.py#L118"><code>:118</code></a></dd></div>
 <div><dt>Would take</dt><dd>That sheet's months read as they are, or <code>CZ00</code> off the list.</dd></div>
 <div><dt>Page</dt><dd><a href="elec-demand-timeseries.html#which-countries-and-which-climate-years">Which zones and which climate years</a></dd></div>
 </dl>
@@ -477,7 +477,7 @@
 <h4>The hydro source check cannot read the shipped workbook&nbsp;<span class="lv" data-level="silent">silent</span></h4>
 <dl>
 <div><dt>Today</dt><dd>The tool reads sheets named exactly <code>unitdata</code> and <code>nodedata</code>, pumps from <code>capacity_output1</code>, and limits from TYNDP's package or MAF2019. The shipped workbook has <code>unitdata_hydro</code>, <code>nodedata_plants</code>, pumps on <code>capacity_input1</code> and a share table.</dd></div>
-<div><dt>Code</dt><dd><code>read_workbook_capacities</code>, <a class="ref" href="../tools/check_hydro_sources.py#L424"><code>tools/check_hydro_sources.py:424</code></a>; the limits, <a class="ref" href="../tools/check_hydro_sources.py#L1012"><code>:1012</code></a></dd></div>
+<div><dt>Code</dt><dd><code>read_workbook_capacities</code>, <a class="ref" href="../tools/check_hydro_sources.py#L395"><code>tools/check_hydro_sources.py:395</code></a>; the limits, <a class="ref" href="../tools/check_hydro_sources.py#L980"><code>:980</code></a></dd></div>
 <div><dt>Would take</dt><dd>The tool taught the shipped workbook's layout.</dd></div>
 <div><dt>Page</dt><dd><a href="hydro-pecd42.html#does-the-fleet-match-its-water">Does the fleet match its water</a></dd></div>
 </dl>
@@ -631,7 +631,7 @@
 <h4>The 2040 demand profiles go below zero&nbsp;<span class="lv" data-level="none">—</span></h4>
 <dl>
 <div><dt>Today</dt><dd>The 2040 workbook has hours below zero in SE04, UK00 and DKW1, so every scenario year reads the 2030 profiles: a 2040 build has 2040's energy on 2030's hours. Whether those are net of generation is for the data's authors to say.</dd></div>
-<div><dt>Code</dt><dd><code>PROFILE_WORKBOOK</code>, <a class="ref" href="../src/timeseries/processors/elec_demand_TYNDP2024.py#L95"><code>elec_demand_TYNDP2024.py:95</code></a></dd></div>
+<div><dt>Code</dt><dd><code>PROFILE_WORKBOOK</code>, <a class="ref" href="../src/timeseries/processors/elec_demand_TYNDP2024.py#L99"><code>elec_demand_TYNDP2024.py:99</code></a></dd></div>
 <div><dt>Would take</dt><dd>Their answer; then the 2040 workbook, or a repair that writes no false zero.</dd></div>
 <div><dt>Page</dt><dd><a href="elec-demand-timeseries.html#only-the-2030-workbook-is-used">Every scenario year reads the 2030 profiles</a></dd></div>
 </dl>

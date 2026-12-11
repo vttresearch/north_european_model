@@ -146,6 +146,12 @@ def make_processor(folder: Path, demand_rows: pd.DataFrame, *, countries=None, *
     return elec_demand_TYNDP2024(**kwargs), logger
 
 
+def assert_clean(logger) -> None:
+    """No error and no warning but the one that says the processor is deprecated."""
+    others = [m for m in logger.warnings if elec_demand_TYNDP2024.DEPRECATED not in m]
+    assert not others, others
+
+
 def build(folder: Path, demand_rows: pd.DataFrame, **overrides):
     """Run the processor and return (wide MWh frame indexed by time, logger)."""
     processor, logger = make_processor(folder, demand_rows, **overrides)
@@ -576,7 +582,7 @@ class TestCountrySetTolerance:
         wide, logger = build(clean_folder, demands(row("fi00", "FI00_elec")),
                              countries=["fi00"])
 
-        logger.assert_clean()
+        assert_clean(logger)
         assert wide["FI00_elec"].notna().all()
 
     def test_a_configured_country_with_no_demand_rows_is_not_mentioned(self, clean_folder):
@@ -585,7 +591,7 @@ class TestCountrySetTolerance:
                           countries=["FI00", "PL00"])
 
         logger.assert_not_logged("PL00")
-        logger.assert_clean()
+        assert_clean(logger)
 
     def test_no_country_has_demand_rows_at_all(self, clean_folder):
         result, logger = build(clean_folder, demands(row("ZZ00", "ZZ00_elec")),
@@ -738,7 +744,12 @@ class TestZeroHours:
         _, logger = build(clean_folder, demands(row("FI00", "FI00_elec")))
 
         logger.assert_not_logged("has no demand in")
-        logger.assert_clean()
+        assert_clean(logger)
+
+    def test_a_build_is_told_the_processor_is_deprecated(self, clean_folder):
+        _, logger = build(clean_folder, demands(row("FI00", "FI00_elec")))
+
+        assert sum(elec_demand_TYNDP2024.DEPRECATED in m for m in logger.warnings) == 1
 
     def test_a_node_with_no_profile_is_alarmed_about_once_not_per_hour(self, clean_folder):
         _, logger = build(clean_folder, demands(row("ZZ00", "ZZ00_elec")),
