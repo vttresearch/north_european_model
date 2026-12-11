@@ -23,18 +23,35 @@ class hydro_storage_limits_shares(BaseProcessor):
 
     A node the table has no rows for keeps the constant bounds nodedata gives it,
     and is not reported: which storages have a seasonal band is a property of the
-    table, the same every run. docs/hydro-pecd42.html is the documentation.
+    table, the same every run.
+
+    Where a storage starts, and ends
+    --------------------------------
+    The run's first day is the window's, ``bb_timeseries_start``. A storage of a
+    kind the limit table has (its grid) and of a zone ``hydro_start_shares.csv``
+    has starts at the zone's typical share of its band on that day, unless the
+    workbook gives it a ``relative`` share of its own: the workbook wins. Its start
+    level in MWh is that share of the band on the same day, the seasonal one or
+    nodedata's constants. A user constraint on the storage's state that gives no
+    level, ``constant``, is held at that start level: the storage ends where it
+    starts, whatever the day. The day is placed on the weeks of a year without
+    29 February. docs/hydro-pecd42.html is the documentation.
 
     Parameters
     ----------
     input_folder : str
-        Folder holding ``hydro_level_limits.csv``, pre-joined by ProcessorRunner.
+        Folder holding ``hydro_level_limits.csv`` and ``hydro_start_shares.csv``,
+        pre-joined by ProcessorRunner.
     country_codes : list of str
         Countries the run includes.
     start_year, end_year : int
         First and last climate year.
     df_nodedata : pd.DataFrame
-        Merged nodedata, for the storage sizes.
+        Merged nodedata, for the storage sizes and the workbook's start shares.
+    window_start : str, optional
+        The window's first day, 'MM-DD'. Default '01-01'.
+    df_userconstraintdata : pd.DataFrame, optional
+        Merged user constraints, for the end levels left to the build.
 
     Returns
     -------
@@ -43,7 +60,10 @@ class hydro_storage_limits_shares(BaseProcessor):
     frames['boundarydata'] : pd.DataFrame
         One row per (grid, node, boundary type) that got a series, stating
         usetimeseries. Without it the workbook would write the node's nodedata
-        constant and Backbone would never look at the series.
+        constant and Backbone would never look at the series. And a ``relative``
+        row, the start share, for each storage the build starts.
+    frames['userconstraintdata'] : pd.DataFrame
+        The ``constant`` of each user constraint whose level is the start's.
     """
 
     #: Bounds are stored energy.
@@ -51,15 +71,23 @@ class hydro_storage_limits_shares(BaseProcessor):
 
     MAXVARIABLE = 'upwardLimit'
     MINVARIABLE = 'downwardLimit'
+    START_SHARE = 'relative'
 
-    #: The storage size is read from nodedata, never kept as a copy here.
-    requires_source_data = {'nodedata': ('node', MAXVARIABLE)}
+    #: The storage size is read from nodedata, never kept as a copy here, and so
+    #: are the workbook's own start shares and the user constraints on a state.
+    requires_source_data = {
+        'nodedata': ('node', MAXVARIABLE, MINVARIABLE, START_SHARE),
+        'userconstraintdata': ('group', '1st dimension', '2nd dimension', 'parameter', 'value'),
+    }
+    reads_window_start = True
 
     LIMITS_FILE = 'hydro_level_limits.csv'
-    reads_input_files = (LIMITS_FILE,)
+    START_FILE = 'hydro_start_shares.csv'
+    reads_input_files = (LIMITS_FILE, START_FILE)
 
-    #: The table's columns. `source` is free text, for the reader of the file.
+    #: The tables' columns. `source` is free text, for the reader of the file.
     COLUMNS = ('zone', 'grid', 'week', 'floor', 'ceiling')
+    START_COLUMNS = ('zone', 'week', 'share')
     WEEKS = 52
 
     def __init__(self, **kwargs):
@@ -71,30 +99,37 @@ class hydro_storage_limits_shares(BaseProcessor):
             raise ValueError(f"Missing required parameters: {', '.join(missing_params)}")
         for param in required_params:
             setattr(self, param, kwargs[param])
+        self.window_start = str(kwargs.get('window_start') or '01-01')
+        self.df_userconstraintdata = kwargs.get('df_userconstraintdata')
 
         self.limits_file = os.path.join(self.input_folder, self.LIMITS_FILE)
+        self.start_file = os.path.join(self.input_folder, self.START_FILE)
         self.start_date = pd.Timestamp(f"{self.start_year}-01-01")
         self.end_date = pd.Timestamp(f"{self.end_year}-12-31 23:00")
 
-    def _node_sizes(self) -> dict:
-        """Node -> storage size in MWh from nodedata ``upwardLimit``, where it is a number above zero.
+    def _node_values(self, column: str) -> dict:
+        """Node -> a nodedata column's number, where the cell holds one.
 
         Each cell is converted on its own: nodedata arrives under the source-data
-        conventions, where an all-NA column is ``object``.
+        conventions, where an all-NA column is ``object`` and 0 is not NA.
         """
         frame = self.df_nodedata
         if frame is None or getattr(frame, 'empty', True):
             return {}
         columns = {str(c).lower(): c for c in frame.columns}
-        node_col, size_col = columns.get('node'), columns.get(self.MAXVARIABLE.lower())
-        if node_col is None or size_col is None:
+        node_col, value_col = columns.get('node'), columns.get(column.lower())
+        if node_col is None or value_col is None:
             return {}
-        sizes = {}
-        for node, size in zip(frame[node_col], frame[size_col]):
-            value = pd.to_numeric(size, errors='coerce')
-            if not pd.isna(node) and pd.notna(value) and float(value) > 0:
-                sizes[str(node)] = float(value)
-        return sizes
+        values = {}
+        for node, cell in zip(frame[node_col], frame[value_col]):
+            value = pd.to_numeric(cell, errors='coerce')
+            if not pd.isna(node) and pd.notna(value):
+                values[str(node)] = float(value)
+        return values
+
+    def _node_sizes(self) -> dict:
+        """Node -> storage size in MWh from nodedata ``upwardLimit``, where it is a number above zero."""
+        return {node: size for node, size in self._node_values(self.MAXVARIABLE).items() if size > 0}
 
     def _nodes_in_model(self) -> set:
         frame = self.df_nodedata
@@ -105,20 +140,129 @@ class hydro_storage_limits_shares(BaseProcessor):
             return set()
         return {str(node) for node in frame[columns['node']] if not pd.isna(node)}
 
-    def _over_the_years(self, weekly: np.ndarray) -> np.ndarray:
-        """52 weekly values, each the level at its week's beginning, as hourly values over the climate years.
-
-        Week k begins 7 * (k - 1) days into the year. Between two beginnings the
-        value moves in a straight line; after week 52's it moves to week 1's,
-        reached 364 days in and held for the day or two that are left.
-        """
+    def _on_the_weeks(self, weekly: np.ndarray, position):
+        """52 weekly values, each at its week's beginning, read at a position in weeks
+        from 1 January: in a straight line between two beginnings, and after week
+        52's on to week 1's, reached 364 days in and held for the day or two left."""
         points = np.append(weekly, weekly[0])
+        return np.interp(np.minimum(position, float(self.WEEKS)), np.arange(self.WEEKS + 1), points)
+
+    def _over_the_years(self, weekly: np.ndarray) -> np.ndarray:
+        """52 weekly values as hourly values over the climate years; week k begins
+        7 * (k - 1) days into each year."""
         blocks = []
         for year in range(int(self.start_year), int(self.end_year) + 1):
             hours = len(pd.date_range(f"{year}-01-01", f"{year}-12-31 23:00", freq='60min'))
-            position = np.minimum(np.arange(hours) / (24.0 * 7.0), float(self.WEEKS))
-            blocks.append(np.interp(position, np.arange(self.WEEKS + 1), points))
+            blocks.append(self._on_the_weeks(weekly, np.arange(hours) / (24.0 * 7.0)))
         return np.concatenate(blocks)
+
+    def _first_day(self) -> float:
+        """The window's first day as a position in weeks from 1 January, in a year
+        without 29 February: 29 February is placed on 1 March."""
+        month, day = (int(part) for part in self.window_start.split('-'))
+        if (month, day) == (2, 29):
+            month, day = 3, 1
+        return (pd.Timestamp(2001, month, day) - pd.Timestamp(2001, 1, 1)).days / 7.0
+
+    def _start_shares(self) -> dict:
+        """Zone -> its 52 weekly start shares, from the start-share table, or {} having said why."""
+        if not os.path.isfile(self.start_file):
+            return {}
+        table = self.read_input_csv(self.start_file)
+        absent = [column for column in self.START_COLUMNS if column not in table.columns]
+        if absent:
+            self.logger.log_status(
+                f"'{self.start_file}' has no {', '.join(absent)} column. No storage gets its "
+                f"start share from it.", level="error")
+            return {}
+        countries = {str(code).strip().upper() for code in self.country_codes}
+        table = table[table['zone'].astype(str).str.strip().str.upper().isin(countries)]
+        shares, refused = {}, []
+        for zone, group in table.groupby(table['zone'].astype(str).str.strip()):
+            weekly = pd.to_numeric(group.drop_duplicates('week').set_index('week')['share'],
+                                   errors='coerce').reindex(range(1, self.WEEKS + 1))
+            if weekly.isna().any() or not weekly.between(0, 1).all():
+                refused.append(zone)
+                continue
+            shares[zone] = weekly.to_numpy(float)
+        if refused:
+            self.logger.log_status(
+                f"{len(refused)} zone(s) of '{self.start_file}' do not hold {self.WEEKS} weeks of "
+                f"shares from 0 to 1: {summarise(refused)}. Their storages start as the workbook "
+                f"says, or at the build's default level.", level="warn")
+        return shares
+
+    def _open_end_levels(self) -> dict:
+        """Node -> the user constraint groups on its state that give no level.
+
+        A group counts when one of its ``v_state`` rows names the node and it has no
+        ``constant`` with a value.
+        """
+        frame = self.df_userconstraintdata
+        if frame is None or getattr(frame, 'empty', True):
+            return {}
+        columns = {str(c).lower(): c for c in frame.columns}
+        needed = ('group', '1st dimension', '2nd dimension', 'parameter')
+        if any(name not in columns for name in needed):
+            return {}
+        group, node, parameter = (frame[columns[name]].astype(str).str.strip()
+                                  for name in ('group', '2nd dimension', 'parameter'))
+        value = (pd.to_numeric(frame[columns['value']], errors='coerce')
+                 if 'value' in columns else pd.Series(np.nan, index=frame.index))
+        levelled = set(group[(parameter == 'constant') & value.notna()])
+        open_levels = {}
+        for name, on in zip(group[parameter == 'v_state'], node[parameter == 'v_state']):
+            if name not in levelled:
+                open_levels.setdefault(on, []).append(name)
+        return {on: sorted(set(names)) for on, names in open_levels.items()}
+
+    def _starts(self, grids: set, bands: dict, sizes: dict) -> tuple[list, list]:
+        """(boundarydata rows, userconstraintdata rows): each storage's start share,
+        where the build chooses it, and the level of each user constraint on its state
+        that gives none."""
+        start_shares = self._start_shares()
+        given = self._node_values(self.START_SHARE)
+        floors = self._node_values(self.MINVARIABLE)
+        open_levels = self._open_end_levels()
+        position = self._first_day()
+
+        shares, levels, unstarted = [], [], []
+        for node, size in sorted(sizes.items()):
+            zone, _, grid = node.partition('_')
+            if grid not in grids:
+                continue
+            if node in given:
+                share = given[node]
+            elif zone in start_shares:
+                share = round(float(self._on_the_weeks(start_shares[zone], position)), 3)
+                shares.append({'grid': grid, 'node': node, 'param_gnboundarytypes': self.START_SHARE,
+                               'useconstant': 1, 'constant': share})
+            else:
+                if node in open_levels:
+                    unstarted.append(node)
+                continue
+            if node in bands:
+                floor, ceiling = (float(self._on_the_weeks(weekly, position)) * size
+                                  for weekly in bands[node])
+            else:
+                floor, ceiling = floors.get(node, 0.0), size
+            level = round(floor + share * (ceiling - floor))
+            for group in open_levels.get(node, []):
+                levels.append({'group': group, '1st dimension': '-', '2nd dimension': '-',
+                               '3rd dimension': '-', '4th dimension': '-',
+                               'parameter': 'constant', 'value': level})
+
+        if shares or levels:
+            self.logger.log_status(
+                f"Storage starts on {self.window_start}: {len(shares)} start share(s) from "
+                f"'{self.START_FILE}', {len(levels)} end level(s) at the start level.", level="info")
+        if unstarted:
+            self.logger.log_status(
+                f"{len(unstarted)} storage(s) have a user constraint on their state without a "
+                f"level, and no start share to take one from: {summarise(unstarted)}. Backbone "
+                f"reads the missing level as 0. Give the node a 'relative' share, its zone rows "
+                f"in '{self.START_FILE}', or the constraint a 'constant'.", level="warn")
+        return shares, levels
 
     def process(self) -> pd.DataFrame:
         """
@@ -146,6 +290,8 @@ class hydro_storage_limits_shares(BaseProcessor):
             )
             return empty
 
+        # The kinds of storage the table has a band for: the ones a start share is for.
+        grids = set(table['grid'].astype(str).str.strip())
         countries = {str(code).strip().upper() for code in self.country_codes}
         table = table[table['zone'].astype(str).str.strip().str.upper().isin(countries)
                       & table['week'].between(1, self.WEEKS)].copy()
@@ -153,7 +299,7 @@ class hydro_storage_limits_shares(BaseProcessor):
         model_nodes, sizes = self._nodes_in_model(), self._node_sizes()
 
         index = pd.date_range(self.start_date, self.end_date, freq='60min')
-        series, rows, unbuilt = {}, [], []
+        series, rows, unbuilt, bands = {}, [], [], {}
         for node, group in table.groupby('node', sort=True):
             if model_nodes and node not in model_nodes:
                 continue    # a storage the model does not have: nothing to say
@@ -170,6 +316,7 @@ class hydro_storage_limits_shares(BaseProcessor):
             if wrong:
                 unbuilt.append((node, f"{wrong} week(s) with a share outside 0 to 1 or a floor above its ceiling"))
                 continue
+            bands[node] = (shares['floor'].to_numpy(float), shares['ceiling'].to_numpy(float))
             for boundary, column in ((self.MINVARIABLE, 'floor'), (self.MAXVARIABLE, 'ceiling')):
                 values = self._over_the_years(shares[column].to_numpy(float)) * sizes[node]
                 if not values.sum() > 0:
@@ -178,8 +325,12 @@ class hydro_storage_limits_shares(BaseProcessor):
                 rows.append({'grid': node.split('_')[1], 'node': node,
                              'param_gnboundarytypes': boundary, 'usetimeseries': 1})
 
+        starts, levels = self._starts(grids, bands, sizes)
         self.frames['boundarydata'] = pd.DataFrame(
-            rows, columns=['grid', 'node', 'param_gnboundarytypes', 'usetimeseries'])
+            rows + starts, columns=['grid', 'node', 'param_gnboundarytypes', 'usetimeseries',
+                                    'useconstant', 'constant'])
+        if levels:
+            self.frames['userconstraintdata'] = pd.DataFrame(levels)
 
         nodes = sorted({node for node, _ in series})
         if nodes:

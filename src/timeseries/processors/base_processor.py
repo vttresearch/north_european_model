@@ -119,6 +119,14 @@ class BaseProcessor(ABC):
         processor's own statement of the same thing; a test asserts the two agree
         rather than one importing the other.
 
+    reads_window_start : bool
+        Whether the processor is handed `window_start`, the config's
+        `bb_timeseries_start` as 'MM-DD'. A processor returns every hour of the
+        climate years and never cuts a window, so only one that turns the window's
+        first day into a constant asks for it: `hydro_storage_limits_shares`, for a
+        storage's start. Handed over on request only, so that the cache record of
+        every other processor stays as it was.
+
     reads_input_files : tuple of str
         Which files under this processor's `input_folder` it opens, as glob
         patterns -- `('temperature_PECD42.csv',)`, or `('*.csv',)` for a whole folder.
@@ -176,6 +184,7 @@ class BaseProcessor(ABC):
     expects_complete_datetime_axis: bool = True
     requires_source_data: dict[str, tuple[str, ...]] | tuple[str, ...] = {}
     reads_source_columns: tuple[str, ...] = ()
+    reads_window_start: bool = False
     reads_input_files: tuple[str, ...] = ()
 
     def __init__(self, **kwargs):

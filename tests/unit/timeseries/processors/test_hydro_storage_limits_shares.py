@@ -9,6 +9,10 @@ writes the result for every hour, and three things can go quietly wrong:
 - a node gets a series only when the model has it and nodedata gives it a size;
 - the workbook has to be told which bounds came out as a series, or Backbone
   never looks at them.
+
+And where a storage starts and ends: the typical share of the window's first day,
+and an end level that is the start level on that same day's band, so the two never
+come from different days.
 """
 
 from __future__ import annotations
@@ -37,16 +41,63 @@ def write_table(folder: Path, nodes: dict) -> Path:
     return folder
 
 
+def write_starts(folder: Path, zones: dict) -> Path:
+    """`zones` is {zone: share per week}, a number or 52 values."""
+    rows = [{"zone": zone, "week": week,
+             "share": shares[week - 1] if isinstance(shares, list) else shares,
+             "measured": None, "source": "a test"}
+            for zone, shares in zones.items() for week in range(1, 53)]
+    folder.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(rows).to_csv(folder / hydro_storage_limits_shares.START_FILE, index=False)
+    return folder
+
+
 def nodedata(**sizes) -> pd.DataFrame:
     return pd.DataFrame({"node": list(sizes), "upwardLimit": list(sizes.values())})
 
 
-def run(folder, *, codes=("XX00",), start=2014, end=2014, sizes=None, logger=None):
+def end_pin(node: str, grid: str = "reservoir", level=None, group: str | None = None) -> list:
+    """A user constraint on a storage's state at one hour; `level` None leaves it to the build."""
+    group = group or f"storageEnd_{node}"
+    rows = [(grid, node, "v_state", 1), ("-", "-", "eq", 1), ("t008736", "-", "timestep", 1),
+            ("-", "-", "penalty", 250)]
+    if level is not None:
+        rows.append(("-", "-", "constant", level))
+    return [{"group": group, "1st dimension": first, "2nd dimension": second,
+             "parameter": parameter, "value": value} for first, second, parameter, value in rows]
+
+
+def run(folder, *, codes=("XX00",), start=2014, end=2014, sizes=None, logger=None,
+        window_start=None, relative=None, pins=None):
     logger = logger or FakeLogger()
+    nodes = nodedata(**(sizes if sizes is not None else {"XX00_reservoir": 1000.0}))
+    if relative is not None:
+        nodes["relative"] = nodes["node"].map(relative)
+    extra = {} if window_start is None else {"window_start": window_start}
+    if pins is not None:
+        extra["df_userconstraintdata"] = pd.DataFrame(pins)
     processor = hydro_storage_limits_shares(
         input_folder=str(folder), country_codes=list(codes), start_year=start, end_year=end,
-        df_nodedata=nodedata(**(sizes if sizes is not None else {"XX00_reservoir": 1000.0})), logger=logger)
+        df_nodedata=nodes, logger=logger, **extra)
     return processor.process(), processor, logger
+
+
+def started(processor) -> dict:
+    """Node -> the start share the processor gave it."""
+    told = processor.frames["boundarydata"]
+    told = told[told["param_gnboundarytypes"] == "relative"]
+    assert (told["useconstant"] == 1).all()
+    return dict(zip(told["node"], told["constant"]))
+
+
+def ended(processor) -> dict:
+    """Group -> the end level the processor gave it."""
+    told = processor.frames.get("userconstraintdata")
+    if told is None:
+        return {}
+    assert (told["parameter"] == "constant").all()
+    assert (told[["1st dimension", "2nd dimension", "3rd dimension", "4th dimension"]] == "-").all().all()
+    return dict(zip(told["group"], told["value"]))
 
 
 def of(result, boundary):
@@ -125,6 +176,85 @@ class TestWhatIsBuilt:
         write_table(tmp_path, {("YY00", "reservoir"): (0.2, 0.9)})
         result, processor, logger = run(tmp_path)
         assert result.empty and processor.nothing_to_build and not logger.warnings
+
+
+class TestWhereAStorageStartsAndEnds:
+    def test_on_1_january_week_1_of_both_tables(self, tmp_path):
+        write_table(tmp_path, {("XX00", "reservoir"): (0.2, 0.9)})
+        write_starts(tmp_path, {"XX00": [0.4] + [0.9] * 51})
+        _, processor, _ = run(tmp_path, pins=end_pin("XX00_reservoir"))
+        assert started(processor) == {"XX00_reservoir": pytest.approx(0.4)}
+        # 0.2 + 0.4 x (0.9 - 0.2) of 1,000 MWh
+        assert ended(processor) == {"storageEnd_XX00_reservoir": 480}
+
+    def test_a_later_day_reads_both_tables_on_that_day(self, tmp_path):
+        weeks = [0.10 + 0.01 * week for week in range(52)]
+        write_table(tmp_path, {("XX00", "reservoir"): (weeks, 1.0)})
+        write_starts(tmp_path, {"XX00": weeks})
+        # 22 January is three weeks in: week 4 begins there.
+        _, processor, _ = run(tmp_path, window_start="01-22", pins=end_pin("XX00_reservoir"))
+        assert started(processor) == {"XX00_reservoir": pytest.approx(0.13)}
+        assert ended(processor) == {"storageEnd_XX00_reservoir": round(1000 * (0.13 + 0.13 * 0.87))}
+
+    def test_between_two_weeks_a_straight_line(self, tmp_path):
+        weeks = [0.10 + 0.07 * (week % 2) for week in range(52)]    # 0.10, 0.17, 0.10, ...
+        write_table(tmp_path, {("XX00", "reservoir"): (0.0, 1.0)})
+        write_starts(tmp_path, {"XX00": weeks})
+        _, processor, _ = run(tmp_path, window_start="01-04")         # three days into week 1
+        assert started(processor) == {"XX00_reservoir": pytest.approx(0.13)}
+
+    def test_29_february_starts_as_1_march(self, tmp_path):
+        weeks = [0.01 * week for week in range(52)]
+        write_table(tmp_path, {("XX00", "reservoir"): (0.0, 1.0)})
+        write_starts(tmp_path, {"XX00": weeks})
+        leap = started(run(tmp_path, window_start="02-29")[1])
+        march = started(run(tmp_path, window_start="03-01")[1])
+        assert leap == march
+
+    def test_the_workbooks_share_wins_and_sets_the_end(self, tmp_path):
+        write_table(tmp_path, {("XX00", "reservoir"): (0.2, 0.9)})
+        write_starts(tmp_path, {"XX00": 0.8})
+        _, processor, _ = run(tmp_path, relative={"XX00_reservoir": 0.5}, pins=end_pin("XX00_reservoir"))
+        assert started(processor) == {}
+        assert ended(processor) == {"storageEnd_XX00_reservoir": 550}
+
+    def test_a_level_the_workbook_gives_is_left_alone(self, tmp_path):
+        write_table(tmp_path, {("XX00", "reservoir"): (0.2, 0.9)})
+        write_starts(tmp_path, {"XX00": 0.4})
+        _, processor, _ = run(tmp_path, pins=end_pin("XX00_reservoir", level=700))
+        assert started(processor) == {"XX00_reservoir": pytest.approx(0.4)}
+        assert ended(processor) == {}
+
+    def test_a_storage_of_a_kind_with_no_band_anywhere_is_not_started(self, tmp_path):
+        write_table(tmp_path, {("XX00", "reservoir"): (0.2, 0.9)})
+        write_starts(tmp_path, {"XX00": 0.4})
+        _, processor, logger = run(tmp_path, sizes={"XX00_reservoir": 1000.0, "XX00_battery": 10.0},
+                                   pins=end_pin("XX00_battery", grid="battery"))
+        assert set(started(processor)) == {"XX00_reservoir"}
+        assert ended(processor) == {} and not logger.warnings
+
+    def test_a_storage_without_a_band_of_its_own_starts_on_its_constant_bounds(self, tmp_path):
+        # psOpen has a band in another zone, so a zone's psOpen is a storage a share is for.
+        write_table(tmp_path, {("YY00", "psOpen"): (0.2, 0.9)})
+        write_starts(tmp_path, {"XX00": 0.4})
+        _, processor, _ = run(tmp_path, sizes={"XX00_psOpen": 200.0},
+                              pins=end_pin("XX00_psOpen", grid="psOpen"))
+        assert started(processor) == {"XX00_psOpen": pytest.approx(0.4)}
+        assert ended(processor) == {"storageEnd_XX00_psOpen": 80}
+
+    def test_an_end_with_nothing_to_take_its_level_from_is_named(self, tmp_path):
+        write_table(tmp_path, {("XX00", "reservoir"): (0.2, 0.9)})
+        _, processor, logger = run(tmp_path, pins=end_pin("XX00_reservoir"))
+        assert ended(processor) == {}
+        logger.assert_logged("without a level, and no start share to take one from: XX00_reservoir",
+                             level="warn")
+
+    def test_a_zone_without_its_52_weeks_is_named(self, tmp_path):
+        write_table(tmp_path, {("XX00", "reservoir"): (0.2, 0.9)})
+        write_starts(tmp_path, {"XX00": [0.4] * 51 + [1.4]})
+        _, processor, logger = run(tmp_path)
+        assert started(processor) == {}
+        logger.assert_logged("do not hold 52 weeks of shares from 0 to 1: XX00", level="warn")
 
 
 def test_the_output_meets_the_processor_contract(tmp_path):

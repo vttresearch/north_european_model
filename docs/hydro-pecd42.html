@@ -261,7 +261,7 @@
 <li><strong>A calendar year is cut from the weeks, not from one file.</strong> Its first three days belong to the week that began on Monday 28 December, which the year's own file starts with; its last five are the next year's first week. Where the next year's file is not in the folder, those days, six at most, take the last week's value.</li>
 <li><strong>The floor and the ceiling are set at the beginning of each of the table's 52 weeks</strong>, counted from 1 January: week <var>k</var> begins 7 × (<var>k</var> − 1) days into the year, and each share times the storage's size is stored energy.</li>
 <li><strong>Between two weeks the limits move in a straight line</strong>, and after week 52 back to week 1's values, reached on 31 December, so a year ends where the next begins. A band that stepped once a week would ask a full storage to give up a week's change in one hour.</li>
-<li><strong>The storage starts at a share of its band</strong> at the first hour: 0.55 here, NationalTrends2026's default (<a href="#start-levels">start levels</a>).</li>
+<li><strong>The storage starts at a share of its band</strong> at the first hour: 0.55 here, where Austria's filling typically stands on 1 January (<a href="#start-levels">start levels</a>).</li>
 </ol>
 </div>
 <p><strong>The band's 52 weeks are the same in every climate year</strong>: a band is a way of operating a storage, not weather. The water is not (<a href="#history-and-weather-scenarios">history or a weather scenario</a>).</p>
@@ -344,8 +344,20 @@
 <pre><code>start = downwardLimit + relative × (upwardLimit − downwardLimit)</code></pre>
 <p>Backbone reads the band on whatever date the run starts, so a share puts a storage inside its band in any month; a fixed level inside January's band can lie above June's ceiling. A closed loop and a run-of-river pond have no share in the shipped workbook, and start as <a href="input-excel.html#storage-start-levels">every storage without one</a>.</p>
 <ul>
-<li><strong>NationalTrends2026 offers two sets of shares</strong>, the options of its variant <code>hydro-start</code>: <code>typical</code>, the default, where the zone's measured filling typically stands in the first week of the year, and <code>half</code>, TYNDP 2026's own start of half the storage (<a href="tyndp2026-scenario.html#hydro">why</a>).</li>
-<li><strong>A share is chosen for a date.</strong> The shipped shares are for a run from 1 January; a run that starts another day reads the same share against that day's band. <code>hydro_start_shares.csv</code>, beside the share table, has the typical share of every week.</li>
+<li><strong>A share the workbook leaves empty is read for the run's first day</strong>, from <code>hydro_start_shares.csv</code> beside the share table: the zone's typical share of each of 52 weeks, read between its weeks as the band is. A run from 1 June starts a Norwegian reservoir where its filling typically stands in June. A share written in the workbook wins.</li>
+<li><strong>The end level is the start level</strong>: a storage's <code>storageEnd_</code> user constraint written without a level gets the start in MWh, at the band of the first day, which is also the band 52 weeks later (<a href="tyndp2026-scenario.html#storages-end-where-they-start">storages end where they start</a>).</li>
+<li><strong>NationalTrends2026 offers two starts</strong>, the options of its variant <code>hydro-start</code>: <code>typical</code>, the default, leaves the share to the build, and <code>half</code> writes TYNDP 2026's own start, half the storage on 1 January (<a href="tyndp2026-scenario.html#hydro">why</a>).</li>
+</ul>
+<p><strong>Which start each storage gets</strong> follows its kind and its zone, not its band: the build reads a share only for a reservoir or an open loop, the two kinds the share table has, of a zone <code>hydro_start_shares.csv</code> has. NationalTrends2026's 2030 storages under <code>typical</code>:</p>
+<div class="tw"><table><thead><tr><th>Storages</th><th>In 2030</th><th>Start</th><th>End pinned</th></tr></thead><tbody>
+<tr><td>Reservoirs and open loops with a level band</td><td>21: Austria, Spain and Portugal both kinds, Switzerland's, Finland's and France's reservoirs, Norway's five zones, Sweden's four. <code>ES00_psOpen</code>'s band is the same all year</td><td>the zone's share of the first day, from the file</td><td>all</td></tr>
+<tr><td>Reservoirs and open loops without a band, in a zone the file has</td><td>7, 7.2 TWh: <code>CH00_psOpen</code>, the reservoirs of <code>ITCN</code>, <code>ITN1</code> and <code>ITS0</code>, the open loops of <code>FR00</code>, <code>ITN1</code> and <code>ITS0</code></td><td>the same share of the first day, on a band from 0 to full</td><td><code>CH00_psOpen</code> and the three reservoirs</td></tr>
+<tr><td>Reservoirs and open loops of a zone without measured filling</td><td>6: Germany, Czechia and Poland</td><td>0.5, written in the workbook</td><td>Germany's two</td></tr>
+<tr><td>Closed loops and run-of-river ponds</td><td>16: 13 closed loops and the ponds of <code>AT00</code>, <code>LV00</code> and <code>PT00</code>. The other 19 rivers store nothing</td><td>no share: <a href="input-excel.html#storage-start-levels">70 % of the maximum</a></td><td>none</td></tr>
+</tbody></table></div>
+<p>A share of measured filling is a place between the lowest and the highest filling of its week. On a band of 0 to full it is not the same place, so the second row's start is the least grounded. Under <code>half</code> the workbook writes a share for the first three rows.</p>
+<ul class="rules">
+<li><strong>Give a pinned storage a share, from the workbook or the file</strong><p>A user constraint on a storage's state written without a level takes the start's, so the storage needs one.</p><p class="if"><b>If not</b> Backbone reads the missing level as 0, and the storage may empty by the year's end.</p><p class="by"><span class="badge ok">build</span> warns, naming the storages.</p></li>
 </ul>
 </section>
 </section>

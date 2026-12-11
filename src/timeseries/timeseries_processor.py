@@ -485,6 +485,10 @@ class ProcessorRunner:
             "logger": self.logger,
             **{k: v for k, v in spec.items() if not k.endswith("_sub_folder")},
         }
+        # The window's first day, to a processor that turns it into a constant. Handed
+        # over only on request, so the record of every other processor stays what it was.
+        if getattr(ProcessorClass, "reads_window_start", False):
+            processor_kwargs["window_start"] = self.config["bb_timeseries_start"]
         # A weather scenario a scenario year: the one of this build's year.
         if isinstance(spec.get("weather_scenario"), dict):
             processor_kwargs["weather_scenario"] = weather_scenario_of(

@@ -267,6 +267,56 @@ class TestAStartShareOnASeasonalLimit:
         assert len(ceiling) == 1 and ceiling["useTimeseries"].iloc[0] == 1
 
 
+class TestAStartAndAnEndTheBuildChooses:
+    """The workbook gives a storage no start share and its end pin no level; the
+    storage-limits processor gives both, for the run's first day.
+
+    The shape of every measured hydro reservoir under the option 'typical'. Both
+    arrive as contributions, so they fill what the workbook left blank.
+    """
+
+    SHARE, LEVEL = 0.4, 230
+
+    WORKBOOK = TestAWorkbookConstantAndAProcessorSeries.WORKBOOK + """
+[userconstraintdata]
+Scenario | Year | group           | 1st dimension | 2nd dimension | parameter | value
+all      | 1    | storageEnd_FI   | elec          | FI_elec       | v_state   | 1
+all      | 1    | storageEnd_FI   | -             | -             | eq        | 1
+all      | 1    | storageEnd_FI   | t008736       | -             | timestep  | 1
+"""
+
+    @pytest.fixture(scope="class")
+    def result(self, tmp_path_factory):
+        boundaries = pd.concat([
+            boundarydata(usetimeseries=1),
+            boundarydata(param_gnboundarytypes="relative", useconstant=1, constant=self.SHARE),
+        ], ignore_index=True)
+        level = pd.DataFrame([{"group": "storageEnd_FI", "1st dimension": "-", "2nd dimension": "-",
+                               "3rd dimension": "-", "4th dimension": "-",
+                               "parameter": "constant", "value": self.LEVEL}])
+        return run_route(
+            tmp_path_factory.mktemp("start_end"),
+            workbooks={"data.xlsx": self.WORKBOOK},
+            contributions={"boundarydata": boundaries, "userconstraintdata": level},
+        )
+
+    def test_the_workbook_is_consistent(self, result):
+        result.logger.assert_no_errors()
+        assert_workbook_consistent(result.sheets)
+
+    def test_the_storage_starts_at_the_share(self, result):
+        assert cell(result.sheets["p_gn"], "boundStartRelative", grid="elec", node="FI_elec") == 1
+        relative = rows_for(result.sheets["p_gnBoundaryPropertiesForStates"],
+                            grid="elec", node="FI_elec", param_gnBoundaryTypes="relative")
+        assert float(relative["constant"].iloc[0]) == self.SHARE
+
+    def test_the_pin_gets_its_level(self, result):
+        pins = result.sheets["p_userconstraint"]
+        pins = pins[pins["group"] == "storageEnd_FI"]
+        assert set(pins["parameter"]) == {"v_state", "eq", "timestep", "constant"}
+        assert float(pins.loc[pins["parameter"] == "constant", "value"].iloc[0]) == self.LEVEL
+
+
 class TestAConstantInfluxForAGridWithNoProfile:
     """What the "other demands" step contributes now that it writes no GDX.
 

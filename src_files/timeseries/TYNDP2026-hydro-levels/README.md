@@ -6,9 +6,8 @@ Written by `TYNDP2026-scenario/extract_hydro.py`, from the sources below; not ed
 
 A storage's level limits per week, as shares of its size: `zone`, `grid`, `week` (1 to 52, the
 level at the week's beginning), `floor`, `ceiling`, `source`. The processor
-`hydro_storage_limits_shares` turns them into MWh with each node's storage size, and the
-workbook's start levels and end pins are read from the same table. A storage without rows has
-no level limits.
+`hydro_storage_limits_shares` turns them into MWh with each node's storage size. A storage
+without rows has no level limits.
 
 | source | what it is | series |
 |---|---|---|
@@ -21,7 +20,9 @@ no level limits.
 
 Where the measured filling typically stands in each week, as a share of that week's band,
 (median - lowest) / (highest - lowest), smoothed over five weeks: `zone`, `week`, `share`,
-`measured` (before smoothing), `source`. The workbook's start option `typical` is week 1's share.
+`measured` (before smoothing), `source`. The same processor reads the share of the run's first
+day, between two weeks in a straight line, for the start option `typical`, and holds each
+storage's end pin at the start level it gives.
 
 | source | what it is | series |
 |---|---|---|

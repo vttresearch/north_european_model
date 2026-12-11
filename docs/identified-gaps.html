@@ -117,11 +117,11 @@
 </article>
 
 <article class="lk-item gap" id="tyndp2026-start-and-end-level-not-compared" data-tags="nt wb" data-k="relative start share end pin storageEnd userconstraintdata v_state t008736 nodedata_plants">
-<h4>A storage's start share and its end level are two numbers nothing compares&nbsp;<span class="lv" data-level="silent">silent</span></h4>
+<h4>A hydrogen or band node's start share and its end level are two numbers nothing compares&nbsp;<span class="lv" data-level="silent">silent</span></h4>
 <dl>
-<div><dt>Today</dt><dd>The start is a <code>relative</code> share on <code>nodedata_plants</code>, the end pin a level in MWh on <code>userconstraintdata</code> written from it: editing the share leaves the end where it was.</dd></div>
-<div><dt>Code</dt><dd>both sheets of <a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>TYNDP-2026_National_Trends.xlsx</code></a>; nothing in <code>src/</code> reads them together</dd></div>
-<div><dt>Would take</dt><dd>The end written from the start by the builder, or the two compared.</dd></div>
+<div><dt>Today</dt><dd>A band node starts at a <code>relative</code> share on <code>nodedata_plants</code>, a hydrogen storage at one on <code>nodedata_hydrogen</code>, and the end pin is a level in MWh on <code>userconstraintdata</code> written from that share and the storage's size: editing the share, or resizing a hydrogen storage on <code>unitdata_hydrogen</code>, leaves the end where it was. A hydro storage's end is written from its start by the build.</dd></div>
+<div><dt>Code</dt><dd>the sheets of <a class="ref" href="../src_files/data_files/TYNDP-2026_National_Trends.xlsx"><code>TYNDP-2026_National_Trends.xlsx</code></a>; the hydro storages' ends in <a class="ref" href="../src/timeseries/processors/hydro_storage_limits_shares.py"><code>hydro_storage_limits_shares.py</code></a></dd></div>
+<div><dt>Would take</dt><dd>The same for every pinned storage: an end pin without a level, written from the start by the builder.</dd></div>
 <div><dt>Page</dt><dd><a href="tyndp2026-scenario.html#storages-end-where-they-start">Storages end where they start</a></dd></div>
 </dl>
 </article>
