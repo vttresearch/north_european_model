@@ -201,6 +201,7 @@ tail -f results/&lt;tag&gt;/backbone.log                       # POSIX</code></p
 <pre><code>python ../scripts/print_results.py results/&lt;tag&gt; -s r_info_solveStatus,r_cost_realizedCost,r_cost_penalty
 python ../scripts/print_results.py results/*/ -p r_cost_        # several runs side by side
 python ../scripts/compare_gdx.py results/base results/variant   # do two runs agree?</code></pre>
+<p><code>python tools/build_results_summary.py results/&lt;tag&gt;</code> makes the checks the results themselves answer, the warnings, the solves, the dummies and the horizon, and shows the run by bidding zone: <a href="results-summary.html">Reading a run</a>.</p>
 <p>The printer shows numbers and never judges them; the comparer gives one verdict per symbol, and an exit code a script can gate on. The traps that give a plausible wrong number, such as MEUR against EUR or an absent row that means zero, are in <code>../.claude/skills/backbone-result-reader/</code>.</p>
 
 <section id="every-message" data-cited="docs/index.html"><h3>What a run says</h3>

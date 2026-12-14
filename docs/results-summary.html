@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading a run · North European model docs</title>
+<!-- Edited by hand: the page of tools/build_results_summary.py. What a person reads: what the
+     summary of a run gives, what its checks ask and why they are drawn where they are, what
+     each kind of chapter balances, why the run's own input folder is needed, how runs and a
+     reference are set side by side, and what the page weighs. The tool's arguments and exit
+     codes are in the module docstring of tools/summaries/results_report.py, and every check
+     says its own result in the report; "Where it is defined" is the index into the code.
+     Cited, page only, by tools/summaries/results_report.py. No section title is quoted in code.
+     Owners elsewhere, a line and a link here: running a model and the checks made by hand,
+     running-the-model.html.
+     Numbers: the page sizes are those of report.html for a run of 364 days and 30 zones
+     (the 2030 replication build), written 2026-12-14 with every zone's hours, with
+     "--hourly FI00 SE03" and with "--hourly none". The thresholds are the constants of
+     tools/summaries/results_checks.py.
+     Shared looks and behaviour, and the list of pages: assets/docs.css and assets/docs.js. -->
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('nem-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-toc-depth="2">
+<header class="bar"><a class="brand" href="index.html">North European model <small>docs</small></a>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+<button class="theme" id="theme" type="button">Theme</button></header>
+<div class="layout">
+<aside class="side" id="side"><div class="search"><input id="q" type="search" placeholder="Search this page and the page list" aria-label="Search this page and the page list" autocomplete="off"><div class="qc" id="qc"></div></div>
+<nav class="nav" id="nav" aria-label="Pages"></nav></aside>
+<main id="main">
+<header class="page-head"><p class="crumb" id="crumb"><a href="index.html">Docs</a></p>
+<h1>Reading a run</h1>
+<p class="lede">One command turns a finished run into a report: <strong>one file that opens in any browser</strong> and can be sent to someone who has installed nothing. It opens with <strong>the checks that say whether the run is one to use</strong>, then shows energy, prices, storage levels and fuel <strong>by bidding zone, on a map</strong>. Two to four runs make <strong>one page of them all</strong>, each set against another.</p>
+</header>
+
+<section id="abstract" class="abstract">
+<div class="anatomy under">
+<figure class="fig"><div class="fig-box"><svg viewBox="0 0 740 246" style="--min:640px; --max:900px" role="img" aria-label="From a run to its summary. A run's folder, with results.gdx and debug.gdx, and the input folder the run read are read into digest.json, which holds every number the summary shows. From the digest, report.html and report.md are written into the run's subfolder summary: the checks, then a map and figures a chapter. Two to four digests, one of which may be a reference holding results from elsewhere, make one page in results_summary, under the comparison's name.">
+<defs><marker id="ah-rs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+
+<text class="dg-h" x="0" y="14">A RUN AND ITS INPUT</text>
+<rect class="dg-store" x="0" y="26" width="220" height="56" rx="6"/>
+<text class="dg-mb" x="12" y="48">results/&lt;tag&gt;/</text>
+<text class="dg-m" x="12" y="68">results.gdx   debug.gdx</text>
+<a href="#the-matching-input-folder"><rect class="dg-store" x="0" y="92" width="220" height="56" rx="6"/>
+<text class="dg-mb" x="12" y="114">input-…/</text>
+<text class="dg-m" x="12" y="134">inputData.xlsx</text>
+<g class="dg-badge"><circle cx="206" cy="96" r="9"/><text x="206" y="99.5">1</text></g></a>
+<text class="dg-s" x="0" y="168">the build the run read, and no other</text>
+<path class="dg-l" d="M220 54 H256" marker-end="url(#ah-rs)"/>
+<path class="dg-l" d="M220 120 H256" marker-end="url(#ah-rs)"/>
+
+<text class="dg-h" x="260" y="14">THE DIGEST</text>
+<rect class="dg-hi" x="260" y="26" width="200" height="122" rx="6"/>
+<text class="dg-mb" x="272" y="48">digest.json</text>
+<text class="dg-s" x="272" y="74">every number the summary</text>
+<text class="dg-s" x="272" y="90">shows of the run: by zone</text>
+<text class="dg-s" x="272" y="106">and day, the hours packed</text>
+<text class="dg-s" x="260" y="168">stands in for the run later</text>
+<path class="dg-l" d="M460 70 H496" marker-end="url(#ah-rs)"/>
+
+<text class="dg-h" x="500" y="14">ONE RUN</text><text class="dg-m" x="566" y="14">results/&lt;tag&gt;/summary/</text>
+<rect class="dg-box" x="500" y="26" width="240" height="122" rx="6"/>
+<text class="dg-mb" x="512" y="48">report.html</text>
+<a href="#the-checks"><text class="dg-t" x="512" y="76">the checks</text>
+<g class="dg-badge"><circle cx="722" cy="72" r="9"/><text x="722" y="75.5">2</text></g></a>
+<a href="#the-chapters"><text class="dg-t" x="512" y="102">a map and figures a chapter</text>
+<g class="dg-badge"><circle cx="722" cy="98" r="9"/><text x="722" y="101.5">3</text></g></a>
+<text class="dg-m" x="512" y="132">report.md</text><text class="dg-s" x="582" y="132">the same, as text</text>
+<text class="dg-s" x="500" y="168">one file, sent on as it is</text>
+
+<a href="#a-reference-beside-the-runs"><rect class="dg-ext" x="0" y="196" width="220" height="40" rx="6"/>
+<text class="dg-s" x="12" y="213">a reference: results from</text><text class="dg-s" x="12" y="228">elsewhere, as a digest</text>
+<g class="dg-badge"><circle cx="206" cy="200" r="9"/><text x="206" y="203.5">5</text></g></a>
+<path class="dg-l" d="M440 148 V216"/>
+<path class="dg-l" d="M220 216 H496" marker-end="url(#ah-rs)"/>
+<text class="dg-a dg-end" x="432" y="208">two to four digests</text>
+<a href="#runs-side-by-side"><rect class="dg-box" x="500" y="196" width="240" height="40" rx="6"/>
+<text class="dg-mb" x="512" y="213">results_summary/&lt;name&gt;/</text><text class="dg-s" x="512" y="229">one page of them all</text>
+<g class="dg-badge"><circle cx="722" cy="200" r="9"/><text x="722" y="203.5">4</text></g></a>
+</svg></div>
+<figcaption>What is read, what is written and where. Each number leads to its part.</figcaption></figure>
+<ol class="key">
+<li><a href="#the-matching-input-folder">The run is read with the build it ran</a>: what a unit is called comes from that folder's workbook, so another build under the same name stops the tool.</li>
+<li><a href="#the-checks">The checks come first</a>: each has a state and says what it found, and only one state asks for work before the numbers are used.</li>
+<li><a href="#the-chapters">A chapter starts with a map</a>: the carriers, hydro, electric vehicles, and fuel with its CO2. A click on a zone shows it in the chapter's figures.</li>
+<li><a href="#runs-side-by-side">Two to four runs make one page</a>, the base named first, and two more checks say whether their sums can be compared at all.</li>
+<li><a href="#a-reference-beside-the-runs">A reference is read and not checked</a>: another study's results beside the runs.</li>
+</ol>
+</div>
+</section>
+
+<section id="one-run"><h2>One run</h2>
+<div class="cmd"><code>python tools/build_results_summary.py results/&lt;tag&gt;</code></div>
+<p>The run folder is the one <code>run_model.py</code> wrote under <code>results/</code>. The summary goes into its subfolder <code>summary</code>, as three files that every run of the tool writes again:</p>
+<dl class="glance files">
+<div><dt><code>report.html</code></dt><dd>The page. It links nothing and has nothing beside it, so it is the file to send.</dd></div>
+<div><dt><code>report.md</code></dt><dd>The checks and every table as text: what to quote, to compare with a diff, or to read without a browser.</dd></div>
+<div><dt><code>digest.json</code></dt><dd>Everything the two show of the run. Named in place of the run folder, it makes the summary again without the run, its GDX files or its input folder: the file to keep when a run folder is cleared.</dd></div>
+</dl>
+<p>The command prints the checks as it reads. It exits with 0 whenever the summary was written, whatever the checks say: a run that fails a check is summarised all the same, and its page opens by saying so.</p>
+</section>
+
+<section id="the-checks"><h2>The checks</h2>
+<p>The page opens with one sentence on the run and a table of checks. A check asks its reader for something. What a run simply did, such as energy curtailed, hours at a high price or a reservoir drawn down in a winter week, is a number in its chapter and not a check.</p>
+<div class="tw"><table class="kv"><thead><tr><th>State</th><th>What it says</th></tr></thead><tbody>
+<tr><td>ok</td><td>nothing found</td></tr>
+<tr><td>watch</td><td>the run is sound, and this is worth knowing when its numbers are read</td></tr>
+<tr><td>act</td><td>follow this up before the numbers are used</td></tr>
+<tr><td>not run</td><td>the digest does not hold what the check reads</td></tr>
+</tbody></table></div>
+<p>Four of them are the checks of <a href="running-the-model.html#did-it-work">Did it work?</a> that the results themselves answer: Backbone's warnings, the solves, the dummies and the hours covered. The others are drawn where they are for these reasons.</p>
+<ul class="rules">
+<li><strong>Unserved energy is a scarce hour or a shortage in the data</strong><p>Any demand left unserved is "watch": the run priced those hours at the penalty, and whoever reads a mean price should know. A zone that leaves a hundredth of its demand for a carrier unserved is "act": no weather explains that much, the zone's data is short of supply. The share is of the zone's own demand, since a shortage in a small zone disappears in a share of the system's.</p></li>
+<li><strong>Storage ends are judged over a year</strong><p>A run of 360 days or more should end with its storages near where they started. Ending away from that by 0.5 % of the electricity made is "watch": energy the run used and did not pay for, or paid for and did not use. A shorter run moves its storages with the season, so its change is a number and never a finding.</p></li>
+<li><strong>Two checks are of the summary's own reading</strong><p>"Balances close" adds up every zone's balance from the parts the tool read, hour by hour. More than 1 MW left over means something moves energy there that the summary does not read, and the zone's numbers are short of it. "Fuel and CO2 add up" sets the fuel chapter beside Backbone's own emissions and its cost of fuel and emissions in the same way.</p><p class="if"><b>If one fails</b> the run may be fine and the summary is not: the check names the zones, and their rows are not to be quoted.</p></li>
+<li><strong>A dummy on a storage is not demand left unserved</strong><p>Water added to a hydro storage by a dummy, or energy shed from the vehicles' batteries, says that the storage's limits and what flows into it do not fit each other: "act", in a check of its own. Driving that was not met is unserved energy, and is counted there, once.</p></li>
+<li><strong>An equation left out of the problem is not a finding</strong><p>Every build of this model leaves one out by design, and a mod may leave out more. They are named in the run's description at the top of the page, where a reader who expected them finds nothing new and one who did not, does.</p></li>
+</ul>
+</section>
+
+<section id="the-chapters"><h2>The chapters</h2>
+<p>A chapter is by bidding zone. It starts with a map coloured by a measure to choose, with an arrow a border for the net flow, and the zones' table folded under it. A click on a zone, or on its row, shows that zone in the chapter's figures; a second click shows all zones together again. The figures are by day. The bar at the top switches them to weeks or to hours, and a click on a day opens its hours.</p>
+<div class="tw"><table class="kv"><thead><tr><th>Chapter</th><th>What it balances</th></tr></thead><tbody>
+<tr><td>Electricity, district heat, industrial steam, hydrogen</td><td>a carrier: demand, what the units made and drew by technology, what crossed each border, what was left unserved or curtailed, the price, and what the carrier's storages held</td></tr>
+<tr><td>Hydro</td><td>the water of the hydro storages, as energy: inflow, pumping, what each kind of plant turbined, what was spilled; the water value; the level of each kind of storage</td></tr>
+<tr><td>Electric vehicles</td><td>the energy in the vehicles: driving, what the chargers took from the grid and what reached the batteries, what was given back, and what the batteries held, also over a mean day</td></tr>
+<tr><td>Fuel and CO2</td><td>what the units burnt of each fuel and what they sold, the CO2 of it, and what the two cost</td></tr>
+</tbody></table></div>
+<p>The run's cost by its parts and its emissions close the page. A chapter is there when the model has what it shows: a build without district heat has no such chapter, and says nothing of it.</p>
+<ul class="rules">
+<li><strong>A storage level is a share of what the storage can hold</strong><p>So a small storage shows beside a large one, and several kinds share one axis. The price of it is the volume itself, which the table under the map gives in GWh. A storage's volume is the highest its upper limit goes. Where the input states no limit, the highest level of the run stands for it, and the table marks the storage with a star: its 100 % is then the run's own, not a size.</p></li>
+<li><strong>The fuel chapter is the summary's own sum</strong><p>Backbone keeps no balance of fuel. The chapter is what the units drew from the nodes that have a price, times that price, and the emissions of it by each node's factor. A unit that feeds such a node, as a maker of synthetic fuel does, sells there: "sold" counts against "bought" in the cost of the fuel.</p></li>
+<li><strong>Captured CO2 is no quantity here</strong><p>A unit with carbon capture burns a fuel of its own with a lower emission factor, so the model has no flow of captured CO2 and no negative emissions to show. Biogenic CO2 is counted beside the CO2 that is priced and never set against it.</p></li>
+</ul>
+<details class="fold"><summary>How a zone's balance is read</summary>
+<p>The way Backbone writes it. What a unit makes or draws is its generation on the carrier's nodes. Demand is the node's influx, a time series where it has one and its constant otherwise. A transfer leaves a zone whole and arrives less its loss, which is listed with the zone that receives it. A node that holds energy itself adds what it stored. Every series is a mean over its step, so a run solved in steps longer than an hour shows those steps.</p>
+</details>
+</section>
+
+<section id="the-matching-input-folder"><h2>The matching input folder</h2>
+<p>What a unit is called in a figure, whether wind onshore, reservoir or electrolyser, is told from the workbook of the built folder, exactly as <code>build_input_summary.py</code> tells it. The results alone do not say. So the folder has to be the build the run read. The run records the folder's name; the tool looks for it where the run found it, then by its name beside this model's code, where a run brought from another machine has it.</p>
+<ul class="rules trap">
+<li><strong>A folder built again under the same name</strong><p class="looks"><b>Looks like</b> the folder the run read.</p><p>Its units may be called something else, or be other units.</p><p class="by"><span class="badge ok">the tool</span> stops on a folder built after the run started, and on a workbook whose units are not the run's, unit for unit.</p></li>
+<li><strong><code>--input</code> is your word for the folder</strong><p class="looks"><b>Looks like</b> a way past the test.</p><p>It names the folder outright, for one that was moved or built again from the same sources, and leaves out the test of when it was built.</p><p class="by"><span class="badge warn">yours</span> the units are tested all the same; whether the rest of the build is the same is not.</p></li>
+</ul>
+</section>
+
+<section id="runs-side-by-side"><h2>Runs side by side</h2>
+<div class="cmd"><code>python tools/build_results_summary.py results/base results/more-wind --name more-wind</code></div>
+<p>Two to four runs make one page, written with <code>report.md</code> and a copy of each digest into <code>results_summary/&lt;name&gt;/</code> beside this model's code. The runs are called A to D in the order they are named. Each has its own checks: those that ask for something are in sight, and those that pass are folded. One of them is the run shown and another the run it is set against. Every choice between the runs is in the page's bar: the two runs, and a tick that colours every chapter's map by the first less the second. Lines, bars and tables show every run; the map and the figure of a balance show the run shown.</p>
+<ol class="rules">
+<li><strong>Name the base first</strong><p>The page opens on the second run set against the first.</p></li>
+<li><strong>The same hours, or no sum compares</strong><p>Runs that do not cover the same hours, from the same first step and in the same steps, are "act" in a check between them: every difference is then of two periods, and no figure says so. The tool does not cut runs to the hours they share.</p></li>
+<li><strong>The same zones in each chapter</strong><p>A zone one run lacks is "watch": a sum over all zones is then of different zones.</p></li>
+<li><strong>An argument may be a digest</strong><p>A <code>digest.json</code> written earlier stands in for its run, and neither the run nor its input folder is then needed. <code>--input</code> cannot say which run it is for, so it goes with one run: summarise that run alone, and name its digest in the comparison.</p></li>
+</ol>
+</section>
+
+<section id="a-reference-beside-the-runs"><h2>A reference beside the runs</h2>
+<p>A digest need not be of a run. One of kind <code>reference</code> holds results from elsewhere, another study's or another model's, written in a digest's form by a script of the study that owns them. It is named like any other digest, first when the runs are to be set against it.</p>
+<ul class="rules">
+<li><strong>A reference is not checked</strong><p>A check asks for a change to the model or its data, and nobody here can change another study's results. Where a run has its checks, the page gives the reference's own notes on how it was made to stand beside a run.</p></li>
+<li><strong>A reference holds what it has</strong><p>Where it gives sums over the run and no days, a figure over time says so, and the change between a run and the reference is drawn over the whole run. Where it has no storage levels, the card of the storages says so and draws nothing while the reference is the run shown. A chapter it does not have is no missing zone.</p></li>
+</ul>
+</section>
+
+<section id="the-size-of-the-page"><h2>The size of the page</h2>
+<p>The days of every zone are always in the page. The hours are carried too, packed, a zone's being unpacked when it is opened. A year of them is most of the page's weight, and <code>--hourly</code> says whose to carry.</p>
+<div class="tw"><table class="kv"><thead><tr><th><code>--hourly</code></th><th>The page carries</th><th><code>report.html</code></th></tr></thead><tbody>
+<tr><td>not given</td><td>every zone's hours</td><td>12.6 MB</td></tr>
+<tr><td><code>FI00 SE03</code></td><td>those zones' hours, and those of all zones together</td><td>6.2 MB</td></tr>
+<tr><td><code>none</code></td><td>days only</td><td>4.7 MB</td></tr>
+</tbody></table></div>
+<p>Measured on a run of 364 days and 30 zones. A comparison carries each run's, so it weighs the sum of them.</p>
+<p>The days carry dates where the build's config gives <a href="timeseries.html#set-bb-timeseries-start"><code>bb_timeseries_start</code></a>, and are counted from 1 otherwise: the results do not say on which day a run starts.</p>
+</section>
+
+<section id="what-it-cannot-see"><h2>What it reads, and what it cannot see</h2>
+<div class="fits">
+<div class="works"><span class="fk">Works with</span>
+<ul>
+<li><strong>A schedule run of any length.</strong> A week is judged as a week: its storage ends are not.</li>
+<li><strong>A run from another machine.</strong> Its input folder is found by name beside this model's code.</li>
+<li><strong>A digest alone.</strong> No run, no input folder and no GAMS are needed to make the page again.</li>
+</ul></div>
+<div class="stops"><span class="fk">Stops on</span>
+<ul>
+<li><strong>An investment run,</strong> or any run that realizes several samples.</li>
+<li><strong>An input folder that is not the run's.</strong> <a href="#the-matching-input-folder">The matching input folder</a>.</li>
+<li><strong>A run folder on a machine without GAMS.</strong> Reading a GDX file needs it; a digest does not.</li>
+</ul></div>
+</div>
+<p>Three things are in no chapter. The look-ahead of a rolling run: only realized hours are in the results, so a dummy a solve used further out is not seen here either. Anything below a bidding zone, except where a check names a node. And reserves, which this model does not use.</p>
+</section>
+
+<section id="where-it-is-defined"><h2>Where it is defined</h2>
+<dl class="glance files" id="where-the-results-summary-is-defined">
+<div><dt><a class="ref" href="../tools/build_results_summary.py"><code>tools/build_results_summary.py</code></a></dt><dd>the call site</dd></div>
+<div><dt><a class="ref" href="../tools/summaries/results_report.py"><code>tools/summaries/results_report.py</code></a></dt><dd>the arguments, the exit codes and where each file goes: <code>main</code>, <code>build_arg_parser</code>; the text: <code>report_text</code>, <code>comparison_text</code>; a digest read with fewer hours: <code>_keep_hours</code></dd></div>
+<div><dt><a class="ref" href="../tools/summaries/results_digest.py"><code>tools/summaries/results_digest.py</code></a></dt><dd>a run read into a digest: <code>read_run</code>, <code>run_digest</code>; its layout: <code>FORMAT</code>, <code>KIND_REFERENCE</code>, <code>chapters_of</code>; the input folder: <code>find_input_folder</code>, <code>check_folder_matches</code>; a balance and its signs: <code>balance_series</code>, <code>SIGNS</code>; the chapters: <code>hydro_chapter</code>, <code>vehicles_chapter</code>, <code>fuel_chapter</code>; storage levels: <code>storage_levels</code>; the hours packed: <code>pack_steps</code></dd></div>
+<div><dt><a class="ref" href="../tools/summaries/results_checks.py"><code>tools/summaries/results_checks.py</code></a></dt><dd>the checks and their thresholds: <code>run_checks</code>, <code>between_checks</code>, <code>verdict</code>, <code>UNSERVED_SHORT</code>, <code>STORAGE_SHARE</code>, <code>YEAR_DAYS</code>, <code>DUMMY_TOLERANCE</code>, <code>FUEL_TOLERANCE</code></dd></div>
+<div><dt><a class="ref" href="../tools/summaries/results_page.py"><code>tools/summaries/results_page.py</code></a></dt><dd>what the page says without a script, and its data: <code>html_page</code>, <code>chapter_table</code>, <code>storage_table</code>; the colours of the results' own series: <code>RESULT_SERIES</code></dd></div>
+<div><dt><a class="ref" href="../tools/summaries/page/results.js"><code>tools/summaries/page/results.js</code></a>, <a class="ref" href="../tools/summaries/page/results.css"><code>results.css</code></a></dt><dd>the figures: <code>chapterFigures</code>, <code>MEASURES</code>, <code>drawStorage</code></dd></div>
+<div><dt><a class="ref" href="../tools/summaries/classify.py"><code>tools/summaries/classify.py</code></a></dt><dd>what a unit is called, shared with the input summary: <code>classify_capacity</code>, <code>storage_label</code>, <code>hydro_grids</code></dd></div>
+<div><dt><a class="ref" href="../tools/summaries/zone_map.py"><code>tools/summaries/zone_map.py</code></a></dt><dd>the map and where a border's arrow sits: <code>read_map</code></dd></div>
+<div><dt><a class="ref" href="../tests/unit/test_results_summary.py"><code>tests/unit/test_results_summary.py</code></a></dt><dd>the conventions a reader of the page could not check</dd></div>
+</dl>
+</section>
+
+<footer class="foot"><p>See also <a href="running-the-model.html">Running the model</a>, and for what a build holds before it is run, <code>build_input_summary.py</code> in <a href="index.html#tools">Tools</a>.</p></footer>
+</main></div>
+</body></html>

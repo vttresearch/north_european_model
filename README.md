@@ -225,6 +225,20 @@ A replication folder takes `--year 1982`. A run that finishes is not yet a run t
 [Running the model](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/running-the-model.html)
 says where the output goes and how to tell whether it worked.
 
+**See what the run gave.** This writes a report of the run into its subfolder `summary`: the
+checks that say whether the run is one to use, then energy, prices, storage levels and fuel
+by bidding zone, on a map:
+
+```
+python tools/build_results_summary.py results/input-ERA5_NationalTrends2026_2030-1998-7d
+python tools/build_results_summary.py results/base results/more-wind --name more-wind
+```
+
+Open `summary/report.html` in a browser. It is one file and can be sent on as it is. The
+second command sets two to four runs side by side on one page, in `results_summary/more-wind/`.
+[Reading a run](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/results-summary.html)
+says what the checks ask and how the page is read.
+
 **By hand in GAMS**, run `Backbone.gms` in the Backbone folder with, for example,
 
 ```
@@ -281,6 +295,8 @@ one. Each documents itself in its module docstring.
 - `input_data_summary.py`: what one built folder holds, as a report with figures.
   `build_input_summary.py` beside `build_input_data.py` is the same tool. The file is the
   call site; the code is the package `tools/summaries/`.
+- `build_results_summary.py`: what a run made of its input, as a report with its checks, a
+  map and figures; two to four runs side by side with `--name`. The same package.
 - `compare_source_workbooks.py`: two versions of the source workbooks compared numerically,
   `--git-ref` taking one from git. The way to review a data edit, since an `.xlsx` has no
   readable diff.

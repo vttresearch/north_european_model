@@ -448,6 +448,11 @@ not build and why, and has a documentation page of its own.
   build's unit capacity, corridors and demand against what the chapters show.
 - `input_data_summary.py` is the call site of the package `tools/summaries/`, which
   holds its code in parts a summary of results can share. Same name, arguments and report.
+- `tools/build_results_summary.py` reads a run as `report.html`, `report.md` and
+  `digest.json` in `results/<tag>/summary/`: the run's checks, then a map and figures a
+  chapter for the carriers, hydro, electric vehicles and fuel with its CO2, by bidding
+  zone, by day and by hour. Two to four runs, or results from elsewhere written as a
+  digest, make one page with `--name`. [docs/results-summary.html](docs/results-summary.html)
 - `GDX_exchange.values_over_t`: a parameter's records as a row per t label of a given
   range, a missing hour 0. The summary and `forecast_branch_energy.py` read through it,
   filled to `scheduleInit.gms`'s `dataLength`; both run three to four times faster.

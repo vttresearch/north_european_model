@@ -49,6 +49,7 @@
     ]],
     ['Running', [
       ['running-the-model', 'Running the model', 'From a built folder to a Backbone run worth trusting'],
+      ['results-summary', 'Reading a run', "A run's checks, and its energy, prices, storages and fuel by zone, alone or beside other runs"],
       ['mod-storage-tracker', 'A planned year', 'A Backbone mod: a plan of the year, then the rolling run held to it'],
       ['mod-simplifying-NEBB', 'Simplifying for speed', 'A Backbone mod that makes the problem cheaper to solve'],
     ]],

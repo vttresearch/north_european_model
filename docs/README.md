@@ -33,6 +33,7 @@ clone, open `docs/index.html` in a browser instead: the pages work from disk, of
 
 **Running**
 - [Running the model](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/running-the-model.html): from a built folder to a Backbone run worth trusting
+- [Reading a run](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/results-summary.html): a run's checks, and its energy, prices, storages and fuel by zone, alone or beside other runs
 - [A planned year](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/mod-storage-tracker.html) and [Simplifying for speed](https://htmlpreview.github.io/?https://github.com/vttresearch/north_european_model/blob/main/docs/mod-simplifying-NEBB.html): two Backbone mods
 
 **Scenarios**

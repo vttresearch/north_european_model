@@ -1,0 +1,150 @@
+/* results.css - what the results summary's report.html needs beyond docs/assets/docs.css and
+   report.css, whose looks it shares: a chapter laid out in panels half the page wide, the map
+   a chapter starts with, and the control of the hours shown. tools/build_results_summary.py
+   copies all three into every report.html, so the page needs nothing beside it. */
+
+:root { --land: #ecebe6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --land: #232322; } }
+:root[data-theme="dark"] { --land: #232322; }
+
+/* Two cards side by side need more width than a page of text. */
+main { max-width: 1480px; }
+p.how { color: var(--muted); font-size: 14px; max-width: 96ch; }
+
+.seg button:disabled { opacity: .45; cursor: default; }
+
+/* ---------- the checks ---------- */
+p.verdict { font-size: 16.5px; font-weight: 600; margin: 6px 0 10px; padding: 8px 14px; border-radius: 8px;
+  border-left: 4px solid var(--line2); background: var(--surface); max-width: 96ch; }
+p.verdict.ok { border-left-color: var(--ok); background: var(--ok-soft); }
+p.verdict.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+p.verdict.bad { border-left-color: var(--bad); background: var(--bad-soft); }
+.badge.bad { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); }
+table.checks { width: 100%; max-width: 64rem; }
+table.checks td:last-child, table.checks th:last-child { width: 4rem; }
+table.checks td:first-child { white-space: nowrap; font-weight: 550; }
+table.checks td:nth-child(2) { max-width: 92ch; }
+p.meaning { color: var(--muted); font-size: 13px; max-width: none; }
+
+/* ---------- a chapter: cards in pairs ---------- */
+.panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 14px 0; }
+.panel { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 10px 12px 10px;
+  min-width: 0; display: flex; flex-direction: column; }
+.panel.wide { grid-column: 1 / -1; }
+.panel[hidden] { display: none; }
+.panel > header { display: flex; align-items: baseline; gap: 8px; margin: 0 2px 6px; min-height: 26px; }
+.panel h4 { margin: 0; font-size: 14.5px; font-weight: 650; color: var(--ink); }
+.panel .sub { color: var(--muted); font-size: 12.5px; }
+.panel .tools { margin-left: auto; display: inline-flex; gap: 4px; align-items: center; flex: none; }
+.panel .tools button, #window button, .zonepanel .back { font: inherit; font-size: 12px; line-height: 1.5;
+  padding: 1px 8px; border: 1px solid var(--line2); border-radius: 7px; background: var(--raised); color: var(--ink2);
+  cursor: pointer; }
+.panel .tools button:hover, #window button:hover, .zonepanel .back:hover { color: var(--ink); border-color: var(--ink2); }
+.panel .tools select { font: inherit; font-size: 12.5px; padding: 2px 4px; border: 1px solid var(--line2); border-radius: 7px;
+  background: var(--raised); color: var(--ink2); max-width: 15rem; }
+.panel .plot { width: 100%; height: 320px; }
+.panel.wide .plot { height: 400px; }
+.panel .plot svg { display: revert; width: revert; height: revert; min-width: 0; max-width: none; }
+.panel .foot { color: var(--muted); font-size: 12.5px; margin: 4px 2px 0; max-width: none; }.panel .empty { color: var(--muted); font-size: 13.5px; margin: auto 8px; text-align: center; max-width: none; }
+@container main (max-width: 860px) { .panels { grid-template-columns: minmax(0, 1fr); } }
+
+/* Figures put away wait on a shelf above the others. It stays under the bar while its chapter
+   is on the screen, so the way back is in sight wherever the figure was. */
+.shelf { position: sticky; top: 60px; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center;
+  margin: 12px 0 -4px; padding: 7px 12px; border: 1px dashed var(--accent); border-radius: 10px;
+  background: var(--accent-soft); font-size: 12.5px; color: var(--ink2); }
+.shelf[hidden] { display: none; }
+.shelf button { font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1.5; padding: 2px 10px;
+  border: 1px solid var(--accent); border-radius: 7px; background: var(--raised); color: var(--accent); cursor: pointer; }
+.shelf button::before { content: "+ "; }
+.shelf button:hover, .shelf button:focus-visible { background: var(--accent); color: var(--raised); }
+.shelf button.new { animation: arrive 1.4s ease-out; }
+@keyframes arrive { from { box-shadow: 0 0 0 5px var(--accent-mid); } to { box-shadow: 0 0 0 0 transparent; } }
+
+/* One legend a chapter: what the colours of its figures are, for the zone shown. */
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 2px 2px 0; font-size: 12.5px; color: var(--ink2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.legend i.line { height: 0; border-top: 2px solid var(--ink); border-radius: 0; background: none; }
+
+/* ---------- the map ---------- */
+.mapbox svg { display: block; width: 100%; height: auto; max-height: 560px; }
+.zone { stroke: var(--surface); stroke-width: 0.8; cursor: pointer; }
+.zone.none { fill: var(--land); cursor: default; }
+.zone.sel { stroke: var(--ink); stroke-width: 2; }
+.zone:focus-visible { outline: none; stroke: var(--accent); stroke-width: 2; }
+.around { fill: var(--land); stroke: var(--surface); stroke-width: 0.6; opacity: .55; }
+.maplabel { font-size: 11.5px; fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 2.6px;
+  stroke-linejoin: round; pointer-events: none; font-variant-numeric: tabular-nums; }
+.flow { stroke: var(--ink2); fill: none; }
+.flowhalo { stroke: var(--surface); fill: none; opacity: .7; }
+.flowhead { fill: var(--ink2); }
+.own .flow { stroke: var(--ink); }
+.own .flowhead { fill: var(--ink); }
+.ramp { display: flex; align-items: center; gap: 8px; margin: 6px 2px 0; font-size: 12px; color: var(--muted);
+  font-variant-numeric: tabular-nums; }
+.ramp .bar-of { flex: 1; max-width: 240px; height: 9px; border-radius: 5px; }
+
+/* ---------- the zone shown: its numbers, and what it made and drew ---------- */
+.zonepanel dl.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 2px 0 10px;
+  background: var(--line); border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.zonepanel dl.facts > div { background: var(--surface); padding: 6px 11px 7px; min-width: 0; }
+.zonepanel dl.facts > div:last-child:nth-child(odd) { grid-column: span 2; }
+.zonepanel dl.facts dt { font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.zonepanel dl.facts dd { margin: 0; font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums; max-width: none; }
+.zonepanel dl.facts dd small { display: block; font-size: 12px; color: var(--muted); }
+.zonepanel dl.facts dd.bad { color: var(--bad); }
+.zonepanel h5 { margin: 6px 2px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.mix { display: grid; grid-template-columns: max-content minmax(60px, 1fr) max-content max-content; gap: 3px 10px;
+  align-items: center; margin: 0 2px; font-size: 12.5px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.mix .track { height: 9px; }
+.mix .track i { display: block; height: 100%; border-radius: 2px; min-width: 1px; }
+.mix .n { text-align: right; }
+.mix .m { text-align: right; color: var(--muted); }
+
+/* ---------- the hours shown: a strip at the foot of the window ---------- */
+#window { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 25; display: flex; gap: 10px;
+  align-items: center; padding: 7px 12px; background: var(--raised); border: 1px solid var(--line2); border-radius: 12px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, .2); font-size: 12.5px; color: var(--ink2); max-width: calc(100vw - 24px); }
+#window[hidden] { display: none; }
+#window input[type="range"] { width: min(34vw, 420px); accent-color: var(--accent); }
+#window .seg { flex: none; }
+#window .seg button { white-space: nowrap; border-radius: 0; border-top: 0; border-right: 0; border-bottom: 0; }
+#window .seg button:first-child { border-left: 0; }
+#window .seg button[aria-pressed="true"] { background: var(--ink); color: var(--plane); }
+#window .when { white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 13.5em; }
+
+#tip { position: fixed; z-index: 40; pointer-events: none; padding: 5px 9px; border-radius: 7px; background: var(--raised);
+  border: 1px solid var(--line2); box-shadow: 0 6px 18px rgba(0, 0, 0, .16); font-size: 12.5px; color: var(--ink);
+  max-width: 280px; font-variant-numeric: tabular-nums; }
+#tip[hidden] { display: none; }
+#tip small { display: block; color: var(--muted); }
+
+tr[data-zone] { cursor: pointer; }
+tr[data-zone]:hover td { background: var(--surface); }
+tr[data-zone].here td { background: var(--accent-soft); }
+
+/* ---------- runs side by side ---------- */
+/* A run of a comparison is marked with its letter, in the colour of its line. */
+.letter { display: inline-block; min-width: 1.5em; padding: 0 .35em; border-radius: 5px; text-align: center; font-size: .82em;
+  font-weight: 650; line-height: 1.5; color: #fff; vertical-align: .06em; }
+.letter.l0 { background: #257de0; } .letter.l1 { background: #e76624; } .letter.l2 { background: #00a888; } .letter.l3 { background: #c98a00; }
+.bar #against { font: inherit; font-size: 12.5px; padding: 3px 6px; border: 1px solid var(--line2); border-radius: 7px;
+  background: var(--raised); color: var(--ink2); max-width: 15rem; flex: 0 1 auto; min-width: 6rem; }
+table.runs td:first-child { font-weight: 550; }
+table.runs td { min-width: 0; }
+h4.of { margin: 14px 0 2px; font-size: 14px; }
+html.js .of-run[hidden] { display: none; }
+html.js .of-run > h4.of { margin-top: 4px; }
+.bar label.check { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 12.5px; color: var(--ink2);
+  cursor: pointer; white-space: nowrap; }
+.bar label.check input { margin: 0; }
+.zonepanel table.sides { width: 100%; margin: 0 0 8px; font-size: 13.5px; }
+.zonepanel table.sides th, .zonepanel table.sides td { padding: 4px 12px 4px 0; min-width: 0; }
+.zonepanel table.sides td:first-child { color: var(--ink2); white-space: nowrap; }
+.zonepanel .on { color: var(--ink); font-weight: 600; }
+.mix .track i.thin { height: 4px; border-radius: 1px; }
+.mix .track:has(i.thin) { height: auto; display: flex; flex-direction: column; gap: 1px; }
+.mix .n.on { color: var(--ink); font-weight: 600; }
+
+@media print { #window, .panel .tools, .shelf { display: none !important; } }
