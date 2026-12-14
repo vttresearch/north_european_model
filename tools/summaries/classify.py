@@ -6,7 +6,7 @@ the unit type's name.
 """
 
 from dataclasses import dataclass
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import pandas as pd
 
@@ -85,6 +85,13 @@ DEMAND_RESPONSE = "demand response"
 
 #: A source unit on a carrier other than electricity: energy from outside the model.
 IMPORT = "import"
+
+#: The grid of the electric vehicles' nodes.
+EV_GRID = "EV"
+
+#: Hydro types as a reader names them.
+HYDRO_NAMES = {"reservoir": "reservoir", "ror": "run of river", "psOpen": "pumped, with inflow",
+               "psClosed": "pumped, closed loop"}
 
 
 # ============================================================================
@@ -368,3 +375,33 @@ def storage_carriers(workbook: Workbook) -> Dict[str, Tuple[frozenset, frozenset
             entry = out.setdefault(grid, (set(), set()))
             entry[1].update(outs.get(unit, set()) - {grid})
     return {g: (frozenset(a), frozenset(b)) for g, (a, b) in out.items()}
+
+
+def storage_grids_serving(workbook: Workbook, carrier: str, inflow_grids: set) -> List[str]:
+    """The storage grids that give their energy back to ``carrier``, inflow hydro aside.
+
+    Storage is reported in the chapter of the carrier it discharges to: a
+    battery under electricity, a heat pit under district heat. Inflow hydro
+    discharges to electricity too, but the weather fills it, and the hydro
+    chapter follows it from the water's side.
+
+    A grid no unit charges is not storage either: it is an energy budget, a
+    year's fuel for other thermal plant or a day's energy for demand response,
+    and those units are already under Generation and Demand management.
+    """
+    carriers = storage_carriers(workbook)
+    candidates = state_grids(workbook) - CARRIER_GRIDS - set(inflow_grids)
+    return sorted(g for g in candidates
+                  if carrier in carriers.get(g, (frozenset(), frozenset()))[1]
+                  and carriers[g][0])
+
+
+def hydro_grids(workbook: Workbook, inflow_grids: set) -> set:
+    """The grids the hydro section reports: natural inflow, and pumped storage without it.
+
+    Inflow is read from the data. Closed-loop pumped storage has none by
+    definition, so it is found the way the storage tables find it, by the name
+    of its grid.
+    """
+    pumped = {g for g in state_grids(workbook) if storage_label(g) == "pumped storage"}
+    return set(inflow_grids) | pumped

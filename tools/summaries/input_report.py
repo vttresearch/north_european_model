@@ -177,8 +177,9 @@ from .built_folder import (
 )
 from .classify import (
     buffered_demand_grids, CARRIER_GRIDS, CARRIER_TITLES, CARRIERS, Classification,
-    classify_capacity, DEMAND_RESPONSE, HYDRO_INFLOW_GRIDS_FALLBACK, OTHER_LABEL, SHIFTING_LABELS,
-    state_grids, storage_carriers, storage_label, STORAGE_LABELS, technology_label, VRE_FAMILIES,
+    classify_capacity, DEMAND_RESPONSE, EV_GRID, hydro_grids, HYDRO_INFLOW_GRIDS_FALLBACK,
+    HYDRO_NAMES, OTHER_LABEL, SHIFTING_LABELS, state_grids, storage_carriers,
+    storage_grids_serving, storage_label, STORAGE_LABELS, technology_label, VRE_FAMILIES,
     VRE_LABELS,
 )
 from .palette import DIVERGING, SEQUENTIAL, SERIES, SLOTS, STACK_ORDER
@@ -199,12 +200,11 @@ from .text import _num, and_join, md_table, plural, plurals, summarise
 #: has no hourly demand in the build.
 DEMAND_FAMILY = {"elec": "ts_influx_elec", "dheat": "ts_influx_dheat"}
 
-#: Electric vehicles: the grid their nodes are on, and the two families the build
-#: writes for them, what the cars draw from each node and the share of a fleet
-#: charger with a car connected. A node on the grid that holds a state is a
-#: fleet's battery; one that holds none is the fixed share, whose charger gives
-#: the cars what they draw in the hour they draw it. See docs/ev-fleets.html.
-EV_GRID = "EV"
+#: Electric vehicles: the two families the build writes for the nodes of EV_GRID,
+#: what the cars draw from each node and the share of a fleet charger with a car
+#: connected. A node on the grid that holds a state is a fleet's battery; one that
+#: holds none is the fixed share, whose charger gives the cars what they draw in the
+#: hour they draw it. See docs/ev-fleets.html.
 EV_DEMAND_FAMILY = "ts_influx_EV_fleets"
 EV_CONNECTED_FAMILY = "ts_unit_EV_connected"
 EV_FIXED, EV_FLEET = "fixed", "fleet"
@@ -800,25 +800,6 @@ def _group_totals(by_node: pd.DataFrame, within: Optional[str]) -> pd.DataFrame:
             rows.append(row)
     table = pd.DataFrame(rows)
     return table.set_index([within, "group"] if within else "group")
-
-
-def storage_grids_serving(workbook: Workbook, carrier: str, inflow_grids: set) -> List[str]:
-    """The storage grids that give their energy back to ``carrier``, inflow hydro aside.
-
-    Storage is reported in the chapter of the carrier it discharges to: a
-    battery under electricity, a heat pit under district heat. Inflow hydro
-    discharges to electricity too, but the weather fills it, and the hydro
-    chapter follows it from the water's side.
-
-    A grid no unit charges is not storage either: it is an energy budget, a
-    year's fuel for other thermal plant or a day's energy for demand response,
-    and those units are already under Generation and Demand management.
-    """
-    carriers = storage_carriers(workbook)
-    candidates = state_grids(workbook) - CARRIER_GRIDS - set(inflow_grids)
-    return sorted(g for g in candidates
-                  if carrier in carriers.get(g, (frozenset(), frozenset()))[1]
-                  and carriers[g][0])
 
 
 def storage_by_area(workbook: Workbook, inventory: StorageInventory, grids: Sequence[str],
@@ -1944,17 +1925,6 @@ MIN_GEN_MARGIN_HOURS = 12.0
 
 #: Hours inside that margin, in any one window, before a storage node is worth watching.
 MIN_GEN_WATCH_HOURS = 2
-
-
-def hydro_grids(workbook: Workbook, inflow_grids: set) -> set:
-    """The grids the hydro section reports: natural inflow, and pumped storage without it.
-
-    Inflow is read from the data. Closed-loop pumped storage has none by
-    definition, so it is found the way the storage tables find it, by the name
-    of its grid.
-    """
-    pumped = {g for g in state_grids(workbook) if storage_label(g) == "pumped storage"}
-    return set(inflow_grids) | pumped
 
 
 def hydro_generation_by_node(workbook: Workbook, grids: set) -> pd.DataFrame:
@@ -4026,11 +3996,6 @@ def chart_transfer(ctx: "ReportContext", carrier: str) -> Optional[Chart]:
                       "its own highest demand hour."
                       + ("" if zones else " Corridors inside a country show at the bidding-zone "
                                           "level."))
-
-
-#: Hydro types as a reader names them.
-HYDRO_NAMES = {"reservoir": "reservoir", "ror": "run of river", "psOpen": "pumped, with inflow",
-               "psClosed": "pumped, closed loop"}
 
 
 def chart_hydro(table: pd.DataFrame, zones: bool,
