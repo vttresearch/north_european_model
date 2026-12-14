@@ -1,10 +1,10 @@
 """
 build_input_summary.py -- read one built input-data folder as a report.
 
-A thin wrapper around tools/input_data_summary.py, which holds the whole
-implementation and documents itself in its own module docstring -- what it
-shows, what it cannot see, and what the exit codes mean. Read that file, not
-this one.
+A thin wrapper around tools/input_data_summary.py, the tool's call site. The
+implementation is tools/summaries/input_report.py, which documents itself in its
+own module docstring -- what it shows, what it cannot see, and what the exit
+codes mean. Read that file, not this one.
 
 This file exists so that the two things anyone does with this repository are one
 command each, side by side: build a folder, then read what is in it. Reaching

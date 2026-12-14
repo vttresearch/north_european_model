@@ -279,7 +279,8 @@ those who manage the workflow there.
 one. Each documents itself in its module docstring.
 
 - `input_data_summary.py`: what one built folder holds, as a report with figures.
-  `build_input_summary.py` beside `build_input_data.py` is the same tool.
+  `build_input_summary.py` beside `build_input_data.py` is the same tool. The file is the
+  call site; the code is the package `tools/summaries/`.
 - `compare_source_workbooks.py`: two versions of the source workbooks compared numerically,
   `--git-ref` taking one from git. The way to review a data edit, since an `.xlsx` has no
   readable diff.

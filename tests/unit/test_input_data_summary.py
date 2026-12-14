@@ -58,7 +58,7 @@ _TOOLS = Path(__file__).resolve().parents[2] / "tools"
 if str(_TOOLS) not in sys.path:
     sys.path.insert(0, str(_TOOLS))
 
-import input_data_summary as summary  # noqa: E402
+from summaries import built_folder, input_report as summary  # noqa: E402
 
 
 def make_workbook(**overrides) -> summary.Workbook:
@@ -228,19 +228,19 @@ class TestAUnitBurningTwoFuelsInAFixedRatio:
 
 class TestEpsIsAZeroAndAnythingElseIsLoud:
     def test_eps_becomes_zero(self):
-        result = summary.numeric_with_eps(pd.Series(["Eps", 5.0, "eps"]))
+        result = built_folder.numeric_with_eps(pd.Series(["Eps", 5.0, "eps"]))
         assert list(result) == [0.0, 5.0, 0.0]
 
     def test_a_blank_stays_missing(self):
         """NaN in this column means 'a timeseries carries the value instead'."""
-        assert summary.numeric_with_eps(pd.Series([None, 3.0])).isna().iloc[0]
+        assert built_folder.numeric_with_eps(pd.Series([None, 3.0])).isna().iloc[0]
 
     def test_an_unknown_word_raises_rather_than_becoming_missing(self):
         """errors='coerce' would turn a new GAMS literal into the same NaN that
         already means 'a timeseries carries this value', and the storage total
         would quietly grow a node."""
         with pytest.raises(ValueError):
-            summary.numeric_with_eps(pd.Series(["undf", 1.0]))
+            built_folder.numeric_with_eps(pd.Series(["undf", 1.0]))
 
 
 class TestOnlyTheMarkedSheetsSkipARow:
@@ -252,9 +252,9 @@ class TestOnlyTheMarkedSheetsSkipARow:
     """
 
     def test_marked_sheets_are_listed(self):
-        assert "p_gnu_io" in summary.MARKER_ROW_SHEETS
-        assert "flowUnit" not in summary.MARKER_ROW_SHEETS
-        assert "unitUnittype" not in summary.MARKER_ROW_SHEETS
+        assert "p_gnu_io" in built_folder.MARKER_ROW_SHEETS
+        assert "flowUnit" not in built_folder.MARKER_ROW_SHEETS
+        assert "unitUnittype" not in built_folder.MARKER_ROW_SHEETS
 
     def test_an_unmarked_sheet_keeps_its_first_row(self, tmp_path):
         path = tmp_path / "book.xlsx"
@@ -887,10 +887,10 @@ class TestTheSummaryHasATopLevelEntryPoint:
         assert seen["argv"] == ["input_OT2030", "--zones"]
 
     def test_it_wraps_the_one_tool_and_not_a_copy_of_it(self):
-        """Two module objects would mean two sets of constants to keep in step."""
+        """Two copies of the tool would mean two sets of constants to keep in step."""
         import build_input_summary
 
-        assert build_input_summary.input_data_summary is summary
+        assert build_input_summary.input_data_summary.main is summary.main
 
     def test_the_help_description_names_no_file(self):
         """argparse prints the real program name; a filename in the description
@@ -2014,7 +2014,7 @@ class TestWhatNoChapterShowsIsCounted:
         ("ts_node_hydro_storage_limits.gdx", "ts_node_hydro_storage_limits"),
         ("ts_priceChange.gdx", "ts_priceChange")])
     def test_a_file_name_gives_its_family(self, name, family):
-        assert summary.family_of(name) == family
+        assert built_folder.family_of(name) == family
 
 
 class TestTheFileAClimateYearReads:
